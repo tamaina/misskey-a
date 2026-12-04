@@ -11,16 +11,29 @@ SPDX-License-Identifier: AGPL-3.0-only
 		(audio.isSensitive && prefer.s.highlightSensitiveMedia) && $style.sensitive,
 	]"
 	@contextmenu.stop="onContextmenu"
+	@pointerdown="autoHide.onPointerDown"
+	@pointerenter="autoHide.onPointerEnter"
+	@pointerleave="autoHide.onPointerLeave"
+	@keydown="autoHide.onKeyDown"
 >
-	<button v-if="hide" :class="$style.hidden" @click="reveal">
-		<div :class="$style.hiddenTextWrapper">
-			<b v-if="audio.isSensitive" style="display: block;"><i class="ti ti-eye-exclamation"></i> {{ globalLocale.env.sensitive }}{{ prefer.s.dataSaver.media ? ` (${$locale.sfc.audio}${audio.size ? ' ' + bytes(audio.size) : ''})` : '' }}</b>
-			<b v-else style="display: block;"><i class="ti ti-music"></i> {{ prefer.s.dataSaver.media && audio.size ? bytes(audio.size) : $locale.sfc.audio }}</b>
-			<span style="display: block;">{{ $locale.sfc.clickToShow }}</span>
-		</div>
-	</button>
+	<Transition
+		:css="autoHide.shouldAnimateSensitiveTransition.value"
+		:enterActiveClass="autoHide.shouldAnimateSensitiveTransition.value ? $style.hiddenOverlayEnterActive : ''"
+		:leaveActiveClass="autoHide.shouldAnimateSensitiveTransition.value ? $style.hiddenOverlayLeaveActive : ''"
+		:enterFromClass="autoHide.shouldAnimateSensitiveTransition.value ? $style.hiddenOverlayEnterFrom : ''"
+		:leaveToClass="autoHide.shouldAnimateSensitiveTransition.value ? $style.hiddenOverlayLeaveTo : ''"
+	>
+		<button v-if="hide" ref="revealButtonEl" type="button" :class="$style.hidden" @click="reveal">
+			<div :class="$style.hiddenTextWrapper">
+				<b v-if="audio.isSensitive" style="display: block;"><i class="ti ti-eye-exclamation"></i> {{ globalLocale.env.sensitive }}{{ prefer.s.dataSaver.media ? ` (${$locale.sfc.audio}${audio.size ? ' ' + bytes(audio.size) : ''})` : '' }}</b>
+				<b v-else style="display: block;"><i class="ti ti-music"></i> {{ prefer.s.dataSaver.media && audio.size ? bytes(audio.size) : $locale.sfc.audio }}</b>
+				<span style="display: block;">{{ $locale.sfc.clickToShow }}</span>
+			</div>
+		</button>
+	</Transition>
 	<div
-		v-else
+		v-if="!hide"
+		ref="audioRootEl"
 		v-panel
 		role="button"
 		tabindex="0"
@@ -80,34 +93,53 @@ SPDX-License-Identifier: AGPL-3.0-only
 
 <script lang="ts" setup>
 import { useLocale } from 'virtual:vite-vue-internationalization';
-import { ref } from 'vue';
+import { ref, useTemplateRef, watch } from 'vue';
 import * as Misskey from 'misskey-js';
 import bytes from '@features/ui/frontend/filters/bytes.js';
 import { prefer } from '@features/preferences/frontend/preferences.js';
 import * as os from '@features/ui/frontend/os.js';
 import { getFileMenu } from '@features/drive/frontend/utility/get-file-menu.js';
 import { shouldHideFileByDefault, canRevealFile } from '@features/drive/frontend/utility/sensitive-file.js';
+import { useSensitiveMediaAutoHide } from '@features/drive/frontend/composables/use-sensitive-media-auto-hide.js';
 import type { Locale } from 'i18n';
 
 const globalLocale = useLocale<Locale>(import.meta.url);
 
-const props = defineProps<{
+const props = withDefaults(defineProps<{
 	audio: Misskey.entities.DriveFile;
-}>();
+	autoHideSensitiveMedia?: boolean;
+}>(), {
+	autoHideSensitiveMedia: false,
+});
 
 const emit = defineEmits<{
 	(event: 'mediaClick', ev: PointerEvent | KeyboardEvent): void;
 }>();
 
-// eslint-disable-next-line vue/no-setup-props-reactivity-loss
-const hide = ref(shouldHideFileByDefault(props.audio));
+const playerEl = useTemplateRef('playerEl');
+const revealButtonEl = useTemplateRef('revealButtonEl');
+const audioRootEl = useTemplateRef('audioRootEl');
+const hide = ref(true);
 
-async function reveal() {
-	if (!(await canRevealFile(props.audio))) {
-		return;
-	}
+const autoHide = useSensitiveMediaAutoHide({
+	file: () => props.audio,
+	enabled: () => props.autoHideSensitiveMedia,
+	hide,
+	getRootEl: () => playerEl.value,
+	getRevealFocusEl: () => revealButtonEl.value,
+	getRevealedFocusEl: () => audioRootEl.value,
+});
 
-	hide.value = false;
+watch(() => props.audio, (newAudio) => {
+	autoHide.reset();
+	hide.value = shouldHideFileByDefault(newAudio);
+}, {
+	deep: true,
+	immediate: true,
+});
+
+async function reveal(ev: Event) {
+	await autoHide.reveal(ev, () => canRevealFile(props.audio));
 }
 
 function showMenu(ev: PointerEvent) {
@@ -253,6 +285,23 @@ function onContextmenu(ev: PointerEvent) {
 	border-radius: 0 8px 0 8px;
 	top: 0;
 	right: 0;
+}
+
+.hiddenOverlayEnterActive,
+.hiddenOverlayLeaveActive {
+	transition: opacity 300ms ease;
+}
+
+.hiddenOverlayEnterFrom,
+.hiddenOverlayLeaveTo {
+	opacity: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.hiddenOverlayEnterActive,
+	.hiddenOverlayLeaveActive {
+		transition: none;
+	}
 }
 </style>
 
