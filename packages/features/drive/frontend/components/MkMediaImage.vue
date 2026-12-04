@@ -38,7 +38,13 @@ SPDX-License-Identifier: AGPL-3.0-only
 			:width="image.properties.width"
 			:height="image.properties.height"
 			:style="hide ? 'filter: brightness(0.7);' : null"
-			:transition="imgTransition"
+			:transition="autoHide.shouldAnimateSensitiveTransition.value ? {
+				duration: 300,
+				enterActiveClass: $style.sensitiveFadeEnterActive,
+				leaveActiveClass: $style.sensitiveFadeLeaveActive,
+				enterFromClass: $style.sensitiveFadeEnterFrom,
+				leaveToClass: $style.sensitiveFadeLeaveTo,
+			} : null"
 			:class="[$style.image, autoHide.shouldAnimateSensitiveTransition.value && $style.animateSensitive]"
 			:marker="marker"
 		/>
@@ -68,7 +74,6 @@ SPDX-License-Identifier: AGPL-3.0-only
 			v-if="hide && controls"
 			ref="revealButtonEl"
 			type="button"
-			class="_button"
 			:class="$style.hiddenText"
 			@click.stop="onRevealClick"
 		>
@@ -99,7 +104,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 
 <script lang="ts" setup>
 import { useLocale } from 'virtual:vite-vue-internationalization';
-import { watch, ref, computed, useCssModule, useTemplateRef } from 'vue';
+import { watch, ref, computed, useTemplateRef } from 'vue';
 import * as Misskey from 'misskey-js';
 import { getStaticImageUrl } from '@features/drive/frontend/utility/media-proxy.js';
 import bytes from '@features/ui/frontend/filters/bytes.js';
@@ -113,7 +118,6 @@ import type { MediaComponentExposes } from '@features/drive/frontend/types/media
 import type { Locale } from 'i18n';
 
 const globalLocale = useLocale<Locale>(import.meta.url);
-const $style = useCssModule();
 
 const props = withDefaults(defineProps<{
 	image: Misskey.entities.DriveFile;
@@ -146,14 +150,6 @@ const autoHide = useSensitiveMediaAutoHide({
 	getRevealFocusEl: () => revealButtonEl.value,
 	getRevealedFocusEl: () => rootEl.value,
 });
-
-const imgTransition = computed(() => autoHide.shouldAnimateSensitiveTransition.value ? {
-	duration: 300,
-	enterActiveClass: $style.sensitiveFadeEnterActive,
-	leaveActiveClass: $style.sensitiveFadeLeaveActive,
-	enterFromClass: $style.sensitiveFadeEnterFrom,
-	leaveToClass: $style.sensitiveFadeLeaveTo,
-} : null);
 
 const url = computed(() => (props.raw || prefer.s.loadRawImages)
 	? props.image.url
@@ -245,6 +241,10 @@ defineExpose<MediaComponentExposes>({
 	border: none;
 	background: transparent;
 	padding: 0;
+	margin: 0;
+	font: inherit;
+	appearance: none;
+	touch-action: manipulation;
 }
 
 .hiddenTextWrapper {
