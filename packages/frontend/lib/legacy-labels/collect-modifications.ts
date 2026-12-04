@@ -5,9 +5,9 @@
 
 import { parseAst } from 'rolldown/parseAst';
 import { walk } from 'oxc-walker';
-import { assertNever } from '../utils.js';
+import { assertNever } from '../../../frontend-builder/utils.js';
 import type { ESTree } from 'rolldown/utils';
-import type { Logger } from '../logger.js';
+import type { Logger } from '../../../frontend-builder/logger.js';
 
 interface LegacyI18nContext {
 	i18nFileName: string;

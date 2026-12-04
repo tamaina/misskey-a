@@ -5,7 +5,7 @@
 
 import path from 'node:path';
 import { parseAst } from 'rolldown/parseAst';
-import type { Logger } from '../logger.js';
+import type { Logger } from '../../../frontend-builder/logger.js';
 import type { ESTree as RolldownESTree } from 'rolldown/utils';
 
 interface FacadeInfo {

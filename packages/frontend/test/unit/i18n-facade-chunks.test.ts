@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 import { describe, expect, test } from 'vitest';
-import { detectI18nFacadeChunk } from '../../../frontend-builder/locale-inliner/facade-chunk-detection.js';
+import { detectI18nFacadeChunk } from '../../lib/legacy-labels/facade-chunk-detection.js';
 import { blankLogger } from '../../../frontend-builder/logger.js';
 
 const detect = (source: string) => detectI18nFacadeChunk(source, 'i18n.js', blankLogger);

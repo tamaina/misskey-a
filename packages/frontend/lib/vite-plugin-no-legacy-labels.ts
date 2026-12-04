@@ -4,8 +4,8 @@
  */
 
 import { basename, resolve } from 'node:path';
-import { collectModifications } from '../../frontend-builder/locale-inliner/collect-modifications.js';
-import { detectI18nFacadeChunk } from '../../frontend-builder/locale-inliner/facade-chunk-detection.js';
+import { collectModifications } from './legacy-labels/collect-modifications.js';
+import { detectI18nFacadeChunk } from './legacy-labels/facade-chunk-detection.js';
 import { createLogger } from '../../frontend-builder/logger.js';
 import type { Plugin } from 'vite';
 
