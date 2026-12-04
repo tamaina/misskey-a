@@ -27,7 +27,7 @@ test('built sensitive attachments keep the reveal button centred over both image
 		['@features/runtime/frontend/utility/id.js', 'export const genId = () => "fixture";'],
 		['@features/ui/frontend/filters/bytes.js', 'export default String;'],
 		['@features/ui/frontend/os.js', 'export const popupMenu = () => {};'],
-		['@features/drive/frontend/components/MkImgWithBlurhash.vue', 'import { h } from "vue"; export default { props: ["transition"], render() { return h("div", { "data-test-preview": "", "data-test-fade": this.transition?.enterActiveClass, style: { background: "grey" } }); } };'],
+		['@features/drive/frontend/components/MkBlurhash.vue', 'import { h, vShow, withDirectives } from "vue"; export default { props: ["show", "blurhash", "onlyAvgColor"], render() { return withDirectives(h("canvas", { style: { background: "grey" } }), [[vShow, this.show]]); } };'],
 		...['MkMediaAudio', 'MkMediaVideo', 'MkMediaBanner', 'MkLightbox'].map(name => [`@features/drive/frontend/components/${name}.vue`, 'export default {};'] as const),
 	]);
 	const result = await build({
@@ -40,7 +40,7 @@ test('built sensitive attachments keep the reveal button centred over both image
 			resolveId(id) {
 				if (id === fixture) return id;
 				if (dependencies.has(id)) return '\0' + id;
-				if (id.startsWith('@features/')) return resolve(root, '../features', id.slice('@features/'.length).replace(/\.js$/, '.ts'));
+				if (id.startsWith('@features/') && !id.includes('?')) return resolve(root, '../features', id.slice('@features/'.length).replace(/\.js$/, '.ts'));
 				return null;
 			},
 			load(id) {
@@ -48,9 +48,10 @@ test('built sensitive attachments keep the reveal button centred over both image
 				if (id === fixture) return `
 					import { createApp, h } from 'vue';
 					import MkMediaList from ${JSON.stringify(resolve(componentRoot, 'MkMediaList.vue'))};
+					const sample = 'data:image/svg+xml;base64,' + btoa('<svg xmlns="http://www.w3.org/2000/svg" width="20" height="50"><rect width="20" height="50" fill="purple"/></svg>');
 					const mediaList = [100, 150].map((height, index) => ({
 						id: String(index), type: 'image/png', isSensitive: true,
-						url: '/image.png', thumbnailUrl: '/image.png', properties: { width: 100, height },
+						url: sample, thumbnailUrl: sample, properties: { width: 100, height },
 					}));
 					const app = createApp({ render: () => h(MkMediaList, { mediaList, autoHideSensitiveMedia: true }) });
 					app.config.globalProperties.$locale = { sfc: { clickToShow: 'Click to show' } };
@@ -84,7 +85,9 @@ test('built sensitive attachments keep the reveal button centred over both image
 	}
 
 	const buttons = page.getByRole('button', { name: 'Sensitive Click to show' });
-	const previews = page.locator('[data-test-preview]');
+	const previews = page.locator('.chromatic-ignore');
+	const thumbnail = previews.first().locator('img');
+	const placeholder = previews.first().locator('canvas');
 	await expect(buttons).toHaveCount(2);
 	const assertOverlay = async (i: number) => {
 		await expect(buttons.nth(i)).toHaveCSS('position', 'absolute');
@@ -104,13 +107,19 @@ test('built sensitive attachments keep the reveal button centred over both image
 	expect(left.y).toBe(right.y);
 	expect(left.height).toBe(right.height);
 	expect(left.x + left.width).toBeLessThan(right.x);
-	await expect(previews.first()).toHaveAttribute('data-test-fade', /.+/);
+	await expect(thumbnail).toHaveCSS('object-fit', 'contain');
+	await expect(placeholder).toHaveCSS('object-fit', 'cover');
 
 	await page.keyboard.press('Tab');
 	await expect(buttons.first()).toBeFocused();
 	await expect(buttons.first()).toHaveCSS('outline-style', 'auto');
 	await buttons.first().tap();
 	await expect(buttons).toHaveCount(1);
+	await expect(thumbnail).toBeVisible();
+	await expect(thumbnail).toHaveCSS('object-fit', 'contain');
+	await expect(placeholder).toHaveCSS('object-fit', 'cover');
 	await expect(buttons).toHaveCount(2);
+	await expect(thumbnail).toHaveCSS('object-fit', 'contain');
+	await expect(placeholder).toHaveCSS('object-fit', 'cover');
 	await assertOverlay(0);
 });
