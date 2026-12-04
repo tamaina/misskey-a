@@ -210,6 +210,9 @@ export const PREF_DEF = definePreferences({
 	nsfw: {
 		default: 'respect' as 'respect' | 'force' | 'ignore',
 	},
+	autoHideSensitiveMediaSeconds: {
+		default: 10 as 5 | 10 | 15 | 20 | 30 | 60 | null,
+	},
 	highlightSensitiveMedia: {
 		default: false,
 	},
@@ -344,6 +347,12 @@ export const PREF_DEF = definePreferences({
 			disableUrlPreview: false,
 			code: false,
 		} as DataSaverStore,
+	},
+	autoplayEmbededPlayerOfUrlPreview: {
+		default: true,
+	},
+	expandUrlPreviewAutomatically: {
+		default: false,
 	},
 	hemisphere: {
 		default: hemisphere as 'N' | 'S',
