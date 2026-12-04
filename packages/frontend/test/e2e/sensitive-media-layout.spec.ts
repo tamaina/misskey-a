@@ -59,6 +59,7 @@ test('built sensitive attachments keep the reveal button centred over both image
 				if (id === resolve(componentRoot, 'MkMediaImage.vue')) {
 					return readFileSync(id, 'utf8').replace(/<locale [^>]+>[\s\S]*?<\/locale>/g, '');
 				}
+				return null;
 			},
 		}, vue(), unwind()],
 		build: {
