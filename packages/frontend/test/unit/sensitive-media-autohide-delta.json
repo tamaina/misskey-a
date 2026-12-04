@@ -74,7 +74,7 @@
 	},
 	{
 		"file": "packages/features/drive/frontend/components/MkMediaImage.vue",
-		"currentSha256": "2c6cd997a30c1bf1f799c37930d93b002eaa7fe23ef42b6f36b5c826daabc432",
+		"currentSha256": "69278c3d8b899e48b4ef5f30375598fbd270a7b37819e269718b5894f7914e02",
 		"baselineSha256": "fa70886f919e77736d3abd5add370d699913aac7c82859de067bda56a606ee81",
 		"edits": [
 			{
@@ -85,109 +85,103 @@
 			},
 			{
 				"start": 1149,
-				"end": 1283,
-				"current": "\t\t\t:transition=\"imgTransition\"\n\t\t\t:class=\"[$style.image, autoHide.shouldAnimateSensitiveTransition.value && $style.animateSensitive]\"\n",
+				"end": 1560,
+				"current": "\t\t\t:transition=\"autoHide.shouldAnimateSensitiveTransition.value ? {\n\t\t\t\tduration: 300,\n\t\t\t\tenterActiveClass: $style.sensitiveFadeEnterActive,\n\t\t\t\tleaveActiveClass: $style.sensitiveFadeLeaveActive,\n\t\t\t\tenterFromClass: $style.sensitiveFadeEnterFrom,\n\t\t\t\tleaveToClass: $style.sensitiveFadeLeaveTo,\n\t\t\t} : null\"\n\t\t\t:class=\"[$style.image, autoHide.shouldAnimateSensitiveTransition.value && $style.animateSensitive]\"\n",
 				"baseline": "\t\t\t:class=\"$style.image\"\n"
 			},
 			{
-				"start": 1662,
-				"end": 2321,
-				"current": "\t<Transition\n\t\t:css=\"autoHide.shouldAnimateSensitiveTransition.value\"\n\t\t:enterActiveClass=\"autoHide.shouldAnimateSensitiveTransition.value ? $style.hiddenOverlayEnterActive : ''\"\n\t\t:leaveActiveClass=\"autoHide.shouldAnimateSensitiveTransition.value ? $style.hiddenOverlayLeaveActive : ''\"\n\t\t:enterFromClass=\"autoHide.shouldAnimateSensitiveTransition.value ? $style.hiddenOverlayEnterFrom : ''\"\n\t\t:leaveToClass=\"autoHide.shouldAnimateSensitiveTransition.value ? $style.hiddenOverlayLeaveTo : ''\"\n\t>\n\t\t<button\n\t\t\tv-if=\"hide && controls\"\n\t\t\tref=\"revealButtonEl\"\n\t\t\ttype=\"button\"\n\t\t\tclass=\"_button\"\n\t\t\t:class=\"$style.hiddenText\"\n\t\t\t@click.stop=\"onRevealClick\"\n\t\t>\n",
+				"start": 1939,
+				"end": 2579,
+				"current": "\t<Transition\n\t\t:css=\"autoHide.shouldAnimateSensitiveTransition.value\"\n\t\t:enterActiveClass=\"autoHide.shouldAnimateSensitiveTransition.value ? $style.hiddenOverlayEnterActive : ''\"\n\t\t:leaveActiveClass=\"autoHide.shouldAnimateSensitiveTransition.value ? $style.hiddenOverlayLeaveActive : ''\"\n\t\t:enterFromClass=\"autoHide.shouldAnimateSensitiveTransition.value ? $style.hiddenOverlayEnterFrom : ''\"\n\t\t:leaveToClass=\"autoHide.shouldAnimateSensitiveTransition.value ? $style.hiddenOverlayLeaveTo : ''\"\n\t>\n\t\t<button\n\t\t\tv-if=\"hide && controls\"\n\t\t\tref=\"revealButtonEl\"\n\t\t\ttype=\"button\"\n\t\t\t:class=\"$style.hiddenText\"\n\t\t\t@click.stop=\"onRevealClick\"\n\t\t>\n",
 				"baseline": "\t<template v-if=\"hide\">\n\t\t<div :class=\"$style.hiddenText\">\n"
 			},
 			{
-				"start": 2757,
-				"end": 3338,
+				"start": 3015,
+				"end": 3596,
 				"current": "\t\t\t\t<span style=\"display: block;\">{{ $locale.sfc.clickToShow }}</span>\n\t\t\t</div>\n\t\t</button>\n\t\t<div v-else-if=\"hide\" :class=\"$style.hiddenText\">\n\t\t\t<div :class=\"$style.hiddenTextWrapper\">\n\t\t\t\t<b v-if=\"image.isSensitive\" style=\"display: block;\"><i class=\"ti ti-eye-exclamation\"></i> {{ globalLocale.env.sensitive }}{{ prefer.s.dataSaver.media ? ` (${$locale.sfc.image}${image.size ? ' ' + bytes(image.size) : ''})` : '' }}</b>\n\t\t\t\t<b v-else style=\"display: block;\"><i class=\"ti ti-photo\"></i> {{ prefer.s.dataSaver.media && image.size ? bytes(image.size) : $locale.sfc.image }}</b>\n",
 				"baseline": "\t\t\t\t<span v-if=\"controls\" style=\"display: block;\">{{ $locale.sfc.clickToShow }}</span>\n"
 			},
 			{
-				"start": 3357,
-				"end": 3409,
+				"start": 3615,
+				"end": 3667,
 				"current": "\t</Transition>\n\t<template v-if=\"!hide && controls\">\n",
 				"baseline": "\t</template>\n\t<template v-else-if=\"controls\">\n"
 			},
 			{
-				"start": 4278,
-				"end": 4352,
-				"current": "import { watch, ref, computed, useCssModule, useTemplateRef } from 'vue';\n",
+				"start": 4536,
+				"end": 4596,
+				"current": "import { watch, ref, computed, useTemplateRef } from 'vue';\n",
 				"baseline": "import { watch, ref, computed } from 'vue';\n"
 			},
 			{
-				"start": 4859,
-				"end": 4974,
+				"start": 5103,
+				"end": 5218,
 				"current": "import { useSensitiveMediaAutoHide } from '@features/drive/frontend/composables/use-sensitive-media-auto-hide.js';\n",
 				"baseline": ""
 			},
 			{
-				"start": 5245,
-				"end": 5276,
-				"current": "const $style = useCssModule();\n",
-				"baseline": ""
-			},
-			{
-				"start": 5456,
-				"end": 5491,
+				"start": 5669,
+				"end": 5704,
 				"current": "\tautoHideSensitiveMedia?: boolean;\n",
 				"baseline": ""
 			},
 			{
-				"start": 5557,
-				"end": 5589,
+				"start": 5770,
+				"end": 5802,
 				"current": "\tautoHideSensitiveMedia: false,\n",
 				"baseline": ""
 			},
 			{
-				"start": 5676,
-				"end": 5774,
+				"start": 5889,
+				"end": 5987,
 				"current": "const rootEl = useTemplateRef('rootEl');\nconst revealButtonEl = useTemplateRef('revealButtonEl');\n",
 				"baseline": ""
 			},
 			{
-				"start": 5798,
-				"end": 6360,
-				"current": "\nconst autoHide = useSensitiveMediaAutoHide({\n\tfile: () => props.image,\n\tenabled: () => props.autoHideSensitiveMedia,\n\thide,\n\tgetRootEl: () => rootEl.value,\n\tgetRevealFocusEl: () => revealButtonEl.value,\n\tgetRevealedFocusEl: () => rootEl.value,\n});\n\nconst imgTransition = computed(() => autoHide.shouldAnimateSensitiveTransition.value ? {\n\tduration: 300,\n\tenterActiveClass: $style.sensitiveFadeEnterActive,\n\tleaveActiveClass: $style.sensitiveFadeLeaveActive,\n\tenterFromClass: $style.sensitiveFadeEnterFrom,\n\tleaveToClass: $style.sensitiveFadeLeaveTo,\n} : null);\n",
+				"start": 6011,
+				"end": 6260,
+				"current": "\nconst autoHide = useSensitiveMediaAutoHide({\n\tfile: () => props.image,\n\tenabled: () => props.autoHideSensitiveMedia,\n\thide,\n\tgetRootEl: () => rootEl.value,\n\tgetRevealFocusEl: () => revealButtonEl.value,\n\tgetRevealedFocusEl: () => rootEl.value,\n});\n",
 				"baseline": ""
 			},
 			{
-				"start": 6559,
-				"end": 6719,
+				"start": 6459,
+				"end": 6619,
 				"current": "\nasync function onRevealClick(ev: Event) {\n\tif (!props.controls || !hide.value) {\n\t\treturn;\n\t}\n\n\tawait autoHide.reveal(ev, () => canRevealFile(props.image));\n}\n",
 				"baseline": ""
 			},
 			{
-				"start": 6870,
-				"end": 6897,
+				"start": 6770,
+				"end": 6797,
 				"current": "\t\tawait onRevealClick(ev);\n",
 				"baseline": "\t\tif (!(await canRevealFile(props.image))) {\n\t\t\treturn;\n\t\t}\n\n\t\thide.value = false;\n"
 			},
 			{
-				"start": 7048,
-				"end": 7067,
+				"start": 6948,
+				"end": 6967,
 				"current": "\tautoHide.reset();\n",
 				"baseline": ""
 			},
 			{
-				"start": 7628,
-				"end": 7680,
+				"start": 7528,
+				"end": 7580,
 				"current": "\n\t&:focus:not(:focus-visible) {\n\t\toutline: none;\n\t}\n",
 				"baseline": ""
 			},
 			{
-				"start": 8105,
-				"end": 8159,
-				"current": "\tborder: none;\n\tbackground: transparent;\n\tpadding: 0;\n",
+				"start": 8005,
+				"end": 8135,
+				"current": "\tborder: none;\n\tbackground: transparent;\n\tpadding: 0;\n\tmargin: 0;\n\tfont: inherit;\n\tappearance: none;\n\ttouch-action: manipulation;\n",
 				"baseline": ""
 			},
 			{
-				"start": 8412,
-				"end": 8464,
+				"start": 8388,
+				"end": 8440,
 				"current": "\n\t&:focus:not(:focus-visible) {\n\t\toutline: none;\n\t}\n",
 				"baseline": ""
 			},
 			{
-				"start": 10124,
-				"end": 10709,
+				"start": 10100,
+				"end": 10685,
 				"current": "}\n\n.animateSensitive {\n\ttransition: filter 300ms ease;\n}\n\n.sensitiveFadeEnterActive,\n.sensitiveFadeLeaveActive,\n.hiddenOverlayEnterActive,\n.hiddenOverlayLeaveActive {\n\ttransition: opacity 300ms ease;\n}\n\n.sensitiveFadeLeaveActive {\n\tposition: absolute;\n\ttop: 0;\n\tleft: 0;\n}\n\n.sensitiveFadeEnterFrom,\n.sensitiveFadeLeaveTo,\n.hiddenOverlayEnterFrom,\n.hiddenOverlayLeaveTo {\n\topacity: 0;\n}\n\n@media (prefers-reduced-motion: reduce) {\n\t.animateSensitive,\n\t.sensitiveFadeEnterActive,\n\t.sensitiveFadeLeaveActive,\n\t.hiddenOverlayEnterActive,\n\t.hiddenOverlayLeaveActive {\n\t\ttransition: none;\n\t}\n",
 				"baseline": ""
 			}
