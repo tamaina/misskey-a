@@ -63,9 +63,21 @@ describe.skipIf(!socket)('isolated PostgreSQL mahjong transport and concurrency'
 		const room = await store.create('alice', users.slice(1));
 		await expect(store.access('outsider', room.id, 'show')).rejects.toThrow('NO_SUCH_ROOM');
 		expect(await store.list('outsider')).toEqual([]);
-		expect(await store.list('bob')).toHaveLength(1);
+		expect(await store.list('bob')).toEqual([
+			expect.objectContaining({ id: room.id, status: 'waiting' }),
+			expect.objectContaining({ id: thirdPartyBlockRoom.id, status: 'cancelled' }),
+		]);
 		const results = await Promise.allSettled([1, 2, 3, 4].map(() => store.create('alice', users.slice(1))));
 		expect(results.filter(result => result.status === 'fulfilled')).toHaveLength(2);
+	});
+	test('API-created unlimited rooms retain their timing across storage and reconnect', async () => {
+		const api = createMahjongProcedures({ mahjong: store });
+		const context = testContext(mockDeep<MiLocalUser>({ id: 'alice', isSuspended: false, movedToUri: null }));
+		const created = await call(api.mahjongCreate, { invitees: users.slice(1), timeControl: 'unlimited' }, { context });
+		expect(created).toMatchObject({ status: 'waiting', timeControl: 'unlimited', phase: null });
+		await Promise.all(users.map(user => store.access(user, created.id, 'ready')));
+		const reopened = await new MahjongStore(db).access('bob', created.id, 'show');
+		expect(reopened).toMatchObject({ status: 'playing', timeControl: 'unlimited', phase: { deadline: null } });
 	});
 	test('independent worker instances serialize duplicate actions and recover the same private state', async () => {
 		const initial = await start();

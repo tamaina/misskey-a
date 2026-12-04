@@ -10,12 +10,13 @@ import { MiBlocking } from '@features/relationships/backend/models/Blocking.js';
 import { MiMahjongRoom } from './models/MahjongRoom.js';
 import { cancelRoom, createRoom, expireRoom, projectRoom, readyRoom, RoomError, submitRoom } from './room.js';
 import type { DataSource } from 'typeorm';
+import type { TimeControl } from '../shared/view.schema.js';
 import type { Four } from './reply-gate.js';
 
 export class MahjongStore {
 	constructor(private readonly db: DataSource) {}
 
-	async create(user: string, invitees: string[]) {
+	async create(user: string, invitees: string[], timeControl?: TimeControl) {
 		if (invitees.length !== 3) throw new RoomError('INVALID_ACTION');
 		const users: Four<string> = [user, invitees[0], invitees[1], invitees[2]];
 		if (new Set(users).size !== 4) throw new RoomError('INVALID_ACTION');
@@ -34,7 +35,7 @@ export class MahjongStore {
 			const repo = manager.getRepository(MiMahjongRoom);
 			if (await repo.countBy({ ownerId: user, status: In(['waiting', 'playing']) }) >= 3) throw new RoomError('ROOM_LIMIT');
 			const now = Date.now();
-			const row = repo.create({ id: randomUUID(), ownerId: user, userIds: [...users], createdAt: new Date(now), updatedAt: new Date(now), status: 'waiting', state: createRoom(users) });
+			const row = repo.create({ id: randomUUID(), ownerId: user, userIds: [...users], createdAt: new Date(now), updatedAt: new Date(now), status: 'waiting', state: createRoom(users, timeControl) });
 			await repo.insert(row);
 			return projectRoom(row.id, row.state, user, now);
 		});

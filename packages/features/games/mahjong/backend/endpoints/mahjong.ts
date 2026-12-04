@@ -24,7 +24,7 @@ export function createMahjongProcedures({ mahjong }: MahjongDependencies) {
 	const procedure = createApiProcedure<MiLocalUser>();
 	const principal = requirePrincipal<MiLocalUser>();
 	return {
-		mahjongCreate: procedure(mahjongCreateContract).use(principal).handler(({ input, context }) => invoke(() => mahjong.create(context.principal.id, input.invitees))),
+		mahjongCreate: procedure(mahjongCreateContract).use(principal).handler(({ input, context }) => invoke(() => mahjong.create(context.principal.id, input.invitees, input.timeControl))),
 		mahjongRooms: procedure(mahjongRoomsContract).use(principal).handler(({ context }) => invoke(() => mahjong.list(context.principal.id))),
 		mahjongShow: procedure(mahjongShowContract).use(principal).handler(({ input, context }) => invoke(() => mahjong.access(context.principal.id, input.roomId, 'show'))),
 		mahjongReady: procedure(mahjongReadyContract).use(principal).handler(({ input, context }) => invoke(() => mahjong.access(context.principal.id, input.roomId, 'ready'))),

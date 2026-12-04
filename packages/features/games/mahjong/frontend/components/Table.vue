@@ -40,7 +40,7 @@ Seat/felt presentation adapted from upstream PR #13112; see ../../README.md.
 	<div v-if="view.status !== 'ended'" :class="$style.notice" aria-live="polite">
 		<span v-if="view.phase?.kind === 'hule'">{{ $locale.sfc.win }}</span><span v-else-if="view.phase?.kind === 'pingju'">{{ $locale.sfc.draw }}</span>
 		<span v-else-if="view.phase?.submitted">{{ $locale.sfc.waiting }}</span><span v-else>{{ $locale.sfc.choose }}</span>
-		<span v-if="view.phase"> · {{ seconds }}{{ $locale.sfc.seconds }}</span>
+		<span v-if="view.phase && seconds !== null"> · {{ seconds }}{{ $locale.sfc.seconds }}</span>
 	</div>
 	<div v-if="view.phase && !view.phase.submitted" :class="$style.actions">
 		<button v-for="action in view.phase.actions" :key="action.id" type="button" :disabled="busy || seconds === 0" :class="$style.action" @click="$emit('action', action.id)">
@@ -57,7 +57,7 @@ import { computed } from 'vue';
 import { describeMeld, handTiles } from '../../shared/hand.js';
 import Tile from './Tile.vue';
 import type { MahjongView } from '../../shared/view.schema.js';
-const props = defineProps<{ view: MahjongView; userId: string; names: Record<string, string>; busy: boolean; seconds: number }>();
+const props = defineProps<{ view: MahjongView; userId: string; names: Record<string, string>; busy: boolean; seconds: number | null }>();
 defineEmits<{ action: [id: string] }>();
 
 type Action = NonNullable<MahjongView['phase']>['actions'][number];

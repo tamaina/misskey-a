@@ -36,9 +36,12 @@ test('creating an invitation navigates through the real router to the returned r
 	const wrapper = render(Page, { global: { plugins: [intl], stubs: { PageWithHeader: { template: '<main><slot /></main>' }, MkA: { template: '<a><slot /></a>' } } } });
 	try {
 		for (const button of wrapper.getAllByRole('button', { name: '参加者を選ぶ' })) await fireEvent.click(button);
+		const timing = wrapper.getByRole('combobox', { name: '持ち時間' }) as HTMLSelectElement;
+		expect(timing.value).toBe('standard');
+		await fireEvent.update(timing, 'unlimited');
 		await fireEvent.click(wrapper.getByRole('button', { name: '部屋を作る' }));
 		await waitFor(() => expect(pushed).toHaveBeenCalledWith(expect.objectContaining({ fullPath: `/mahjong/${roomId}` })));
-		expect(mocks.api).toHaveBeenCalledWith('mahjong/create', { invitees: ['bob', 'carol', 'dave'] });
+		expect(mocks.api).toHaveBeenCalledWith('mahjong/create', { invitees: ['bob', 'carol', 'dave'], timeControl: 'unlimited' });
 	} finally {
 		router.off('push', pushed);
 		wrapper.unmount();

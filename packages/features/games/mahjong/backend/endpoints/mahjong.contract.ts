@@ -8,7 +8,7 @@ import * as v from 'valibot';
 import { commonErrors, apiErrorData } from '../../../../api/backend/transport/errors.schema.js';
 import { objectInput } from '../../../../api/backend/transport/input.schema.js';
 
-import { mahjongViewSchema } from '../../shared/view.schema.js';
+import { mahjongViewSchema, timeControlSchema } from '../../shared/view.schema.js';
 import type { ApiProcedureMetadata } from '../../../../api/backend/transport/policy.types.js';
 import type { Meta } from '@orpc/contract';
 
@@ -29,7 +29,7 @@ function contract<const Name extends string>(name: Name, limit = 120) {
 		.errors({ ...commonErrors, NO_SUCH_ROOM: { status: 404, data: apiErrorData }, STALE_ACTION: { status: 409, data: apiErrorData }, INVALID_ACTION: { status: 400, data: apiErrorData }, ROOM_LIMIT: { status: 400, data: apiErrorData } });
 }
 
-export const mahjongCreateContract = contract('create', 5).input(objectInput({ invitees: v.pipe(v.array(userId), v.length(3)) })).output(mahjongViewSchema);
+export const mahjongCreateContract = contract('create', 5).input(objectInput({ invitees: v.pipe(v.array(userId), v.length(3)), timeControl: v.optional(timeControlSchema) })).output(mahjongViewSchema);
 export const mahjongRoomsContract = contract('rooms').input(objectInput({})).output(v.array(v.object({ id: uuid, users: v.array(v.string()), status, createdAt: v.string() })));
 export const mahjongShowContract = contract('show').input(objectInput({ roomId: uuid })).output(mahjongViewSchema);
 export const mahjongReadyContract = contract('ready').input(objectInput({ roomId: uuid })).output(mahjongViewSchema);

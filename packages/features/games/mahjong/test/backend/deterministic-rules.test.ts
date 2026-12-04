@@ -12,6 +12,7 @@ import { rules } from '../../shared/rules.js';
 import type { Action } from '../../backend/engine.js';
 import type { Four } from '../../backend/reply-gate.js';
 import type { RoomState } from '../../backend/room.js';
+import type { TimeControl } from '../../shared/view.schema.js';
 
 const users = ['alice', 'bob', 'carol', 'dave'] as const;
 const dealer = 2; // Seats and account indexes must not be interchangeable.
@@ -38,7 +39,7 @@ function wall(hands: Four<string | null>, draws: string[], indicator = 'p4'): st
 	return [...tiles, ...drawOrder.reverse(), ...deal.flat().reverse()];
 }
 
-function start(walls: string[][]): RoomState {
+function start(walls: string[][], timeControl?: TimeControl): RoomState {
 	let index = 0;
 	vi.spyOn(random, 'chooseInitialDealer').mockReturnValue(dealer);
 	vi.spyOn(random, 'generateWall').mockImplementation(() => {
@@ -46,7 +47,7 @@ function start(walls: string[][]): RoomState {
 		if (!next) throw new Error(`Unexpected hand ${index}`);
 		return [...next];
 	});
-	const room = createRoom(users);
+	const room = createRoom(users, timeControl);
 	for (const user of users) readyRoom(room, user, now);
 	return room;
 }
@@ -90,6 +91,23 @@ function expectPrivateViews(room: RoomState) {
 		expect(JSON.stringify(result)).not.toMatch(/"_paipu"|"journal"|"walls"|"reply"|"fubaopai"|"shoupai"/);
 	}
 }
+
+test.each([
+	['fast', 15_000, 5_000, 6_000],
+	['standard', 30_000, 8_000, 10_000],
+	['relaxed', 60_000, 15_000, 20_000],
+	['unlimited', null, null, null],
+] as const)('uses %s timing for discard, reaction and results', (timeControl, discardMs, reactionMs, resultMs) => {
+	const room = start([wall(doubleRonHands, ['z5'])], timeControl);
+	const expected = (duration: number | null) => duration === null ? null : now + duration;
+	expect(room.phase).toMatchObject({ kind: 'zimo', deadline: expected(discardMs) });
+	discard(room, 0, 'z5_', false);
+	expect(room.phase).toMatchObject({ kind: 'dapai', deadline: expected(reactionMs) });
+	play(room, 2, 'win');
+	play(room, 1, 'win');
+	if (room.phase!.kind === 'dapai') passOthers(room);
+	expect(room.phase).toMatchObject({ kind: 'hule', deadline: expected(resultMs) });
+});
 
 test('two valid ron claims settle in seat order even if the farther player submits first', () => {
 	const room = start([wall(doubleRonHands, ['z5']), wall(neutralHands, [])]);

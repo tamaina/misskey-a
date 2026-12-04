@@ -51495,8 +51495,12 @@ export interface operations {
             content: {
                 'application/json': {
                     invitees: string[];
+                    /** @enum {string} */
+                    timeControl?: 'fast' | 'standard' | 'relaxed' | 'unlimited';
                 } & ({
                     invitees: string[];
+                    /** @enum {string} */
+                    timeControl?: 'fast' | 'standard' | 'relaxed' | 'unlimited';
                 } & unknown);
             };
         };
@@ -51512,6 +51516,8 @@ export interface operations {
                         id: string;
                         version: string;
                         users: string[];
+                        /** @enum {string} */
+                        timeControl: 'fast' | 'standard' | 'relaxed' | 'unlimited';
                         ready: boolean[];
                         /** @enum {string} */
                         status: 'waiting' | 'playing' | 'ended' | 'cancelled';
@@ -51551,7 +51557,7 @@ export interface operations {
                             /** Format: uuid */
                             id: string;
                             kind: string;
-                            deadline: number;
+                            deadline: number | null;
                             submitted: boolean;
                             actions: {
                                 id: string;
@@ -52048,6 +52054,8 @@ export interface operations {
                         id: string;
                         version: string;
                         users: string[];
+                        /** @enum {string} */
+                        timeControl: 'fast' | 'standard' | 'relaxed' | 'unlimited';
                         ready: boolean[];
                         /** @enum {string} */
                         status: 'waiting' | 'playing' | 'ended' | 'cancelled';
@@ -52087,7 +52095,7 @@ export interface operations {
                             /** Format: uuid */
                             id: string;
                             kind: string;
-                            deadline: number;
+                            deadline: number | null;
                             submitted: boolean;
                             actions: {
                                 id: string;
@@ -52342,6 +52350,8 @@ export interface operations {
                         id: string;
                         version: string;
                         users: string[];
+                        /** @enum {string} */
+                        timeControl: 'fast' | 'standard' | 'relaxed' | 'unlimited';
                         ready: boolean[];
                         /** @enum {string} */
                         status: 'waiting' | 'playing' | 'ended' | 'cancelled';
@@ -52381,7 +52391,7 @@ export interface operations {
                             /** Format: uuid */
                             id: string;
                             kind: string;
-                            deadline: number;
+                            deadline: number | null;
                             submitted: boolean;
                             actions: {
                                 id: string;
@@ -52636,6 +52646,8 @@ export interface operations {
                         id: string;
                         version: string;
                         users: string[];
+                        /** @enum {string} */
+                        timeControl: 'fast' | 'standard' | 'relaxed' | 'unlimited';
                         ready: boolean[];
                         /** @enum {string} */
                         status: 'waiting' | 'playing' | 'ended' | 'cancelled';
@@ -52675,7 +52687,7 @@ export interface operations {
                             /** Format: uuid */
                             id: string;
                             kind: string;
-                            deadline: number;
+                            deadline: number | null;
                             submitted: boolean;
                             actions: {
                                 id: string;
@@ -52940,6 +52952,8 @@ export interface operations {
                         id: string;
                         version: string;
                         users: string[];
+                        /** @enum {string} */
+                        timeControl: 'fast' | 'standard' | 'relaxed' | 'unlimited';
                         ready: boolean[];
                         /** @enum {string} */
                         status: 'waiting' | 'playing' | 'ended' | 'cancelled';
@@ -52979,7 +52993,7 @@ export interface operations {
                             /** Format: uuid */
                             id: string;
                             kind: string;
-                            deadline: number;
+                            deadline: number | null;
                             submitted: boolean;
                             actions: {
                                 id: string;

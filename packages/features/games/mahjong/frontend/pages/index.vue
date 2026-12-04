@@ -10,12 +10,19 @@ SPDX-License-Identifier: AGPL-3.0-only
 			<p v-if="error" role="alert" :class="$style.error">{{ error }} <button type="button" class="_textButton" @click="refresh">{{ $locale.sfc.retry }}</button></p>
 			<details class="_panel" :class="$style.rules">
 				<summary>{{ $locale.sfc.rulesTitle }} · {{ ruleVersion }}</summary>
-				<p>{{ $locale.sfc.timeouts }}</p><p>{{ $locale.sfc.points }}</p><p>{{ $locale.sfc.abortPolicy }}</p>
+				<p>{{ $locale.sfc.timeControl }}: {{ timingText(view?.timeControl ?? timeControl) }}</p>
+				<p v-if="(view?.timeControl ?? timeControl) !== 'unlimited'">{{ $locale.sfc.timeouts }}</p><p>{{ $locale.sfc.points }}</p><p>{{ $locale.sfc.abortPolicy }}</p>
 				<dl><template v-for="(value, key) in rules" :key="key"><dt>{{ key }}</dt><dd>{{ typeof value === 'object' ? JSON.stringify(value) : String(value) }}</dd></template></dl>
 			</details>
 			<template v-if="!roomId">
 				<section class="_panel _gaps" :class="$style.lobby">
 					<h2>{{ $locale.sfc.invite }}</h2>
+					<label :class="$style.timeControl">
+						{{ $locale.sfc.timeControl }}
+						<select v-model="timeControl" :disabled="busy" :class="$style.timeSelect">
+							<option v-for="item in timeControlNames" :key="item" :value="item">{{ timingText(item) }}</option>
+						</select>
+					</label>
 					<div class="_buttons"><MkButton v-for="slot in [0, 1, 2]" :key="slot" :disabled="busy" @click="pick(slot)">{{ invitees[slot]?.username ?? $locale.sfc.select }}</MkButton></div>
 					<MkButton primary :disabled="busy || invitees.filter(Boolean).length !== 3" @click="create">{{ $locale.sfc.create }}</MkButton>
 				</section>
@@ -29,6 +36,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 				<MkA to="/mahjong">← {{ $locale.sfc.rooms }}</MkA>
 				<section v-if="view.status === 'waiting'" class="_panel _gaps" :class="$style.lobby">
 					<h2>{{ $locale.sfc.waiting }}</h2><p>{{ $locale.sfc.consent }}</p>
+					<p>{{ $locale.sfc.timeControl }}: {{ timingText(view.timeControl) }}</p>
 					<ul><li v-for="(id, i) in view.users" :key="id">{{ names[id] ?? id }} · {{ view.ready[i] ? $locale.sfc.ready : $locale.sfc.notReady }}</li></ul>
 					<div class="_buttons"><MkButton primary :disabled="busy || view.ready[view.users.indexOf($i!.id)]" @click="ready">{{ $locale.sfc.agree }}</MkButton><MkButton :disabled="busy" @click="cancel">{{ $locale.sfc.decline }}</MkButton></div>
 				</section>
@@ -50,7 +58,9 @@ import { useRouter } from '@features/navigation/frontend/router.js';
 import { definePage } from '@features/navigation/frontend/page.js';
 import * as os from '@features/ui/frontend/os.js';
 import MkButton from '@features/ui/frontend/components/MkButton.vue';
-import { rules, ruleVersion } from '../../shared/rules.js';
+import { defaultTimeControl, rules, ruleVersion, timeControls } from '../../shared/rules.js';
+import { timeControlNames } from '../../shared/view.schema.js';
+import type { TimeControl } from '../../shared/view.schema.js';
 import Table from '../components/Table.vue';
 import type { MahjongView } from '../../shared/view.schema.js';
 import type { entities } from 'misskey-js';
@@ -65,7 +75,20 @@ const busy = ref(false);
 const error = ref('');
 const clock = ref(Date.now());
 const offset = ref(0);
-const seconds = computed(() => Math.max(0, Math.ceil(((view.value?.phase?.deadline ?? 0) - clock.value - offset.value) / 1000)));
+const timeControl = ref<TimeControl>(defaultTimeControl);
+const seconds = computed(() => {
+	const deadline = view.value?.phase?.deadline;
+	return deadline == null ? null : Math.max(0, Math.ceil((deadline - clock.value - offset.value) / 1000));
+});
+function timingText(value: TimeControl) {
+	const preset = timeControls[value];
+	const label = $locale.value.sfc[value];
+	if (preset === null) return label;
+	const unit = $locale.value.sfc.seconds;
+	return label + '（' + $locale.value.sfc.discardTime + ' ' + preset.discard / 1000 + unit
+		+ '・' + $locale.value.sfc.reactionTime + ' ' + preset.reaction / 1000 + unit
+		+ '・' + $locale.value.sfc.resultTime + ' ' + preset.result / 1000 + unit + '）';
+}
 let loading = false;
 let generation = 0;
 let disposed = false;
@@ -111,7 +134,7 @@ async function pick(slot: number) {
 	if (user && !invitees.value.some((candidate, index) => index !== slot && candidate?.id === user.id)) invitees.value[slot] = user;
 }
 
-function create() { void perform(async () => { const room = await misskeyApi('mahjong/create', { invitees: invitees.value.filter((user): user is entities.UserLite => user !== null).map(user => user.id) }); router.push('/mahjong/:roomId', { params: { roomId: room.id } }); }); }
+function create() { void perform(async () => { const room = await misskeyApi('mahjong/create', { timeControl: timeControl.value, invitees: invitees.value.filter((user): user is entities.UserLite => user !== null).map(user => user.id) }); router.push('/mahjong/:roomId', { params: { roomId: room.id } }); }); }
 
 function ready() { void perform(async () => accept(await misskeyApi('mahjong/ready', { roomId: props.roomId! }))); }
 
@@ -140,7 +163,7 @@ useInterval(() => { clock.value = Date.now(); }, 250, { immediate: true, afterMo
 definePage(() => ({ title: $locale.value.sfc.title, icon: 'ti ti-cards' }));
 </script>
 <locale locale="ja-JP" lang="json">
-{"title":"麻雀","description":"同じサーバーの4人で遊ぶ招待制の東南戦。観戦・牌譜の公開はありません。","rulesTitle":"対局ルールを確認","timeouts":"打牌30秒・反応8秒・局結果10秒。時間切れはツモ切り（不可なら最後の合法牌）、反応は見送り。全員切断時は次の接続で処理します。","points":"25,000点持ち・30,000点返し、ウマ20/10/-10/-20。同点は起家に近い順。ランキングへの反映はありません。","invite":"3人を招待","select":"参加者を選ぶ","create":"部屋を作る","rooms":"参加中・招待された部屋","noRooms":"招待された部屋はまだありません。","waiting":"準備中","playing":"対局中","ended":"終了","cancelled":"取り消し・中断","consent":"上のルールと時間切れ方針を確認して、全員が準備完了すると開始します。","ready":"準備完了","notReady":"確認待ち","agree":"確認して準備完了","decline":"辞退して部屋を閉じる","loading":"読み込み中…","retry":"再接続","connectionError":"部屋を取得できません。招待と接続状態を確認してください。","actionError":"操作を送信できませんでした。最新の状態を取得します。","abort":"対局を中断する","abortPolicy":"参加者は誰でも対局全体を中断できます。中断すると全員の操作が終了し、再開や勝敗の確定は行いません。","abortConfirm":"他の3人も含めてこの対局を終了します。元の対局は再開できません。勝敗は付かず、新しい部屋を作れます。中断しますか？","cancelledNotice":"この部屋は参加者により取り消し・中断されました。再開はできません。新しい部屋で対局してください。"}
+{"title":"麻雀","description":"同じサーバーの4人で遊ぶ招待制の東南戦。観戦・牌譜の公開はありません。","rulesTitle":"対局ルールを確認","timeouts":"時間切れはツモ切り（不可なら最後の合法牌）、反応は見送り、局結果は自動で次へ進みます。全員切断時は次の接続で処理します。","timeControl":"持ち時間","fast":"速め","standard":"標準","relaxed":"ゆっくり","unlimited":"制限なし","discardTime":"打牌","reactionTime":"反応","resultTime":"局結果","seconds":"秒","points":"25,000点持ち・30,000点返し、ウマ20/10/-10/-20。同点は起家に近い順。ランキングへの反映はありません。","invite":"3人を招待","select":"参加者を選ぶ","create":"部屋を作る","rooms":"参加中・招待された部屋","noRooms":"招待された部屋はまだありません。","waiting":"準備中","playing":"対局中","ended":"終了","cancelled":"取り消し・中断","consent":"上のルールと時間切れ方針を確認して、全員が準備完了すると開始します。","ready":"準備完了","notReady":"確認待ち","agree":"確認して準備完了","decline":"辞退して部屋を閉じる","loading":"読み込み中…","retry":"再接続","connectionError":"部屋を取得できません。招待と接続状態を確認してください。","actionError":"操作を送信できませんでした。最新の状態を取得します。","abort":"対局を中断する","abortPolicy":"参加者は誰でも対局全体を中断できます。中断すると全員の操作が終了し、再開や勝敗の確定は行いません。","abortConfirm":"他の3人も含めてこの対局を終了します。元の対局は再開できません。勝敗は付かず、新しい部屋を作れます。中断しますか？","cancelledNotice":"この部屋は参加者により取り消し・中断されました。再開はできません。新しい部屋で対局してください。"}
 </locale>
 <style module>
 .rules, .lobby { padding: 20px; }
@@ -148,6 +171,8 @@ definePage(() => ({ title: $locale.value.sfc.title, icon: 'ti ti-cards' }));
 .rules dl { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; font-size: .85em; }
 .rules dd { margin: 0; overflow-wrap: anywhere; }
 .lobby h2 { font-size: 1.1em; margin: 0; }
+.timeControl { display: grid; gap: 6px; }
+.timeSelect { width: 100%; padding: 8px; color: inherit; background: var(--MI_THEME-panel); border: 1px solid var(--MI_THEME-divider); border-radius: 6px; font: inherit; }
 .roomLink { display: block; padding: 12px; border-radius: 8px; background: var(--MI_THEME-buttonBg); overflow-wrap: anywhere; }
 .error { color: var(--MI_THEME-error); }
 </style>

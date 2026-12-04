@@ -3,6 +3,8 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 
+import type { TimeControl } from './view.schema.js';
+
 /** Immutable product profile. Changes require a new version; running games retain v1. */
 export const ruleVersion = '9k-invite-v1';
 export const rules = {
@@ -15,4 +17,10 @@ export const rules = {
 	'リーチ後暗槓許可レベル': 2, '役満の複合あり': true, 'ダブル役満あり': true,
 	'数え役満あり': true, '役満パオあり': true, '切り上げ満貫あり': false,
 };
-export const timeouts = { discard: 30_000, reaction: 8_000, result: 10_000 } as const;
+export const timeControls = {
+	fast: { discard: 15_000, reaction: 5_000, result: 6_000 },
+	standard: { discard: 30_000, reaction: 8_000, result: 10_000 },
+	relaxed: { discard: 60_000, reaction: 15_000, result: 20_000 },
+	unlimited: null,
+} as const;
+export const defaultTimeControl = 'standard' satisfies TimeControl;

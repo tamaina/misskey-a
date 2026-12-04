@@ -10,7 +10,7 @@ import Table from '../../frontend/components/Table.vue';
 import type { MahjongView } from '../../shared/view.schema.js';
 
 const view: MahjongView = {
-	id: 'room', version: '9k-invite-v1', users: ['alice', 'bob', 'carol', 'dave'], ready: [true, true, true, true],
+	id: 'room', version: '9k-invite-v1', timeControl: 'standard', users: ['alice', 'bob', 'carol', 'dave'], ready: [true, true, true, true],
 	status: 'playing', revision: 1, serverTime: 1000, outcome: null,
 	snapshot: {
 		roundWind: 0, handNumber: 0, honba: 0, riichiSticks: 0, turnSeat: 0, remainingTiles: 69, doraIndicators: ['z7'],
@@ -32,6 +32,22 @@ test('renders only the supplied private hand, emits the offered action, and disa
 		expect(button.disabled).toBe(true);
 		await wrapper.rerender({ seconds: 30, view: { ...view, phase: { ...view.phase!, submitted: true, actions: [] } } });
 		expect(wrapper.queryAllByRole('button')).toHaveLength(0);
+	} finally {
+		wrapper.unmount();
+	}
+});
+
+test('unlimited play shows no countdown and keeps a legal discard enabled', async () => {
+	const intl = createInternationalization({ initialLocale: 'ja-JP' });
+	await intl.ready;
+	const unlimited = { ...view, timeControl: 'unlimited' as const, phase: { ...view.phase!, deadline: null } };
+	const wrapper = render(Table, { global: { plugins: [intl] }, props: { view: unlimited, userId: 'alice', names: {}, busy: false, seconds: null } });
+	try {
+		expect(wrapper.queryByText(/\d+秒/)).toBeNull();
+		const button = wrapper.getByRole('button', { name: '打牌 s1' }) as HTMLButtonElement;
+		expect(button.disabled).toBe(false);
+		await fireEvent.click(button);
+		expect(wrapper.emitted().action).toEqual([['discard:s1_']]);
 	} finally {
 		wrapper.unmount();
 	}
