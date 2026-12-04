@@ -74,7 +74,7 @@
 	},
 	{
 		"file": "packages/features/drive/frontend/components/MkMediaImage.vue",
-		"currentSha256": "69278c3d8b899e48b4ef5f30375598fbd270a7b37819e269718b5894f7914e02",
+		"currentSha256": "d2c0c41f7f0ee45ce4b9a50fefc744d6967c2bb5222cde82b4b984764b89ec39",
 		"baselineSha256": "fa70886f919e77736d3abd5add370d699913aac7c82859de067bda56a606ee81",
 		"edits": [
 			{
@@ -169,19 +169,19 @@
 			},
 			{
 				"start": 8005,
-				"end": 8135,
-				"current": "\tborder: none;\n\tbackground: transparent;\n\tpadding: 0;\n\tmargin: 0;\n\tfont: inherit;\n\tappearance: none;\n\ttouch-action: manipulation;\n",
+				"end": 8178,
+				"current": "\tborder: none;\n\tbackground: transparent;\n\tpadding: 0;\n\tmargin: 0;\n\tfont: inherit;\n\tappearance: none;\n\ttouch-action: manipulation;\n\t-webkit-tap-highlight-color: transparent;\n",
 				"baseline": ""
 			},
 			{
-				"start": 8388,
-				"end": 8440,
+				"start": 8431,
+				"end": 8483,
 				"current": "\n\t&:focus:not(:focus-visible) {\n\t\toutline: none;\n\t}\n",
 				"baseline": ""
 			},
 			{
-				"start": 10100,
-				"end": 10685,
+				"start": 10143,
+				"end": 10728,
 				"current": "}\n\n.animateSensitive {\n\ttransition: filter 300ms ease;\n}\n\n.sensitiveFadeEnterActive,\n.sensitiveFadeLeaveActive,\n.hiddenOverlayEnterActive,\n.hiddenOverlayLeaveActive {\n\ttransition: opacity 300ms ease;\n}\n\n.sensitiveFadeLeaveActive {\n\tposition: absolute;\n\ttop: 0;\n\tleft: 0;\n}\n\n.sensitiveFadeEnterFrom,\n.sensitiveFadeLeaveTo,\n.hiddenOverlayEnterFrom,\n.hiddenOverlayLeaveTo {\n\topacity: 0;\n}\n\n@media (prefers-reduced-motion: reduce) {\n\t.animateSensitive,\n\t.sensitiveFadeEnterActive,\n\t.sensitiveFadeLeaveActive,\n\t.hiddenOverlayEnterActive,\n\t.hiddenOverlayLeaveActive {\n\t\ttransition: none;\n\t}\n",
 				"baseline": ""
 			}
