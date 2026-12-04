@@ -16,7 +16,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 	>
 		<MkBlurhash
 			key="canvas"
-			:class="$style.canvas"
+			:class="[$style.canvas, coverBlurhash && $style.coverBlurhash]"
 			:blurhash="hash ?? null"
 			:height="props.height"
 			:width="props.width"
@@ -66,6 +66,8 @@ const props = withDefaults(defineProps<{
 	height?: number;
 	width?: number;
 	cover?: boolean;
+	/** Fill the frame with the placeholder without changing the decoded image fit. */
+	coverBlurhash?: boolean;
 	forceBlurhash?: boolean;
 	onlyAvgColor?: boolean; // 軽量化のためにBlurhashを使わずに平均色だけを描画
 	marker?: string;
@@ -77,6 +79,7 @@ const props = withDefaults(defineProps<{
 	height: 64,
 	width: 64,
 	cover: true,
+	coverBlurhash: false,
 	forceBlurhash: false,
 	onlyAvgColor: false,
 });
@@ -146,6 +149,10 @@ watch(() => props.src, () => {
 
 .canvas {
 	object-fit: contain;
+
+	&.coverBlurhash {
+		object-fit: cover;
+	}
 }
 
 .img {
