@@ -1,6 +1,6 @@
 {
 	"name": "misskey",
-	"version": "9000.0.0-beta.20",
+	"version": "9000.0.0-beta.24",
 	"codename": "nasubi",
 	"repository": {
 		"type": "git",
@@ -11,7 +11,6 @@
 		"packages/backend",
 		"packages/frontend-shared",
 		"packages/frontend",
-		"packages/frontend-builder",
 		"packages/frontend-embed",
 		"packages/i18n",
 		"packages/icons-subsetter",
