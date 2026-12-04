@@ -1,0 +1,389 @@
+[
+	{
+		"file": "packages/features/drive/frontend/components/MkMediaAudio.vue",
+		"currentSha256": "7d8ff14318224f6ae4947e7262706de42cfc87d944d5c78232774b243d9edaea",
+		"baselineSha256": "9b36bb03b88bdc08a4455028f15d7e24ebd8f718acffaa58d8099e21cc78bff1",
+		"edits": [
+			{
+				"start": 276,
+				"end": 428,
+				"current": "\t@pointerdown=\"autoHide.onPointerDown\"\n\t@pointerenter=\"autoHide.onPointerEnter\"\n\t@pointerleave=\"autoHide.onPointerLeave\"\n\t@keydown=\"autoHide.onKeyDown\"\n",
+				"baseline": ""
+			},
+			{
+				"start": 430,
+				"end": 1568,
+				"current": "\t<Transition\n\t\t:css=\"autoHide.shouldAnimateSensitiveTransition.value\"\n\t\t:enterActiveClass=\"autoHide.shouldAnimateSensitiveTransition.value ? $style.hiddenOverlayEnterActive : ''\"\n\t\t:leaveActiveClass=\"autoHide.shouldAnimateSensitiveTransition.value ? $style.hiddenOverlayLeaveActive : ''\"\n\t\t:enterFromClass=\"autoHide.shouldAnimateSensitiveTransition.value ? $style.hiddenOverlayEnterFrom : ''\"\n\t\t:leaveToClass=\"autoHide.shouldAnimateSensitiveTransition.value ? $style.hiddenOverlayLeaveTo : ''\"\n\t>\n\t\t<button v-if=\"hide\" ref=\"revealButtonEl\" type=\"button\" :class=\"$style.hidden\" @click=\"reveal\">\n\t\t\t<div :class=\"$style.hiddenTextWrapper\">\n\t\t\t\t<b v-if=\"audio.isSensitive\" style=\"display: block;\"><i class=\"ti ti-eye-exclamation\"></i> {{ globalLocale.env.sensitive }}{{ prefer.s.dataSaver.media ? ` (${$locale.sfc.audio}${audio.size ? ' ' + bytes(audio.size) : ''})` : '' }}</b>\n\t\t\t\t<b v-else style=\"display: block;\"><i class=\"ti ti-music\"></i> {{ prefer.s.dataSaver.media && audio.size ? bytes(audio.size) : $locale.sfc.audio }}</b>\n\t\t\t\t<span style=\"display: block;\">{{ $locale.sfc.clickToShow }}</span>\n\t\t\t</div>\n\t\t</button>\n\t</Transition>\n",
+				"baseline": "\t<button v-if=\"hide\" :class=\"$style.hidden\" @click=\"reveal\">\n\t\t<div :class=\"$style.hiddenTextWrapper\">\n\t\t\t<b v-if=\"audio.isSensitive\" style=\"display: block;\"><i class=\"ti ti-eye-exclamation\"></i> {{ globalLocale.env.sensitive }}{{ prefer.s.dataSaver.media ? ` (${$locale.sfc.audio}${audio.size ? ' ' + bytes(audio.size) : ''})` : '' }}</b>\n\t\t\t<b v-else style=\"display: block;\"><i class=\"ti ti-music\"></i> {{ prefer.s.dataSaver.media && audio.size ? bytes(audio.size) : $locale.sfc.audio }}</b>\n\t\t\t<span style=\"display: block;\">{{ $locale.sfc.clickToShow }}</span>\n\t\t</div>\n\t</button>\n"
+			},
+			{
+				"start": 1574,
+				"end": 1609,
+				"current": "\t\tv-if=\"!hide\"\n\t\tref=\"audioRootEl\"\n",
+				"baseline": "\t\tv-else\n"
+			},
+			{
+				"start": 6445,
+				"end": 6495,
+				"current": "import { ref, useTemplateRef, watch } from 'vue';\n",
+				"baseline": "import { ref } from 'vue';\n"
+			},
+			{
+				"start": 6907,
+				"end": 7022,
+				"current": "import { useSensitiveMediaAutoHide } from '@features/drive/frontend/composables/use-sensitive-media-auto-hide.js';\n",
+				"baseline": ""
+			},
+			{
+				"start": 7117,
+				"end": 7158,
+				"current": "const props = withDefaults(defineProps<{\n",
+				"baseline": "const props = defineProps<{\n"
+			},
+			{
+				"start": 7194,
+				"end": 7273,
+				"current": "\tautoHideSensitiveMedia?: boolean;\n}>(), {\n\tautoHideSensitiveMedia: false,\n});\n",
+				"baseline": "}>();\n"
+			},
+			{
+				"start": 7372,
+				"end": 7549,
+				"current": "const playerEl = useTemplateRef('playerEl');\nconst revealButtonEl = useTemplateRef('revealButtonEl');\nconst audioRootEl = useTemplateRef('audioRootEl');\nconst hide = ref(true);\n",
+				"baseline": "// eslint-disable-next-line vue/no-setup-props-reactivity-loss\nconst hide = ref(shouldHideFileByDefault(props.audio));\n"
+			},
+			{
+				"start": 7550,
+				"end": 7805,
+				"current": "const autoHide = useSensitiveMediaAutoHide({\n\tfile: () => props.audio,\n\tenabled: () => props.autoHideSensitiveMedia,\n\thide,\n\tgetRootEl: () => playerEl.value,\n\tgetRevealFocusEl: () => revealButtonEl.value,\n\tgetRevealedFocusEl: () => audioRootEl.value,\n});\n",
+				"baseline": "async function reveal() {\n\tif (!(await canRevealFile(props.audio))) {\n\t\treturn;\n\t}\n"
+			},
+			{
+				"start": 7806,
+				"end": 8053,
+				"current": "watch(() => props.audio, (newAudio) => {\n\tautoHide.reset();\n\thide.value = shouldHideFileByDefault(newAudio);\n}, {\n\tdeep: true,\n\timmediate: true,\n});\n\nasync function reveal(ev: Event) {\n\tawait autoHide.reveal(ev, () => canRevealFile(props.audio));\n",
+				"baseline": "\thide.value = false;\n"
+			},
+			{
+				"start": 10430,
+				"end": 10711,
+				"current": "}\n\n.hiddenOverlayEnterActive,\n.hiddenOverlayLeaveActive {\n\ttransition: opacity 300ms ease;\n}\n\n.hiddenOverlayEnterFrom,\n.hiddenOverlayLeaveTo {\n\topacity: 0;\n}\n\n@media (prefers-reduced-motion: reduce) {\n\t.hiddenOverlayEnterActive,\n\t.hiddenOverlayLeaveActive {\n\t\ttransition: none;\n\t}\n",
+				"baseline": ""
+			}
+		]
+	},
+	{
+		"file": "packages/features/drive/frontend/components/MkMediaImage.vue",
+		"currentSha256": "2c6cd997a30c1bf1f799c37930d93b002eaa7fe23ef42b6f36b5c826daabc432",
+		"baselineSha256": "fa70886f919e77736d3abd5add370d699913aac7c82859de067bda56a606ee81",
+		"edits": [
+			{
+				"start": 111,
+				"end": 479,
+				"current": "<div\n\tref=\"rootEl\"\n\ttabindex=\"-1\"\n\t:class=\"[hide ? $style.hidden : $style.visible, (image.isSensitive && prefer.s.highlightSensitiveMedia) && $style.sensitive]\"\n\t@click=\"onClick\"\n\t@contextmenu.stop=\"onContextmenu\"\n\t@pointerdown=\"autoHide.onPointerDown\"\n\t@pointerenter=\"autoHide.onPointerEnter\"\n\t@pointerleave=\"autoHide.onPointerLeave\"\n\t@keydown=\"autoHide.onKeyDown\"\n>\n",
+				"baseline": "<div :class=\"[hide ? $style.hidden : $style.visible, (image.isSensitive && prefer.s.highlightSensitiveMedia) && $style.sensitive]\" @click=\"onClick\" @contextmenu.stop=\"onContextmenu\">\n"
+			},
+			{
+				"start": 1149,
+				"end": 1283,
+				"current": "\t\t\t:transition=\"imgTransition\"\n\t\t\t:class=\"[$style.image, autoHide.shouldAnimateSensitiveTransition.value && $style.animateSensitive]\"\n",
+				"baseline": "\t\t\t:class=\"$style.image\"\n"
+			},
+			{
+				"start": 1662,
+				"end": 2321,
+				"current": "\t<Transition\n\t\t:css=\"autoHide.shouldAnimateSensitiveTransition.value\"\n\t\t:enterActiveClass=\"autoHide.shouldAnimateSensitiveTransition.value ? $style.hiddenOverlayEnterActive : ''\"\n\t\t:leaveActiveClass=\"autoHide.shouldAnimateSensitiveTransition.value ? $style.hiddenOverlayLeaveActive : ''\"\n\t\t:enterFromClass=\"autoHide.shouldAnimateSensitiveTransition.value ? $style.hiddenOverlayEnterFrom : ''\"\n\t\t:leaveToClass=\"autoHide.shouldAnimateSensitiveTransition.value ? $style.hiddenOverlayLeaveTo : ''\"\n\t>\n\t\t<button\n\t\t\tv-if=\"hide && controls\"\n\t\t\tref=\"revealButtonEl\"\n\t\t\ttype=\"button\"\n\t\t\tclass=\"_button\"\n\t\t\t:class=\"$style.hiddenText\"\n\t\t\t@click.stop=\"onRevealClick\"\n\t\t>\n",
+				"baseline": "\t<template v-if=\"hide\">\n\t\t<div :class=\"$style.hiddenText\">\n"
+			},
+			{
+				"start": 2757,
+				"end": 3338,
+				"current": "\t\t\t\t<span style=\"display: block;\">{{ $locale.sfc.clickToShow }}</span>\n\t\t\t</div>\n\t\t</button>\n\t\t<div v-else-if=\"hide\" :class=\"$style.hiddenText\">\n\t\t\t<div :class=\"$style.hiddenTextWrapper\">\n\t\t\t\t<b v-if=\"image.isSensitive\" style=\"display: block;\"><i class=\"ti ti-eye-exclamation\"></i> {{ globalLocale.env.sensitive }}{{ prefer.s.dataSaver.media ? ` (${$locale.sfc.image}${image.size ? ' ' + bytes(image.size) : ''})` : '' }}</b>\n\t\t\t\t<b v-else style=\"display: block;\"><i class=\"ti ti-photo\"></i> {{ prefer.s.dataSaver.media && image.size ? bytes(image.size) : $locale.sfc.image }}</b>\n",
+				"baseline": "\t\t\t\t<span v-if=\"controls\" style=\"display: block;\">{{ $locale.sfc.clickToShow }}</span>\n"
+			},
+			{
+				"start": 3357,
+				"end": 3409,
+				"current": "\t</Transition>\n\t<template v-if=\"!hide && controls\">\n",
+				"baseline": "\t</template>\n\t<template v-else-if=\"controls\">\n"
+			},
+			{
+				"start": 4278,
+				"end": 4352,
+				"current": "import { watch, ref, computed, useCssModule, useTemplateRef } from 'vue';\n",
+				"baseline": "import { watch, ref, computed } from 'vue';\n"
+			},
+			{
+				"start": 4859,
+				"end": 4974,
+				"current": "import { useSensitiveMediaAutoHide } from '@features/drive/frontend/composables/use-sensitive-media-auto-hide.js';\n",
+				"baseline": ""
+			},
+			{
+				"start": 5245,
+				"end": 5276,
+				"current": "const $style = useCssModule();\n",
+				"baseline": ""
+			},
+			{
+				"start": 5456,
+				"end": 5491,
+				"current": "\tautoHideSensitiveMedia?: boolean;\n",
+				"baseline": ""
+			},
+			{
+				"start": 5557,
+				"end": 5589,
+				"current": "\tautoHideSensitiveMedia: false,\n",
+				"baseline": ""
+			},
+			{
+				"start": 5676,
+				"end": 5774,
+				"current": "const rootEl = useTemplateRef('rootEl');\nconst revealButtonEl = useTemplateRef('revealButtonEl');\n",
+				"baseline": ""
+			},
+			{
+				"start": 5798,
+				"end": 6360,
+				"current": "\nconst autoHide = useSensitiveMediaAutoHide({\n\tfile: () => props.image,\n\tenabled: () => props.autoHideSensitiveMedia,\n\thide,\n\tgetRootEl: () => rootEl.value,\n\tgetRevealFocusEl: () => revealButtonEl.value,\n\tgetRevealedFocusEl: () => rootEl.value,\n});\n\nconst imgTransition = computed(() => autoHide.shouldAnimateSensitiveTransition.value ? {\n\tduration: 300,\n\tenterActiveClass: $style.sensitiveFadeEnterActive,\n\tleaveActiveClass: $style.sensitiveFadeLeaveActive,\n\tenterFromClass: $style.sensitiveFadeEnterFrom,\n\tleaveToClass: $style.sensitiveFadeLeaveTo,\n} : null);\n",
+				"baseline": ""
+			},
+			{
+				"start": 6559,
+				"end": 6719,
+				"current": "\nasync function onRevealClick(ev: Event) {\n\tif (!props.controls || !hide.value) {\n\t\treturn;\n\t}\n\n\tawait autoHide.reveal(ev, () => canRevealFile(props.image));\n}\n",
+				"baseline": ""
+			},
+			{
+				"start": 6870,
+				"end": 6897,
+				"current": "\t\tawait onRevealClick(ev);\n",
+				"baseline": "\t\tif (!(await canRevealFile(props.image))) {\n\t\t\treturn;\n\t\t}\n\n\t\thide.value = false;\n"
+			},
+			{
+				"start": 7048,
+				"end": 7067,
+				"current": "\tautoHide.reset();\n",
+				"baseline": ""
+			},
+			{
+				"start": 7628,
+				"end": 7680,
+				"current": "\n\t&:focus:not(:focus-visible) {\n\t\toutline: none;\n\t}\n",
+				"baseline": ""
+			},
+			{
+				"start": 8105,
+				"end": 8159,
+				"current": "\tborder: none;\n\tbackground: transparent;\n\tpadding: 0;\n",
+				"baseline": ""
+			},
+			{
+				"start": 8412,
+				"end": 8464,
+				"current": "\n\t&:focus:not(:focus-visible) {\n\t\toutline: none;\n\t}\n",
+				"baseline": ""
+			},
+			{
+				"start": 10124,
+				"end": 10709,
+				"current": "}\n\n.animateSensitive {\n\ttransition: filter 300ms ease;\n}\n\n.sensitiveFadeEnterActive,\n.sensitiveFadeLeaveActive,\n.hiddenOverlayEnterActive,\n.hiddenOverlayLeaveActive {\n\ttransition: opacity 300ms ease;\n}\n\n.sensitiveFadeLeaveActive {\n\tposition: absolute;\n\ttop: 0;\n\tleft: 0;\n}\n\n.sensitiveFadeEnterFrom,\n.sensitiveFadeLeaveTo,\n.hiddenOverlayEnterFrom,\n.hiddenOverlayLeaveTo {\n\topacity: 0;\n}\n\n@media (prefers-reduced-motion: reduce) {\n\t.animateSensitive,\n\t.sensitiveFadeEnterActive,\n\t.sensitiveFadeLeaveActive,\n\t.hiddenOverlayEnterActive,\n\t.hiddenOverlayLeaveActive {\n\t\ttransition: none;\n\t}\n",
+				"baseline": ""
+			}
+		]
+	},
+	{
+		"file": "packages/features/drive/frontend/components/MkMediaList.vue",
+		"currentSha256": "4d8f44acb7aa39594a23ede21414d6f4e145f387190cb4477f7ae9ef5c102b99",
+		"baselineSha256": "3a4aaf85538290525778bec3ce8f509158b24450be1f8ccfe6b9e8c99d95bdf6",
+		"edits": [
+			{
+				"start": 954,
+				"end": 1008,
+				"current": "\t\t\t\t\t:autoHideSensitiveMedia=\"autoHideSensitiveMedia\"\n",
+				"baseline": ""
+			},
+			{
+				"start": 1289,
+				"end": 1343,
+				"current": "\t\t\t\t\t:autoHideSensitiveMedia=\"autoHideSensitiveMedia\"\n",
+				"baseline": ""
+			},
+			{
+				"start": 1716,
+				"end": 1770,
+				"current": "\t\t\t\t\t:autoHideSensitiveMedia=\"autoHideSensitiveMedia\"\n",
+				"baseline": ""
+			},
+			{
+				"start": 2776,
+				"end": 2817,
+				"current": "const props = withDefaults(defineProps<{\n",
+				"baseline": "const props = defineProps<{\n"
+			},
+			{
+				"start": 2959,
+				"end": 3038,
+				"current": "\tautoHideSensitiveMedia?: boolean;\n}>(), {\n\tautoHideSensitiveMedia: false,\n});\n",
+				"baseline": "}>();\n"
+			}
+		]
+	},
+	{
+		"file": "packages/features/drive/frontend/components/MkMediaVideo.vue",
+		"currentSha256": "db0e40828b307929685e8145008ff660722ff33523a220cb0c90ec3a9b68b8dd",
+		"baselineSha256": "f4c2623d5c03b9551198d025823ea313e248dfc4ac880a1ba95e3cbdd38ab238",
+		"edits": [
+			{
+				"start": 290,
+				"end": 442,
+				"current": "\t@pointerdown=\"autoHide.onPointerDown\"\n\t@pointerenter=\"autoHide.onPointerEnter\"\n\t@pointerleave=\"autoHide.onPointerLeave\"\n\t@keydown=\"autoHide.onKeyDown\"\n",
+				"baseline": ""
+			},
+			{
+				"start": 444,
+				"end": 1582,
+				"current": "\t<Transition\n\t\t:css=\"autoHide.shouldAnimateSensitiveTransition.value\"\n\t\t:enterActiveClass=\"autoHide.shouldAnimateSensitiveTransition.value ? $style.hiddenOverlayEnterActive : ''\"\n\t\t:leaveActiveClass=\"autoHide.shouldAnimateSensitiveTransition.value ? $style.hiddenOverlayLeaveActive : ''\"\n\t\t:enterFromClass=\"autoHide.shouldAnimateSensitiveTransition.value ? $style.hiddenOverlayEnterFrom : ''\"\n\t\t:leaveToClass=\"autoHide.shouldAnimateSensitiveTransition.value ? $style.hiddenOverlayLeaveTo : ''\"\n\t>\n\t\t<button v-if=\"hide\" ref=\"revealButtonEl\" type=\"button\" :class=\"$style.hidden\" @click=\"reveal\">\n\t\t\t<div :class=\"$style.hiddenTextWrapper\">\n\t\t\t\t<b v-if=\"video.isSensitive\" style=\"display: block;\"><i class=\"ti ti-eye-exclamation\"></i> {{ globalLocale.env.sensitive }}{{ prefer.s.dataSaver.media ? ` (${$locale.sfc.video}${video.size ? ' ' + bytes(video.size) : ''})` : '' }}</b>\n\t\t\t\t<b v-else style=\"display: block;\"><i class=\"ti ti-movie\"></i> {{ prefer.s.dataSaver.media && video.size ? bytes(video.size) : $locale.sfc.video }}</b>\n\t\t\t\t<span style=\"display: block;\">{{ $locale.sfc.clickToShow }}</span>\n\t\t\t</div>\n\t\t</button>\n\t</Transition>\n",
+				"baseline": "\t<button v-if=\"hide\" :class=\"$style.hidden\" @click=\"reveal\">\n\t\t<div :class=\"$style.hiddenTextWrapper\">\n\t\t\t<b v-if=\"video.isSensitive\" style=\"display: block;\"><i class=\"ti ti-eye-exclamation\"></i> {{ globalLocale.env.sensitive }}{{ prefer.s.dataSaver.media ? ` (${$locale.sfc.video}${video.size ? ' ' + bytes(video.size) : ''})` : '' }}</b>\n\t\t\t<b v-else style=\"display: block;\"><i class=\"ti ti-movie\"></i> {{ prefer.s.dataSaver.media && video.size ? bytes(video.size) : $locale.sfc.video }}</b>\n\t\t\t<span style=\"display: block;\">{{ $locale.sfc.clickToShow }}</span>\n\t\t</div>\n\t</button>\n"
+			},
+			{
+				"start": 1583,
+				"end": 1665,
+				"current": "\t<div v-if=\"!hide\" :class=\"$style.videoRoot\" @click=\"emit('mediaClick', $event)\">\n",
+				"baseline": "\t<div v-else :class=\"$style.videoRoot\" @click=\"emit('mediaClick', $event)\">\n"
+			},
+			{
+				"start": 2541,
+				"end": 2591,
+				"current": "import { ref, useTemplateRef, watch } from 'vue';\n",
+				"baseline": "import { ref } from 'vue';\n"
+			},
+			{
+				"start": 3003,
+				"end": 3118,
+				"current": "import { useSensitiveMediaAutoHide } from '@features/drive/frontend/composables/use-sensitive-media-auto-hide.js';\n",
+				"baseline": ""
+			},
+			{
+				"start": 3309,
+				"end": 3350,
+				"current": "const props = withDefaults(defineProps<{\n",
+				"baseline": "const props = defineProps<{\n"
+			},
+			{
+				"start": 3386,
+				"end": 3465,
+				"current": "\tautoHideSensitiveMedia?: boolean;\n}>(), {\n\tautoHideSensitiveMedia: false,\n});\n",
+				"baseline": "}>();\n"
+			},
+			{
+				"start": 3548,
+				"end": 3674,
+				"current": "const playerEl = useTemplateRef('playerEl');\nconst revealButtonEl = useTemplateRef('revealButtonEl');\nconst hide = ref(true);\n",
+				"baseline": "// eslint-disable-next-line vue/no-setup-props-reactivity-loss\nconst hide = ref(shouldHideFileByDefault(props.video));\n"
+			},
+			{
+				"start": 3675,
+				"end": 3927,
+				"current": "const autoHide = useSensitiveMediaAutoHide({\n\tfile: () => props.video,\n\tenabled: () => props.autoHideSensitiveMedia,\n\thide,\n\tgetRootEl: () => playerEl.value,\n\tgetRevealFocusEl: () => revealButtonEl.value,\n\tgetRevealedFocusEl: () => playerEl.value,\n});\n",
+				"baseline": "async function reveal() {\n\tif (!(await canRevealFile(props.video))) {\n\t\treturn;\n\t}\n"
+			},
+			{
+				"start": 3928,
+				"end": 4175,
+				"current": "watch(() => props.video, (newVideo) => {\n\tautoHide.reset();\n\thide.value = shouldHideFileByDefault(newVideo);\n}, {\n\tdeep: true,\n\timmediate: true,\n});\n\nasync function reveal(ev: Event) {\n\tawait autoHide.reveal(ev, () => canRevealFile(props.video));\n",
+				"baseline": "\thide.value = false;\n"
+			},
+			{
+				"start": 6285,
+				"end": 6566,
+				"current": "}\n\n.hiddenOverlayEnterActive,\n.hiddenOverlayLeaveActive {\n\ttransition: opacity 300ms ease;\n}\n\n.hiddenOverlayEnterFrom,\n.hiddenOverlayLeaveTo {\n\topacity: 0;\n}\n\n@media (prefers-reduced-motion: reduce) {\n\t.hiddenOverlayEnterActive,\n\t.hiddenOverlayLeaveActive {\n\t\ttransition: none;\n\t}\n",
+				"baseline": ""
+			}
+		]
+	},
+	{
+		"file": "packages/features/notes/frontend/components/MkNote.vue",
+		"currentSha256": "c52345001115ca2f3cb9de0eed97cdf9e18f8dd86aa1a86008b996e5f44416f1",
+		"baselineSha256": "9515f011ff59a48c11a6a9dedeb614833b3a883ead7d6c90ef44cb2040c99703",
+		"edits": [
+			{
+				"start": 4800,
+				"end": 4914,
+				"current": "\t\t\t\t\t\t<MkMediaList ref=\"galleryEl\" :mediaList=\"appearNote.files\" :user=\"appearNote.user\" autoHideSensitiveMedia/>\n",
+				"baseline": "\t\t\t\t\t\t<MkMediaList ref=\"galleryEl\" :mediaList=\"appearNote.files\" :user=\"appearNote.user\"/>\n"
+			}
+		]
+	},
+	{
+		"file": "packages/features/notes/frontend/components/MkNoteDetailed.vue",
+		"currentSha256": "071a665968503cd01abfc261547de55d2a8525547f7e596d45b446a18a6a7777",
+		"baselineSha256": "e406eb732306740cda5dce6b208a80e5961fe6e48968f4efad7447efb95e5b23",
+		"edits": [
+			{
+				"start": 5516,
+				"end": 5630,
+				"current": "\t\t\t\t\t\t<MkMediaList ref=\"galleryEl\" :mediaList=\"appearNote.files\" :user=\"appearNote.user\" autoHideSensitiveMedia/>\n",
+				"baseline": "\t\t\t\t\t\t<MkMediaList ref=\"galleryEl\" :mediaList=\"appearNote.files\" :user=\"appearNote.user\"/>\n"
+			}
+		]
+	},
+	{
+		"file": "packages/features/notes/frontend/components/MkSubNoteContent.vue",
+		"currentSha256": "0f1d243e19fb3d929d991db396eca0ed656b290e49c72233bb2e56997a64924a",
+		"baselineSha256": "abf544c9aba6c90a82930b8a49f2d69d0a6e972a069084a47d27db88e28e9783",
+		"edits": [
+			{
+				"start": 865,
+				"end": 947,
+				"current": "\t\t<MkMediaList :mediaList=\"note.files\" :user=\"note.user\" autoHideSensitiveMedia/>\n",
+				"baseline": "\t\t<MkMediaList :mediaList=\"note.files\" :user=\"note.user\"/>\n"
+			}
+		]
+	},
+	{
+		"file": "packages/features/notes/frontend/pages/welcome.timeline.note.vue",
+		"currentSha256": "88eff31f8fb9f854a7ca732a4e3111282e4a71ee9cdd1b7be4dbb0ef1d5bbb77",
+		"baselineSha256": "be27c636201e7149e61227973c18f0e80f4fd3d654472cbfc0161531b12e97f6",
+		"edits": [
+			{
+				"start": 1264,
+				"end": 1341,
+				"current": "\t\t\t<MkMediaList :mediaList=\"note.files.slice(0, 4)\" autoHideSensitiveMedia/>\n",
+				"baseline": "\t\t\t<MkMediaList :mediaList=\"note.files.slice(0, 4)\"/>\n"
+			}
+		]
+	},
+	{
+		"file": "packages/features/preferences/frontend/pages/settings/preferences.vue",
+		"currentSha256": "96a765f8a20c533a8300829d6171bd07dc9fcd5746eb6fe4f1f9b3d26435c80a",
+		"baselineSha256": "e2a3288bd0f6107765accbdf5001e3e5c9b32990a989732425bf266f7339e18c",
+		"edits": [
+			{
+				"start": 15202,
+				"end": 16670,
+				"current": "\t\t\t\t\t\t\t\t\t</MkSelect>\n\t\t\t\t\t\t\t\t</MkPreferenceContainer>\n\t\t\t\t\t\t\t</SearchMarker>\n\n\t\t\t\t\t\t\t<SearchMarker :keywords=\"['attachment', 'image', 'photo', 'picture', 'media', 'thumbnail', 'nsfw', 'sensitive', 'auto', 'hide', 'rehide', 'blur', 'reblur', 'timer', 'seconds']\">\n\t\t\t\t\t\t\t\t<MkPreferenceContainer k=\"autoHideSensitiveMediaSeconds\">\n\t\t\t\t\t\t\t\t\t<MkSelect\n\t\t\t\t\t\t\t\t\t\tv-model=\"autoHideSensitiveMediaSeconds\"\n\t\t\t\t\t\t\t\t\t\t:items=\"[\n\t\t\t\t\t\t\t\t\t\t\t{ label: interpolateLocaleParameters($locale.sfc.autoHideSensitiveMediaSeconds, { seconds: 5 }), value: 5 },\n\t\t\t\t\t\t\t\t\t\t\t{ label: interpolateLocaleParameters($locale.sfc.autoHideSensitiveMediaSeconds, { seconds: 10 }), value: 10 },\n\t\t\t\t\t\t\t\t\t\t\t{ label: interpolateLocaleParameters($locale.sfc.autoHideSensitiveMediaSeconds, { seconds: 15 }), value: 15 },\n\t\t\t\t\t\t\t\t\t\t\t{ label: interpolateLocaleParameters($locale.sfc.autoHideSensitiveMediaSeconds, { seconds: 20 }), value: 20 },\n\t\t\t\t\t\t\t\t\t\t\t{ label: interpolateLocaleParameters($locale.sfc.autoHideSensitiveMediaSeconds, { seconds: 30 }), value: 30 },\n\t\t\t\t\t\t\t\t\t\t\t{ label: interpolateLocaleParameters($locale.sfc.autoHideSensitiveMediaSeconds, { seconds: 60 }), value: 60 },\n\t\t\t\t\t\t\t\t\t\t\t{ label: $locale.sfc.autoHideSensitiveMediaNever, value: null },\n\t\t\t\t\t\t\t\t\t\t]\"\n\t\t\t\t\t\t\t\t\t>\n\t\t\t\t\t\t\t\t\t\t<template #label><SearchLabel>{{ $locale.sfc.autoHideSensitiveMedia }}</SearchLabel></template>\n\t\t\t\t\t\t\t\t\t\t<template #caption><SearchText>{{ $locale.sfc.autoHideSensitiveMedia_caption }}</SearchText></template>\n",
+				"baseline": ""
+			},
+			{
+				"start": 47366,
+				"end": 47451,
+				"current": "const autoHideSensitiveMediaSeconds = prefer.model('autoHideSensitiveMediaSeconds');\n",
+				"baseline": ""
+			},
+			{
+				"start": 103182,
+				"end": 103489,
+				"current": "\t\"autoHideSensitiveMedia\": \"Automatically re-hide revealed sensitive media\",\n\t\"autoHideSensitiveMedia_caption\": \"Automatically hide manually revealed sensitive media on timelines after the specified duration.\",\n\t\"autoHideSensitiveMediaSeconds\": \"{seconds} seconds\",\n\t\"autoHideSensitiveMediaNever\": \"Never\",\n",
+				"baseline": ""
+			},
+			{
+				"start": 154448,
+				"end": 154675,
+				"current": "\t\"autoHideSensitiveMedia\": \"表示したセンシティブメディアを自動で再び隠す\",\n\t\"autoHideSensitiveMedia_caption\": \"タイムラインで手動表示したセンシティブなメディアを、指定した秒数の経過後に自動で再び隠します。\",\n\t\"autoHideSensitiveMediaSeconds\": \"{seconds}秒\",\n\t\"autoHideSensitiveMediaNever\": \"隠さない\",\n",
+				"baseline": ""
+			}
+		]
+	}
+]

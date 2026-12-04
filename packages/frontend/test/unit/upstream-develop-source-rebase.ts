@@ -7,6 +7,7 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { parse } from 'vue/compiler-sfc';
 import crowdin18171 from './upstream-sync-crowdin-18171-delta.json';
+import sensitiveMediaAutohide from './sensitive-media-autohide-delta.json';
 import type { LocaleBundle, RuntimeLocaleDictionary } from 'vite-vue-internationalization/runtime';
 
 export interface SourceRebase {
@@ -33,9 +34,10 @@ export function restoreUpstreamDevelopBaseline(file: string, source: string): st
 	return restoreSourceRebase(rebases.find(entry => entry.file === file), source);
 }
 
-/** #18171 follows the frozen source layers below; undo just those new translations first. */
+/** Restore exact post-pilot edits in reverse order before the historical source layers. */
 export function restoreCrowdin18171Baseline(file: string, source: string): string {
-	return restoreSourceRebase(crowdin18171.find(entry => entry.file === file), source);
+	const beforeSensitiveMediaAutohide = restoreSourceRebase(sensitiveMediaAutohide.find(entry => entry.file === file), source);
+	return restoreSourceRebase(crowdin18171.find(entry => entry.file === file), beforeSensitiveMediaAutohide);
 }
 
 function restoreSourceRebase(rebase: SourceRebase | undefined, source: string): string {

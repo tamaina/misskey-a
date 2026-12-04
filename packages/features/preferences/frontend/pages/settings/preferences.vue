@@ -324,6 +324,26 @@ SPDX-License-Identifier: AGPL-3.0-only
 									</MkSelect>
 								</MkPreferenceContainer>
 							</SearchMarker>
+
+							<SearchMarker :keywords="['attachment', 'image', 'photo', 'picture', 'media', 'thumbnail', 'nsfw', 'sensitive', 'auto', 'hide', 'rehide', 'blur', 'reblur', 'timer', 'seconds']">
+								<MkPreferenceContainer k="autoHideSensitiveMediaSeconds">
+									<MkSelect
+										v-model="autoHideSensitiveMediaSeconds"
+										:items="[
+											{ label: interpolateLocaleParameters($locale.sfc.autoHideSensitiveMediaSeconds, { seconds: 5 }), value: 5 },
+											{ label: interpolateLocaleParameters($locale.sfc.autoHideSensitiveMediaSeconds, { seconds: 10 }), value: 10 },
+											{ label: interpolateLocaleParameters($locale.sfc.autoHideSensitiveMediaSeconds, { seconds: 15 }), value: 15 },
+											{ label: interpolateLocaleParameters($locale.sfc.autoHideSensitiveMediaSeconds, { seconds: 20 }), value: 20 },
+											{ label: interpolateLocaleParameters($locale.sfc.autoHideSensitiveMediaSeconds, { seconds: 30 }), value: 30 },
+											{ label: interpolateLocaleParameters($locale.sfc.autoHideSensitiveMediaSeconds, { seconds: 60 }), value: 60 },
+											{ label: $locale.sfc.autoHideSensitiveMediaNever, value: null },
+										]"
+									>
+										<template #label><SearchLabel>{{ $locale.sfc.autoHideSensitiveMedia }}</SearchLabel></template>
+										<template #caption><SearchText>{{ $locale.sfc.autoHideSensitiveMedia_caption }}</SearchText></template>
+									</MkSelect>
+								</MkPreferenceContainer>
+							</SearchMarker>
 						</div>
 					</div>
 				</MkFolder>
@@ -961,6 +981,7 @@ const expandUrlPreviewAutomatically = prefer.model('expandUrlPreviewAutomaticall
 const enableSeasonalScreenEffect = prefer.model('enableSeasonalScreenEffect');
 const showAvatarDecorations = prefer.model('showAvatarDecorations');
 const nsfw = prefer.model('nsfw');
+const autoHideSensitiveMediaSeconds = prefer.model('autoHideSensitiveMediaSeconds');
 const emojiStyle = prefer.model('emojiStyle');
 const useBlurEffectForModal = prefer.model('useBlurEffectForModal');
 const useBlurEffect = prefer.model('useBlurEffect');
@@ -1956,6 +1977,10 @@ definePage(() => ({
 
 <locale lang="json" locale="en-US">
 {
+	"autoHideSensitiveMedia": "Automatically re-hide revealed sensitive media",
+	"autoHideSensitiveMedia_caption": "Automatically hide manually revealed sensitive media on timelines after the specified duration.",
+	"autoHideSensitiveMediaSeconds": "{seconds} seconds",
+	"autoHideSensitiveMediaNever": "Never",
 	"preferences": "Preferences",
 	"settingsPreferencesBanner": "You can configure the overall behavior of the client according to your preferences.",
 	"general": "General",
@@ -2748,6 +2773,10 @@ definePage(() => ({
 
 <locale lang="json" locale="ja-JP">
 {
+	"autoHideSensitiveMedia": "表示したセンシティブメディアを自動で再び隠す",
+	"autoHideSensitiveMedia_caption": "タイムラインで手動表示したセンシティブなメディアを、指定した秒数の経過後に自動で再び隠します。",
+	"autoHideSensitiveMediaSeconds": "{seconds}秒",
+	"autoHideSensitiveMediaNever": "隠さない",
 	"expandUrlPreviewAutomatically": "URLプレビューを自動展開",
 	"autoplayEmbededPlayerOfUrlPreview": "URLプレビューの埋め込みプレイヤーを自動再生",
 	"preferences": "環境設定",
