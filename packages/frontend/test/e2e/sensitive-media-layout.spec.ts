@@ -89,6 +89,7 @@ test('built sensitive attachments keep the reveal button centred over both image
 	const assertOverlay = async (i: number) => {
 		await expect(buttons.nth(i)).toHaveCSS('position', 'absolute');
 		await expect(buttons.nth(i)).toHaveCSS('display', 'flex');
+		await expect(buttons.nth(i)).toHaveCSS('-webkit-tap-highlight-color', 'rgba(0, 0, 0, 0)');
 		const overlay = await buttons.nth(i).boundingBox();
 		const preview = await previews.nth(i).boundingBox();
 		expect(preview?.height).toBeGreaterThan(0);
@@ -105,6 +106,9 @@ test('built sensitive attachments keep the reveal button centred over both image
 	expect(left.x + left.width).toBeLessThan(right.x);
 	await expect(previews.first()).toHaveAttribute('data-test-fade', /.+/);
 
+	await page.keyboard.press('Tab');
+	await expect(buttons.first()).toBeFocused();
+	await expect(buttons.first()).toHaveCSS('outline-style', 'auto');
 	await buttons.first().tap();
 	await expect(buttons).toHaveCount(1);
 	await expect(buttons).toHaveCount(2);

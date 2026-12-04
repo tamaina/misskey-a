@@ -245,6 +245,7 @@ defineExpose<MediaComponentExposes>({
 	font: inherit;
 	appearance: none;
 	touch-action: manipulation;
+	-webkit-tap-highlight-color: transparent;
 }
 
 .hiddenTextWrapper {
