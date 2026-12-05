@@ -4,17 +4,21 @@
  */
 
 import { fireEvent, render, within } from '@testing-library/vue';
-import { expect, test } from 'vitest';
+import { afterEach, beforeEach, expect, test } from 'vitest';
 import { createInternationalization } from 'virtual:vite-vue-internationalization';
 import Table from '../../frontend/components/Table.vue';
 import type { MahjongView } from '../../shared/view.schema.js';
+
+const layoutKey = 'mahjong-table-layout';
+beforeEach(() => localStorage.removeItem(layoutKey));
+afterEach(() => localStorage.removeItem(layoutKey));
 
 const view: MahjongView = {
 	id: 'room', version: '9k-invite-v1', timeControl: 'standard', users: ['alice', 'bob', 'carol', 'dave'], ready: [true, true, true, true],
 	status: 'playing', revision: 1, serverTime: 1000, outcome: null,
 	snapshot: {
 		roundWind: 0, handNumber: 0, honba: 0, riichiSticks: 0, turnSeat: 0, remainingTiles: 69, doraIndicators: ['z7'],
-		seats: ['alice', 'bob', 'carol', 'dave'].map((userId, index) => ({ userId, score: 25000, concealedHand: index === 0 ? 'm123456789p123s11' : null, concealedCount: index === 0 ? 14 : 13, melds: [], discards: [] })),
+		seats: ['alice', 'bob', 'carol', 'dave'].map((userId, index) => ({ userId, score: 25000, concealedHand: index === 0 ? 'm123456789p123s1s1' : null, concealedCount: index === 0 ? 14 : 13, melds: [], discards: [] })),
 	},
 	phase: { id: 'phase', kind: 'zimo', deadline: 31000, submitted: false, actions: [{ id: 'discard:s1_', kind: 'discard', tiles: 's1_' }] },
 };
@@ -25,7 +29,7 @@ test('renders only the supplied private hand, emits the offered action, and disa
 	const wrapper = render(Table, { global: { plugins: [intl] }, props: { view, userId: 'alice', names: {}, busy: false, seconds: 30 } });
 	try {
 		expect(wrapper.getAllByRole('img', { name: '🀫' })).toHaveLength(39);
-		const button = wrapper.getByRole('button', { name: '打牌 s1' }) as HTMLButtonElement;
+		const button = wrapper.getByRole('button', { name: '打牌（ツモ切り） s1' }) as HTMLButtonElement;
 		await fireEvent.click(button);
 		expect(wrapper.emitted().action).toEqual([['discard:s1_']]);
 		await wrapper.rerender({ seconds: 0 });
@@ -44,7 +48,7 @@ test('unlimited play shows no countdown and keeps a legal discard enabled', asyn
 	const wrapper = render(Table, { global: { plugins: [intl] }, props: { view: unlimited, userId: 'alice', names: {}, busy: false, seconds: null } });
 	try {
 		expect(wrapper.queryByText(/\d+秒/)).toBeNull();
-		const button = wrapper.getByRole('button', { name: '打牌 s1' }) as HTMLButtonElement;
+		const button = wrapper.getByRole('button', { name: '打牌（ツモ切り） s1' }) as HTMLButtonElement;
 		expect(button.disabled).toBe(false);
 		await fireEvent.click(button);
 		expect(wrapper.emitted().action).toEqual([['discard:s1_']]);
@@ -68,6 +72,7 @@ test.each([
 	};
 	const wrapper = render(Table, { global: { plugins: [intl] }, props: { view: { ...view, phase }, userId: 'alice', names: {}, busy: false, seconds: 30 } });
 	try {
+		await fireEvent.update(wrapper.getByRole('combobox', { name: '表示' }), 'list');
 		await fireEvent.click(wrapper.getByRole('button', { name: `${label}（手出し） s1` }));
 		await fireEvent.click(wrapper.getByRole('button', { name: `${label}（ツモ切り） s1` }));
 		expect(wrapper.emitted().action).toEqual([[`${kind}:s1`], [`${kind}:s1_`]]);
@@ -153,6 +158,55 @@ test('shows the ordered final scores only for a completed match', async () => {
 		expect(wrapper.getByRole('list', { name: '最終順位' })).toBeTruthy();
 		expect(wrapper.getAllByRole('listitem').map(row => row.textContent)).toEqual(['@dave', 'alice', 'bob', 'carol'].map(name => name + (25000).toLocaleString()));
 		expect(wrapper.queryAllByRole('button')).toHaveLength(0);
+	} finally {
+		wrapper.unmount();
+	}
+});
+
+test('uses the table by default, rotates seats relative to the viewer, and remembers list mode', async () => {
+	const intl = createInternationalization({ initialLocale: 'ja-JP' });
+	await intl.ready;
+	const options = { global: { plugins: [intl] }, props: { view, userId: 'carol', names: {}, busy: false, seconds: 30 } };
+	const wrapper = render(Table, options);
+	try {
+		const picker = wrapper.getByRole('combobox', { name: '表示' }) as HTMLSelectElement;
+		expect(picker.value).toBe('table');
+		for (const [id, position] of Object.entries({ carol: 'self', dave: 'right', alice: 'opposite', bob: 'left' })) {
+			expect(wrapper.getByText(new RegExp(id + '$')).closest('section')?.dataset.position).toBe(position);
+		}
+		await fireEvent.update(picker, 'list');
+		expect(localStorage.getItem(layoutKey)).toBe('list');
+	} finally {
+		wrapper.unmount();
+	}
+	const nextRoom = render(Table, options);
+	try {
+		expect((nextRoom.getByRole('combobox', { name: '表示' }) as HTMLSelectElement).value).toBe('list');
+	} finally {
+		nextRoom.unmount();
+	}
+});
+
+test('direct discard targets distinguish hand/draw copies and keep non-discard actions separate', async () => {
+	const intl = createInternationalization({ initialLocale: 'ja-JP' });
+	await intl.ready;
+	const phase = {
+		...view.phase!,
+		actions: [
+			{ id: 'd-hand', kind: 'discard', tiles: 's1' },
+			{ id: 'd-drawn', kind: 'discard', tiles: 's1_' },
+			{ id: 'r', kind: 'riichi', tiles: 's1_' },
+		] satisfies NonNullable<MahjongView['phase']>['actions'],
+	};
+	const wrapper = render(Table, { global: { plugins: [intl] }, props: { view: { ...view, phase }, userId: 'alice', names: {}, busy: false, seconds: 30 } });
+	try {
+		const hand = within(wrapper.getAllByLabelText('手牌').at(-1)!);
+		await fireEvent.click(hand.getByRole('button', { name: '打牌（手出し） s1' }));
+		await fireEvent.click(hand.getByRole('button', { name: '打牌（ツモ切り） s1' }));
+		await fireEvent.click(wrapper.getByRole('button', { name: 'リーチ s1' }));
+		expect(wrapper.emitted().action).toEqual([['d-hand'], ['d-drawn'], ['r']]);
+		await wrapper.rerender({ busy: true });
+		expect(hand.getAllByRole('button').every(button => (button as HTMLButtonElement).disabled)).toBe(true);
 	} finally {
 		wrapper.unmount();
 	}

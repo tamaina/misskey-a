@@ -16,7 +16,8 @@ PR #13112; rules/progression use **@kobalab/majiang-core 1.4.1**, pinned as a pr
   all-last stop, sudden-death extension, abortive draws and nagashi mangan. The file lists all
   riichi, kan, yakuman and fu options; tests compare the complete pinned upstream profile.
   The 30,000 return threshold is hard-coded in core 1.4.1, not an invented configurable rule.
-- Discard 30 seconds, reaction 8 seconds, result acknowledgment 10 seconds. Timeout chooses
+- The room creator chooses fast (15/5/6 seconds), standard (30/8/10, default), relaxed
+  (60/15/20), or unlimited (no automatic timeout), in discard/reaction/result order. Timeout chooses
   the last **offered legal discard** (normally tsumogiri; after a call, the last legal discard),
   passes reactions and acknowledges results. It never declares riichi, wins or calls a meld
   for an absent player. Declining a win has core's normal furiten consequences.
@@ -70,7 +71,9 @@ The owner's account deletion cascades room deletion; general room-retention poli
 `/mahjong` lists up to 30 participant rooms, prioritizing active rooms and the creator's own
 occupied slots before other invitations/history, and creates invitations; `/mahjong/:roomId`
 shows readiness, all rule settings, seats, concealed tile counts, dora, rivers, melds, scores,
-legal action buttons and remaining time. Keyboard buttons and a narrow-screen layout are included.
+legal actions and remaining time. The default table places the viewer below the other seats and
+allows direct discard from the hand. List mode keeps the separate discard menu. The layout
+picker remembers the choice in the browser and does not affect other players or the room.
 Existing game URLs and DI identities are unchanged. Six authenticated `mahjong/*` POST endpoints
 are composed through the games API host; SDK routing is generated from portable contracts.
 
