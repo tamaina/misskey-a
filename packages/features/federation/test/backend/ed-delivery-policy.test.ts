@@ -127,7 +127,7 @@ describe('Ed key preparation and durable RSA delivery policy', () => {
 		const logger = mockDeep<Logger>();
 		const worker = Object.assign(Object.create(DeliverProcessorService.prototype), {
 			logger, meta: { enableStatsForFederatedInstances: false }, utilityService: { isFederationAllowedUri: () => true, toPuny: (host: string) => host, isDeliverSuspendedSoftware: () => false },
-			suspendedHostsCache: { get: () => [] }, federatedInstanceService: { fetch: async () => null, fetchOrRegister: registration },
+			suspendedHostsCache: { get: () => new Set<string>() }, federatedInstanceService: { fetch: async () => null, fetchOrRegister: registration },
 			fetchInstanceMetadataService: { fetchInstanceMetadata: metadata }, apRequestService: { signedPost },
 			apRequestChart: { deliverSucc: vi.fn() }, federationChart: { deliverd: vi.fn() },
 		}) as DeliverProcessorService;
@@ -153,7 +153,7 @@ describe('Ed key preparation and durable RSA delivery policy', () => {
 			const peer = { id: 'peer', host: 'peer.example', httpMessageSignaturesImplementationLevel: '02', isNotResponding: false };
 			const worker = Object.assign(Object.create(DeliverProcessorService.prototype), {
 				meta: { enableStatsForFederatedInstances: false }, utilityService: { isFederationAllowedUri: () => true, toPuny: (host: string) => host, isDeliverSuspendedSoftware: () => false },
-				suspendedHostsCache: { get: () => [] }, federatedInstanceService: { fetch: async () => peer },
+				suspendedHostsCache: { get: () => new Set<string>() }, federatedInstanceService: { fetch: async () => peer },
 				fetchInstanceMetadataService: { fetchInstanceMetadata: metadata }, apRequestService: { signedPost },
 				apRequestChart: { deliverSucc: vi.fn() }, federationChart: { deliverd: vi.fn() },
 			}) as DeliverProcessorService;

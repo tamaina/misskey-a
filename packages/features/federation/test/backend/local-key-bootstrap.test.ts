@@ -96,11 +96,11 @@ async function assertFirstActorAndEdDelivery(keypair: MiUserKeypair) {
 	const keys = new UserKeypairService(mock<Redis.Redis>(), mock<Redis.Redis>(), repository, mock<GlobalEventService>(), users);
 	const remote = mock<MiRemoteUser>({ id: 'remote-alice', uri, host: 'sender.example', isDeleted: false, lastFetchedAt: new Date() });
 	const renew = vi.fn();
-	const logger = { debug: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn() };
+	const logger = { isLevelEnabled: vi.fn(() => false), debug: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn() };
 	const resolver: ApDbResolverService = Object.assign(Object.create(ApDbResolverService.prototype), {
 		logger, utilityService: { punyHost: (value: string) => new URL(value).hostname },
 		apPersonService: { resolvePerson: async () => remote, fetchPersonWithRenewal: renew },
-		publicKeyByUserIdCache: { fetch: async () => published.keys, getRaw: () => ({ date: Date.now() }), delete: vi.fn() },
+		publicKeyByUserIdCache: { fetchMaybe: async () => published.keys, getRaw: () => ({ date: Date.now() }), delete: vi.fn() },
 	});
 	const perform = vi.fn(async () => 'ok');
 	const processor: InboxProcessorService = Object.assign(Object.create(InboxProcessorService.prototype), {

@@ -121,7 +121,7 @@ function fixture() {
 	});
 	const auth: ApDbResolverService = Object.assign(Object.create(ApDbResolverService.prototype), {
 		logger, utilityService: utility, apPersonService: person,
-		publicKeyByUserIdCache: { fetch: keyRead },
+		publicKeyByUserIdCache: { fetchMaybe: keyRead },
 	});
 	const created = vi.fn(async (_user: unknown, data: { uri: string }) => mock<MiNote>({ id: 'synthetic-note', uri: data.uri, hasPoll: false }));
 	const noteService: ApNoteService = Object.assign(Object.create(ApNoteService.prototype), {
@@ -133,6 +133,7 @@ function fixture() {
 		emojisRepository: { findBy: async () => [] }, noteCreateService: { checkProhibitedWordsContain: () => false, create: created },
 	});
 	const inbox: ApInboxService = Object.assign(Object.create(ApInboxService.prototype), {
+		staleActorRefreshes: new Set<string>(),
 		logger, utilityService: utility, apResolverService: factory, apPersonService: person, apNoteService: noteService,
 		userEntityService: { isSuspendedEither: () => false }, relayService: { isRelayActor: async () => false },
 		noteEntityService: { isVisibleForMe: async () => true }, noteCreateService: { create: created },
