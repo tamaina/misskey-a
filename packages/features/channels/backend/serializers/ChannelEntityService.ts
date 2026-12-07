@@ -96,7 +96,8 @@ export class ChannelEntityService {
 					.map(note => [note.id, note]),
 			);
 			const orderedNotes = pinnedNoteIds.map(id => notesById.get(id)).filter(note => note != null);
-			pinnedNotes = await this.noteEntityService.packMany(orderedNotes, me);
+			const packedById = new Map((await this.noteEntityService.packMany(orderedNotes, me)).map(note => [note.id, note]));
+			pinnedNotes = pinnedNoteIds.map(id => packedById.get(id)).filter(note => note != null);
 		}
 
 		return {
