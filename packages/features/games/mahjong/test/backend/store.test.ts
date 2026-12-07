@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 
-import { expect, test } from 'vitest';
+import { expect, test, vi } from 'vitest';
 import { MiUser } from '@features/users/backend/models/User.js';
 import { MiBlocking } from '@features/relationships/backend/models/Blocking.js';
 import { MiMahjongRoom } from '../../backend/models/MahjongRoom.js';
@@ -23,7 +23,7 @@ function matchesWhere(edge: BlockEdge, clause: { blockerId?: unknown; blockeeId?
 	return matchField(edge.blockerId, clause.blockerId) && matchField(edge.blockeeId, clause.blockeeId);
 }
 
-function createFakeStore(blocks: BlockEdge[]) {
+function createFakeStore(blocks: BlockEdge[], beforeBlockCount: () => void = () => {}) {
 	const rooms = new Map<string, MiMahjongRoom>();
 	const manager = {
 		query: async () => [],
@@ -34,6 +34,7 @@ function createFakeStore(blocks: BlockEdge[]) {
 			if (entity === MiBlocking) {
 				return {
 					countBy: async (where: unknown) => {
+						beforeBlockCount();
 						const clauses = Array.isArray(where) ? where : [where];
 						return blocks.filter(edge => clauses.some(clause => matchesWhere(edge, clause as { blockerId?: unknown; blockeeId?: unknown }))).length;
 					},
@@ -100,4 +101,26 @@ test('invitation creation still rejects blocks involving the inviter', async () 
 
 	const { store: inbound } = createFakeStore([{ blockerId: 'bob', blockeeId: 'alice' }]);
 	await expect(inbound.create('alice', ['bob', 'carol', 'dave'])).rejects.toThrow('INVALID_ACTION');
+});
+
+test('first discard gets the full deadline even if the final ready block query was slow', async () => {
+	const clock = vi.spyOn(Date, 'now').mockReturnValue(100_000);
+	let slow = false;
+	try {
+		const { store, rooms } = createFakeStore([], () => {
+			if (slow) clock.mockReturnValue(116_000);
+		});
+		const room = await store.create('alice', ['bob', 'carol', 'dave'], 'fast');
+		for (const user of ['alice', 'bob', 'carol']) await store.access(user, room.id, 'ready');
+		slow = true;
+		const started = await store.access('dave', room.id, 'ready');
+		expect(started.phase).toMatchObject({ deadline: 131_000 });
+		expect(started.serverTime).toBe(116_000);
+		expect(rooms.get(room.id)?.updatedAt.getTime()).toBe(116_000);
+		const shown = await store.access('alice', room.id, 'show');
+		expect(shown.revision).toBe(started.revision);
+		expect(shown.phase?.id).toBe(started.phase?.id);
+	} finally {
+		clock.mockRestore();
+	}
 });

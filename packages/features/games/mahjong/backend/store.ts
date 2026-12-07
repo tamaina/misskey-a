@@ -59,12 +59,13 @@ export class MahjongStore {
 				.setLock('pessimistic_write').getOne();
 			if (!row) throw new RoomError('NO_SUCH_ROOM');
 			if (row.state.version !== '9k-invite-v1') throw new Error('Unsupported mahjong rule version');
-			const now = Date.now();
+			const expiryCheckedAt = Date.now();
+			let actionTime = expiryCheckedAt;
 			const before = row.state.revision;
 			// Timeouts are system decisions, processed before a participant's next request.
 			// A disconnected room consumes no background timers; a newly opened phase gets a full deadline.
 			// Explicit cancellation must not advance a timed-out hand first.
-			if (operation !== 'cancel') expireRoom(row.state, now);
+			if (operation !== 'cancel') expireRoom(row.state, expiryCheckedAt);
 			let rejected: RoomError | null = null;
 			try {
 				if (operation === 'ready') {
@@ -74,16 +75,17 @@ export class MahjongStore {
 						{ blockerId: In(others), blockeeId: user },
 					]);
 					if (blocked) throw new RoomError('INVALID_ACTION');
-					readyRoom(row.state, user, now);
+					actionTime = Date.now();
+					readyRoom(row.state, user, actionTime);
 				}
 				if (operation === 'cancel') cancelRoom(row.state, user);
-				if (operation === 'submit' && input) submitRoom(row.state, user, input.phaseId, input.actionId, input.requestId, now);
+				if (operation === 'submit' && input) submitRoom(row.state, user, input.phaseId, input.actionId, input.requestId, actionTime);
 			} catch (error) {
 				if (!(error instanceof RoomError)) throw error;
 				rejected = error;
 			}
-			if (row.state.revision !== before) await repo.update(row.id, { state: row.state, status: row.state.status, updatedAt: new Date(now) });
-			return { view: projectRoom(row.id, row.state, user, now), rejected };
+			if (row.state.revision !== before) await repo.update(row.id, { state: row.state, status: row.state.status, updatedAt: new Date(actionTime) });
+			return { view: projectRoom(row.id, row.state, user, actionTime), rejected };
 		}).then(({ view, rejected }) => { if (rejected) throw rejected; return view; });
 	}
 }
