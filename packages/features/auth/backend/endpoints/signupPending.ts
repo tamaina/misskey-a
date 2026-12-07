@@ -29,6 +29,9 @@ export function createSignupPendingProcedure(deps: SignupPendingDependencies) {
 		const reply = context.effects;
 		const result = await (async () => {
 			const code = sessionField(body, 'code');
+			if (typeof code !== 'string') {
+				throw new FastifyReplyError(400, 'INVALID_CODE');
+			}
 			try {
 				const pendingUser = await deps.userPendingsRepository.findOneByOrFail({ code });
 				if (deps.idService.parse(pendingUser.id).date.getTime() + invitationCodeMailTimeoutMs < Date.now()) {

@@ -6,7 +6,7 @@
 import { createApiProcedure } from '@features/api/backend/transport/api-procedure.js';
 import RE2 from 're2';
 import * as mfm from 'mfm-js';
-import * as htmlParser from 'node-html-parser';
+import { parseUntrustedHtml } from '@features/markup/backend/utility/parse-untrusted-html.js';
 import { extractCustomEmojisFromMfm } from '@features/emojis/backend/utility/extract-custom-emojis-from-mfm.js';
 import { extractHashtags } from '@features/discovery/backend/utility/extract-hashtags.js';
 import * as Acct from '@features/federation/backend/utility/acct.js';
@@ -399,7 +399,7 @@ export function createIUpdateProcedure(deps: IUpdateDependencies) {
 		try {
 			const html = await deps.httpRequestService.getHtml(url);
 
-			const doc = htmlParser.parse(html);
+			const doc = parseUntrustedHtml(html);
 
 			const myLink = `${deps.config.url}/@${user.username}`;
 

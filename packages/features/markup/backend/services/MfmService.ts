@@ -10,6 +10,7 @@ import { intersperse } from '@features/runtime/backend/data/array.js';
 import { normalizeTag } from '@features/discovery/backend/utility/normalize-tag.js';
 import { bindThis } from '@features/runtime/backend/decorators.js';
 import { escapeHtml } from '../utility/escape-html.js';
+import { parseUntrustedHtml } from '../utility/parse-untrusted-html.js';
 import type { IMentionedRemoteUsers } from '@features/notes/backend/models/Note.js';
 import type * as mfm from 'mfm-js';
 
@@ -35,7 +36,7 @@ export class MfmService {
 
 		const normalizedHashtagNames = options.hashtagNames == null ? undefined : new Set<string>(options.hashtagNames.map(x => normalizeTag(x)));
 
-		const doc = htmlParser.parse(`<div>${html}</div>`);
+		const doc = parseUntrustedHtml(`<div>${html}</div>`);
 
 		let text = '';
 

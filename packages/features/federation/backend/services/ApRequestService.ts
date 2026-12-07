@@ -6,7 +6,6 @@
 import * as crypto from 'node:crypto';
 import { URL } from 'node:url';
 import { Inject, Injectable } from '@nestjs/common';
-import * as htmlParser from 'node-html-parser';
 import type { CustomSigningKey } from '@misskey-dev/node-http-message-signatures';
 import { parseHttpSignatureImplementationLevel } from '../protocol/misc/http-signature-capabilities.js';
 import { signAsDraftToRequest } from '@misskey-dev/node-http-message-signatures';
@@ -21,6 +20,7 @@ import { bindThis } from '@features/runtime/backend/decorators.js';
 import type { Logger } from '@features/runtime/backend/logging/logger.js';
 import { validateContentTypeSetAsActivityPub } from '../protocol/misc/validator.js';
 import { assertActivityMatchesUrl, FetchAllowSoftFailMask as FetchAllowSoftFailMask } from '../protocol/misc/check-against-url.js';
+import { parseUntrustedHtml } from '@features/markup/backend/utility/parse-untrusted-html.js';
 import type { IObject } from '../protocol/type.js';
 
 type Request = {
@@ -191,7 +191,7 @@ export class ApRequestService {
 			const html = await res.text();
 
 			try {
-				const document = htmlParser.parse(html);
+				const document = parseUntrustedHtml(html);
 
 				const alternate = document.querySelector('head > link[rel="alternate"][type="application/activity+json"]');
 				if (alternate) {
