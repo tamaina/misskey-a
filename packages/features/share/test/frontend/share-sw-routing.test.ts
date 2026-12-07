@@ -56,12 +56,21 @@ test('same-origin POST share wins over the navigation fallback', async () => {
 });
 
 test.each([
-	['https://b.test/sw/share', 'POST'],
-	['https://a.test/sw/share', 'GET'],
-	['https://a.test/sw/share/else', 'POST'],
-])('share dispatch requires exact same-origin POST: %s %s', async (url, method) => {
+	'https://b.test/sw/share',
+	'https://a.test/sw/share/else',
+	'https://a.test/other',
+])('leaves unrelated POST navigations to the browser: %s', url => {
 	const worker = loadWorker();
-	const response = worker.dispatch(new Request(url, { method, headers: { accept: 'text/html' } }));
+	const response = worker.dispatch(new Request(url, { method: 'POST', headers: { accept: 'text/html' } }));
+	expect(response).toBeUndefined();
+	expect(worker.share).not.toHaveBeenCalled();
+	expect(worker.network).not.toHaveBeenCalled();
+});
+
+test('GET on the share URL uses ordinary navigation, not the share handler', async () => {
+	const worker = loadWorker();
+	const response = worker.dispatch(new Request('https://a.test/sw/share', { headers: { accept: 'text/html' } }));
+	expect(response).toBeDefined();
 	await response;
 	expect(worker.share).not.toHaveBeenCalled();
 	expect(worker.network).toHaveBeenCalledOnce();
