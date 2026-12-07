@@ -4,6 +4,7 @@
  */
 
 import { fireEvent, render, waitFor } from '@testing-library/vue';
+import { nextTick } from 'vue';
 import { beforeEach, expect, test, vi } from 'vitest';
 import { createInternationalization } from 'virtual:vite-vue-internationalization';
 import { Nirax } from '@features/navigation/frontend/lib/nirax.js';
@@ -87,7 +88,74 @@ test('a confirmation opened in a previous room cannot abort the newly navigated 
 		await fireEvent.click(await wrapper.findByRole('button', { name: '対局を中断する' }));
 		await wrapper.rerender({ roomId: 'new-room' });
 		answer({ canceled: false });
-		await waitFor(() => expect(mocks.api).toHaveBeenCalledWith('mahjong/show', { roomId: 'new-room' }));
+		await waitFor(() => expect(mocks.api).toHaveBeenCalledWith('mahjong/show', { roomId: 'new-room' }, undefined, expect.any(AbortSignal)));
 		expect(mocks.api.mock.calls.some(([endpoint]) => endpoint === 'mahjong/cancel')).toBe(false);
 	} finally { wrapper.unmount(); }
+});
+
+test.each(['manual reconnect', 'polling'])('a stalled room refresh recovers through %s', async retry => {
+	const roomId = 'retry-room';
+	const intl = createInternationalization({ initialLocale: 'ja-JP' });
+	await intl.ready;
+	vi.useFakeTimers();
+	let request: AbortSignal | undefined;
+	let calls = 0;
+	mocks.api.mockImplementation((endpoint, _input, _token, signal?: AbortSignal) => {
+		if (endpoint !== 'mahjong/show') return Promise.resolve({ username: 'fixture' });
+		request = signal;
+		if (++calls === 1) return new Promise((_resolve, reject) => signal?.addEventListener('abort', () => reject(signal.reason), { once: true }));
+		return Promise.resolve({ id: roomId, users: ['alice', 'bob', 'carol', 'dave'], status: 'cancelled', revision: 1, serverTime: Date.now(), phase: null });
+	});
+	const wrapper = render(Page, { props: { roomId }, global: { plugins: [intl], stubs: { PageWithHeader: { template: '<main><slot /></main>' }, MkA: true } } });
+	try {
+		await vi.advanceTimersByTimeAsync(4000);
+		expect(calls).toBe(1);
+		expect(request?.aborted).toBe(false);
+		await vi.advanceTimersByTimeAsync(1000);
+		expect(request?.aborted).toBe(true);
+		const reconnect = wrapper.getByRole('button', { name: '再接続' });
+		if (retry === 'manual reconnect') await fireEvent.click(reconnect);
+		else await vi.advanceTimersByTimeAsync(1000);
+		await nextTick();
+		expect(calls).toBe(2);
+		expect(wrapper.queryByRole('alert')).toBeNull();
+		expect(wrapper.getByText('この部屋は参加者により取り消し・中断されました。再開はできません。新しい部屋で対局してください。')).toBeTruthy();
+	} finally {
+		wrapper.unmount();
+		vi.useRealTimers();
+	}
+});
+
+test.each(['unmount', 'room change'])('late create does not navigate after %s', async navigation => {
+	const roomId = 'created-room';
+	let complete: (value: { id: string }) => void = () => {};
+	mocks.api.mockImplementation((endpoint, input) => {
+		if (endpoint === 'mahjong/create') return new Promise(resolve => { complete = resolve; });
+		if (endpoint === 'mahjong/show') return Promise.resolve({ id: input.roomId, users: [], status: 'cancelled', revision: 1 });
+		return Promise.resolve([]);
+	});
+	for (const id of ['bob', 'carol', 'dave']) mocks.selectUser.mockResolvedValueOnce({ id, username: id });
+	const intl = createInternationalization({ initialLocale: 'ja-JP' });
+	await intl.ready;
+	const push = vi.spyOn(router, 'push');
+	const wrapper = render(Page, { global: { plugins: [intl], stubs: { PageWithHeader: { template: '<main><slot /></main>' }, MkA: true } } });
+	let unmounted = false;
+	try {
+		for (const button of wrapper.getAllByRole('button', { name: '参加者を選ぶ' })) await fireEvent.click(button);
+		await fireEvent.click(wrapper.getByRole('button', { name: '部屋を作る' }));
+		expect(mocks.api).toHaveBeenCalledWith('mahjong/create', expect.any(Object));
+		if (navigation === 'unmount') {
+			wrapper.unmount();
+			unmounted = true;
+		} else {
+			await wrapper.rerender({ roomId: 'other-room' });
+		}
+		complete({ id: roomId });
+		await nextTick();
+		await nextTick();
+		expect(push).not.toHaveBeenCalled();
+	} finally {
+		if (!unmounted) wrapper.unmount();
+		push.mockRestore();
+	}
 });

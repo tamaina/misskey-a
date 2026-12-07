@@ -80,6 +80,7 @@ const seconds = computed(() => {
 	const deadline = view.value?.phase?.deadline;
 	return deadline == null ? null : Math.max(0, Math.ceil((deadline - clock.value - offset.value) / 1000));
 });
+
 function timingText(value: TimeControl) {
 	const preset = timeControls[value];
 	const label = $locale.value.sfc[value];
@@ -89,7 +90,9 @@ function timingText(value: TimeControl) {
 		+ '・' + $locale.value.sfc.reactionTime + ' ' + preset.reaction / 1000 + unit
 		+ '・' + $locale.value.sfc.resultTime + ' ' + preset.result / 1000 + unit + '）';
 }
-let loading = false;
+
+const refreshTimeoutMs = 5000;
+let refreshRequest: AbortController | undefined;
 let generation = 0;
 let disposed = false;
 
@@ -107,26 +110,47 @@ async function resolveNames(ids: string[]) {
 	}
 }
 
+function stopRefresh() {
+	refreshRequest?.abort();
+	refreshRequest = undefined;
+}
+
 async function refresh() {
-	if (loading || busy.value || disposed) return;
-	loading = true;
+	if (refreshRequest || busy.value || disposed) return;
+	const request = new AbortController();
+	refreshRequest = request;
+	const timeout = window.setTimeout(() => request.abort(), refreshTimeoutMs);
 	const current = generation;
 	try {
 		if (props.roomId) {
-			const next = await misskeyApi('mahjong/show', { roomId: props.roomId });
+			const next = await misskeyApi('mahjong/show', { roomId: props.roomId }, undefined, request.signal);
 			if (current === generation) { accept(next); void resolveNames(next.users); }
 		} else {
-			const next = await misskeyApi('mahjong/rooms');
+			const next = await misskeyApi('mahjong/rooms', undefined, undefined, request.signal);
 			if (current === generation) { rooms.value = next; void resolveNames(next.flatMap(room => room.users)); }
 		}
 		if (current === generation) error.value = '';
-	} catch { if (current === generation) error.value = $locale.value.sfc.connectionError; } finally { loading = false; }
+	} catch {
+		if (current === generation) error.value = $locale.value.sfc.connectionError;
+	} finally {
+		window.clearTimeout(timeout);
+		if (refreshRequest === request) refreshRequest = undefined;
+	}
 }
 
 async function perform(fn: () => Promise<void>) {
-	if (busy.value) return;
+	if (busy.value || disposed) return;
+	const current = generation;
 	busy.value = true;
-	try { await fn(); error.value = ''; } catch { error.value = $locale.value.sfc.actionError; } finally { busy.value = false; void refresh(); }
+	try {
+		await fn();
+		if (current === generation) error.value = '';
+	} catch {
+		if (current === generation) error.value = $locale.value.sfc.actionError;
+	} finally {
+		busy.value = false;
+		void refresh();
+	}
 }
 
 async function pick(slot: number) {
@@ -134,7 +158,13 @@ async function pick(slot: number) {
 	if (user && !invitees.value.some((candidate, index) => index !== slot && candidate?.id === user.id)) invitees.value[slot] = user;
 }
 
-function create() { void perform(async () => { const room = await misskeyApi('mahjong/create', { timeControl: timeControl.value, invitees: invitees.value.filter((user): user is entities.UserLite => user !== null).map(user => user.id) }); router.push('/mahjong/:roomId', { params: { roomId: room.id } }); }); }
+function create() {
+	const current = generation;
+	void perform(async () => {
+		const room = await misskeyApi('mahjong/create', { timeControl: timeControl.value, invitees: invitees.value.filter((user): user is entities.UserLite => user !== null).map(user => user.id) });
+		if (!disposed && current === generation) router.push('/mahjong/:roomId', { params: { roomId: room.id } });
+	});
+}
 
 function ready() { void perform(async () => accept(await misskeyApi('mahjong/ready', { roomId: props.roomId! }))); }
 
@@ -156,8 +186,14 @@ function submit(actionId: string) {
 	void perform(async () => accept(await misskeyApi('mahjong/submit', { roomId: props.roomId!, phaseId, actionId, requestId })));
 }
 
-watch(() => props.roomId, () => { generation++; view.value = null; void refresh(); }, { immediate: true });
-onBeforeUnmount(() => { disposed = true; generation++; });
+watch(() => props.roomId, () => {
+	generation++;
+	stopRefresh();
+	view.value = null;
+	error.value = '';
+	void refresh();
+}, { immediate: true });
+onBeforeUnmount(() => { disposed = true; generation++; stopRefresh(); });
 useInterval(() => { void refresh(); }, 2000, { immediate: false, afterMounted: true });
 useInterval(() => { clock.value = Date.now(); }, 250, { immediate: true, afterMounted: true });
 definePage(() => ({ title: $locale.value.sfc.title, icon: 'ti ti-cards' }));
