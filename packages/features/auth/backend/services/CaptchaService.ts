@@ -7,7 +7,7 @@ import * as v from 'valibot';
 import { packedJsonValueSchema, type PackedJsonValue } from '@features/users/backend/json-value.schema.js';
 type CaptchaProvider = typeof supportedCaptchaProviders[number];
 import { Injectable } from '@nestjs/common';
-import { HttpRequestService } from '@features/runtime/backend/services/HttpRequestService.js';
+import { discardResponseBody, HttpRequestService } from '@features/runtime/backend/services/HttpRequestService.js';
 import { bindThis } from '@features/runtime/backend/decorators.js';
 import { MetaService } from '@features/instance/backend/services/MetaService.js';
 import { MiMeta } from '@features/instance/backend/models/Meta.js';
@@ -113,6 +113,7 @@ export class CaptchaService {
 		}, { throwErrorWhenResponseNotOk: false });
 
 		if (!res.ok) {
+			discardResponseBody(res);
 			throw new Error(`${res.status}`);
 		}
 
@@ -172,6 +173,7 @@ export class CaptchaService {
 		}, { throwErrorWhenResponseNotOk: false });
 
 		if (result.status !== 200) {
+			discardResponseBody(result);
 			throw new CaptchaError(captchaErrorCodes.requestFailed, 'mcaptcha-failed: mcaptcha didn\'t return 200 OK');
 		}
 

@@ -329,6 +329,40 @@ function restoreClientQrOperationBaseline(path: string, operation: unknown): unk
 	return restored;
 }
 
+// #390 only changes these limits and the two Pages errors. Assert the
+// generated additions and undo just those changes before hashing the old API.
+function restoreUpstreamLimitsBaseline(path: string, operation: unknown): unknown {
+	if (!['/channels/update', '/pages/create', '/pages/update'].includes(path)) return operation;
+	const restored: unknown = structuredClone(operation);
+	const post = object(object(restored).post);
+	const input = object(object(object(object(post.requestBody).content)['application/json']).schema);
+	if (!Array.isArray(input.allOf)) throw new Error('Invalid upstream input intersection');
+	const removeLimit = (property: unknown, key: string, expected: number | boolean) => {
+		const schema = object(property);
+		expect(schema[key], path).toBe(expected);
+		delete schema[key];
+	};
+	for (const schema of [input, object(input.allOf[0])]) {
+		const props = object(schema.properties);
+		if (path === '/channels/update') {
+			removeLimit(props.pinnedNoteIds, 'maxItems', 50);
+			removeLimit(props.pinnedNoteIds, 'uniqueItems', true);
+		} else if (path === '/pages/create') {
+			removeLimit(props.content, 'maxItems', 1024);
+		}
+	}
+	if (path.startsWith('/pages/')) {
+		const http400 = object(object(post.responses)['400']);
+		const errSchema = object(object(object(object(http400.content)['application/json']).schema).properties);
+		const errors = object(errSchema.error);
+		if (!Array.isArray(errors.anyOf)) throw new Error('Invalid Pages errors');
+		const code = (entry: unknown) => object(object(object(entry).properties).code).const;
+		expect(errors.anyOf.slice(-2).map(code), path).toEqual(['TOO_MANY_BLOCKS', 'INVALID_CONTENT']);
+		errors.anyOf = errors.anyOf.slice(0, -2);
+	}
+	return restored;
+}
+
 test('actual portable generator preserves every legacy operation and public schema, with eight unique canonical IDs', async () => {
 	const spec = await genPilotOpenapiSpec({ version: 'test', apiUrl: '/api' });
 	// Export before assertions so an intentional contract delta can be inspected.
@@ -336,7 +370,7 @@ test('actual portable generator preserves every legacy operation and public sche
 	const routes = requestRoutes(clientContract);
 	for (const [path, hash] of Object.entries(baseline.operationHashes)) {
 		const operation = restoreSessionIpOperation(path, restoreSigninHistoryOperation(path, restorePreSigninPolicyOperation(path, restorePreExpiryOperation(path, spec.paths?.[path]))));
-		expect(schemaHash(path === '/signin-flow' ? restorePreAvailabilitySigninOperation(operation) : restoreClientQrOperationBaseline(path, restoreWebhookOperationBaseline(path, restoreAnnouncementOperationBaseline(path, operation)))), path).toBe(hash);
+		expect(schemaHash(path === '/signin-flow' ? restorePreAvailabilitySigninOperation(operation) : restoreUpstreamLimitsBaseline(path, restoreClientQrOperationBaseline(path, restoreWebhookOperationBaseline(path, restoreAnnouncementOperationBaseline(path, operation))))), path).toBe(hash);
 	}
 	for (const [name, hash] of Object.entries(baseline.schemaHashes)) expect(schemaHash(restoreSigninSchema(name, restoreWebhookSchemaBaseline(name, spec.components?.schemas?.[name]))), name).toBe(hash);
 	expect(Object.keys(baseline.schemaHashes)).toHaveLength(1107);

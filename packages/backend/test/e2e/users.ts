@@ -8,7 +8,7 @@ process.env.NODE_ENV = 'test';
 import * as assert from 'assert';
 import { beforeAll, beforeEach, describe, test } from 'vitest';
 import { inspect } from 'node:util';
-import { api, deleteOwnAccount, failedApiCall, post, role, signup, successfulApiCall, uploadFile } from '../utils.js';
+import { api, deleteOwnAccount, failedApiCall, initTestDb, post, role, signup, successfulApiCall, uploadFile } from '../utils.js';
 import type * as misskey from 'misskey-js';
 import { DEFAULT_POLICIES } from '@features/roles/backend/services/RoleService.js';
 
@@ -436,7 +436,7 @@ describe('ユーザー', () => {
 		{ parameters: () => ({ lang: 'en-US' as const }) },
 		{ parameters: () => ({ fields: [] }) },
 		{ parameters: () => ({ fields: [{ name: 'x', value: 'x' }] }) },
-		{ parameters: () => ({ fields: [{ name: 'x'.repeat(3000), value: 'x'.repeat(3000) }] }) }, // BUG? fieldには制限がない
+		{ parameters: () => ({ fields: [{ name: 'x'.repeat(256), value: 'x'.repeat(1500) }] }) },
 		{ parameters: () => ({ fields: Array(16).fill({ name: 'x', value: 'y' }) }) },
 		{ parameters: () => ({ isLocked: true }) },
 		{ parameters: () => ({ isLocked: false }) },
@@ -483,6 +483,36 @@ describe('ユーザー', () => {
 		const response = await successfulApiCall({ endpoint: 'i/update', parameters: parameters(), user: alice });
 		const expected = { ...meDetailed(alice, true), ...parameters() };
 		assert.deepStrictEqual(response, expected, inspect(parameters()));
+	});
+
+	test.each([
+		{ name: 'x'.repeat(257), value: 'x' },
+		{ name: 'x', value: 'x'.repeat(1501) },
+	])('rejects profile fields exceeding the upstream limits', async field => {
+		await failedApiCall({ endpoint: 'i/update', parameters: { fields: [field] }, user: alice }, {
+			status: 400,
+			code: 'INVALID_PARAM',
+			id: '3d81ceae-475f-4600-b2a8-2bc116157532',
+		});
+	});
+
+	test('retains a saved long field while editing another profile field', async () => {
+		const legacyUser = await signup({ username: 'legacy_fields' });
+		const legacyField = { name: 'x'.repeat(257), value: 'old value' };
+		const db = await initTestDb(true);
+		try {
+			await db.query('UPDATE "user_profile" SET "fields" = $1 WHERE "userId" = $2', [JSON.stringify([legacyField]), legacyUser.id]);
+		} finally {
+			await db.destroy();
+		}
+		const fields = [legacyField, { name: 'Edited', value: 'new value' }];
+		const updated = await successfulApiCall({ endpoint: 'i/update', parameters: { fields }, user: legacyUser });
+		assert.deepStrictEqual(updated.fields, fields);
+		await failedApiCall({ endpoint: 'i/update', parameters: { fields: [legacyField, legacyField] }, user: legacyUser }, {
+			status: 400,
+			code: 'INVALID_PARAM',
+			id: '3d81ceae-475f-4600-b2a8-2bc116157532',
+		});
 	});
 
 	test('を書き換えることができる(Avatar)', async () => {

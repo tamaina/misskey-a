@@ -19,7 +19,7 @@ import type { McpEventsService } from '../../backend/McpEventsService.js';
 import type { Config } from '@/config.js';
 import type * as Redis from 'ioredis';
 vi.mock('@features/federation/backend/services/ApRequestService.js', () => ({ ApRequestCreator: class {} }));
-vi.mock('@features/runtime/backend/services/HttpRequestService.js', () => ({ HttpRequestService: class {} }));
+vi.mock('@features/runtime/backend/services/HttpRequestService.js', () => ({ HttpRequestService: class {}, discardResponseBody: vi.fn() }));
 vi.mock('@features/runtime/backend/queue/QueueLoggerService.js', () => ({ QueueLoggerService: class {} }));
 vi.mock('../../backend/McpEventsService.js', () => ({ McpEventsService: class {} }));
 const content = { note: { id: 'note', createdAt: '2026-10-11T12:00:00Z', text: 'PRIVATE_SYNTHETIC_TEXT' } } as UserWebhookPayload<'mention'>;

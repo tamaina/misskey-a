@@ -13,7 +13,6 @@ import { ApRequestService } from '../services/ApRequestService.js';
 import { FederatedInstanceService } from '../services/FederatedInstanceService.js';
 import { FetchInstanceMetadataService } from '../services/FetchInstanceMetadataService.js';
 import { MemorySingleCache } from '@features/runtime/backend/cache/cache.js';
-import type { MiInstance } from '../models/Instance.js';
 import { InstanceChart } from '@features/statistics/backend/charts/instance.js';
 import { ApRequestChart } from '@features/statistics/backend/charts/ap-request.js';
 import { FederationChart } from '@features/statistics/backend/charts/federation.js';
@@ -26,7 +25,8 @@ import type { DeliverJobData } from '@features/runtime/backend/queue/types.js';
 @Injectable()
 export class DeliverProcessorService {
 	private logger: Logger;
-	private suspendedHostsCache: MemorySingleCache<MiInstance[]>;
+	private readonly suspendedHostsCache = new MemorySingleCache<Set<string>>(1000 * 60 * 60); // 1h
+	private suspendedHostsRefresh?: Promise<Set<string>>;
 	private latest: string | null;
 
 	constructor(
@@ -46,7 +46,6 @@ export class DeliverProcessorService {
 		private queueLoggerService: QueueLoggerService,
 	) {
 		this.logger = this.queueLoggerService.logger.createSubLogger('deliver');
-		this.suspendedHostsCache = new MemorySingleCache<MiInstance[]>(1000 * 60 * 60); // 1h
 	}
 
 	@bindThis
@@ -59,15 +58,20 @@ export class DeliverProcessorService {
 
 		// isSuspendedなら中断
 		let suspendedHosts = this.suspendedHostsCache.get();
-		if (suspendedHosts == null) {
-			suspendedHosts = await this.instancesRepository.find({
-				where: {
-					suspensionState: Not('none'),
-				},
+		if (suspendedHosts === undefined) {
+			// キャッシュ切れの際に並行するジョブがそれぞれDBへ問い合わせないよう、取得を1回にまとめる
+			this.suspendedHostsRefresh ??= this.suspendedHostsCache.fetch(async () => {
+				const instances = await this.instancesRepository.find({
+					where: { suspensionState: Not('none') },
+					select: { host: true },
+				});
+				return new Set(instances.map(instance => instance.host));
+			}).finally(() => {
+				this.suspendedHostsRefresh = undefined;
 			});
-			this.suspendedHostsCache.set(suspendedHosts);
+			suspendedHosts = await this.suspendedHostsRefresh;
 		}
-		if (suspendedHosts.map(x => x.host).includes(this.utilityService.toPuny(host))) {
+		if (suspendedHosts.has(this.utilityService.toPuny(host))) {
 			return 'skip (suspended)';
 		}
 

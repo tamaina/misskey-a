@@ -51,7 +51,7 @@ test('Ed sender receives 202 before a recent RSA-only receiver cache delays and 
 		config: { host: 'recipient.example', url: 'https://recipient.example' }, meta: { federation: 'all' }, queueService,
 	});
 	const fastify = Fastify();
-	const logger = { debug: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn() };
+	const logger = { isLevelEnabled: vi.fn(() => false), debug: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn() };
 	const user = mock<MiRemoteUser>({ id: 'alice', uri, host: 'sender.example', isDeleted: false, lastFetchedAt: new Date() });
 	const publicKeys = [{ keyId: `${uri}#main-key`, keyPem: rsaPublic }];
 	const renew = vi.fn(async () => {
@@ -63,7 +63,7 @@ test('Ed sender receives 202 before a recent RSA-only receiver cache delays and 
 		logger, utilityService: { punyHost: (value: string) => new URL(value).hostname },
 		apPersonService: { resolvePerson: vi.fn(async () => user), fetchPersonWithRenewal: renew },
 		userPublickeysRepository: { find: async () => publicKeys },
-		publicKeyByUserIdCache: { fetch: async () => publicKeys, getRaw: () => ({ date: Date.now() }), delete: vi.fn() },
+		publicKeyByUserIdCache: { fetchMaybe: async () => publicKeys, getRaw: () => ({ date: Date.now() }), delete: vi.fn() },
 	});
 	const perform = vi.fn(async () => 'ok');
 	const processor: InboxProcessorService = Object.assign(Object.create(InboxProcessorService.prototype), {

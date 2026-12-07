@@ -10,6 +10,7 @@ import { intersperse } from '@features/runtime/backend/data/array.js';
 import { normalizeTag } from '@features/discovery/backend/utility/normalize-tag.js';
 import { bindThis } from '@features/runtime/backend/decorators.js';
 import { escapeHtml } from '../utility/escape-html.js';
+import { parseUntrustedHtml } from '../utility/parse-untrusted-html.js';
 import type { IMentionedRemoteUsers } from '@features/notes/backend/models/Note.js';
 import type * as mfm from 'mfm-js';
 
@@ -35,7 +36,7 @@ export class MfmService {
 
 		const normalizedHashtagNames = options.hashtagNames == null ? undefined : new Set<string>(options.hashtagNames.map(x => normalizeTag(x)));
 
-		const doc = htmlParser.parse(`<div>${html}</div>`);
+		const doc = parseUntrustedHtml(`<div>${html}</div>`);
 
 		let text = '';
 
@@ -105,8 +106,8 @@ export class MfmService {
 
 						if (part.length === 2 && href) {
 							//#region ホスト名部分が省略されているので復元する
-							const acct = `${txt}@${(new URL(href)).hostname}`;
-							text += acct;
+							const hostname = URL.parse(href)?.hostname;
+							text += hostname ? `${txt}@${hostname}` : txt;
 							//#endregion
 						} else if (part.length === 3) {
 							text += txt;
@@ -191,7 +192,8 @@ export class MfmService {
 							continue;
 						}
 
-						if (child.tagName === 'RT' && ruby.length > 0) {
+						// 要素を含むrtは、部分木の走査を避けるため通常のテキストとして扱う
+						if (child.tagName === 'RT' && ruby.length > 0 && !child.childNodes.some(n => n instanceof htmlParser.HTMLElement)) {
 							const rt = getText(child);
 							if (/\s|\[|\]/.test(rt)) {
 								// If any space is included in rt, it is treated as a normal text

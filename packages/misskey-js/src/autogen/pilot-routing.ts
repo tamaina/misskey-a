@@ -2370,6 +2370,12 @@ export default {
 					},
 					"NAME_ALREADY_EXISTS": {
 						"status": 400
+					},
+					"TOO_MANY_BLOCKS": {
+						"status": 400
+					},
+					"INVALID_CONTENT": {
+						"status": 400
 					}
 				},
 				"meta": {
@@ -2695,6 +2701,12 @@ export default {
 						"status": 400
 					},
 					"NAME_ALREADY_EXISTS": {
+						"status": 400
+					},
+					"TOO_MANY_BLOCKS": {
+						"status": 400
+					},
+					"INVALID_CONTENT": {
 						"status": 400
 					}
 				},

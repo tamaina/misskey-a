@@ -16,6 +16,8 @@ import { MiUser } from '@features/users/backend/models/User.js';
 import { fetchRemoteAvatarDecorations } from '@features/avatar-decorations/backend/remote-avatar-decorations.js';
 import type { HttpRequestService } from '@features/runtime/backend/services/HttpRequestService.js';
 import { truncate } from '@features/runtime/backend/formatting/truncate.js';
+import { sliceCodePoints, sliceCodeUnits } from '@features/runtime/backend/formatting/slice-code-points.js';
+import { FIELD_NAME_MAX_LENGTH, FIELD_VALUE_MAX_LENGTH, MAX_USER_EMOJIS } from '@features/users/backend/user-validation.schema.js';
 import type { CacheService } from '@features/users/backend/services/CacheService.js';
 import { normalizeTag } from '@features/discovery/backend/utility/normalize-tag.js';
 import { isDuplicateKeyValueError } from '@features/persistence/backend/utility/is-duplicate-key-value-error.js';
@@ -23,7 +25,7 @@ import type { Logger } from '@features/runtime/backend/logging/logger.js';
 import type { MiNote } from '@features/notes/backend/models/Note.js';
 import type { IdService } from '@features/runtime/backend/services/IdService.js';
 import type { MfmService } from '@features/markup/backend/services/MfmService.js';
-import { toArray } from '@features/runtime/backend/data/array.js';
+import { toArray, toSingle } from '@features/runtime/backend/data/array.js';
 import type { GlobalEventService } from '@features/runtime/backend/services/GlobalEventService.js';
 import type { FederatedInstanceService } from './FederatedInstanceService.js';
 import type { FetchInstanceMetadataService } from './FetchInstanceMetadataService.js';
@@ -42,7 +44,7 @@ import type { AccountMoveService } from '@features/users/backend/services/Accoun
 import type { UserSuspendService } from '@features/moderation/backend/services/UserSuspendService.js';
 import { checkHttps } from '../utility/check-https.js';
 import { REMOTE_USER_CACHE_TTL, REMOTE_USER_MOVE_COOLDOWN } from '@features/federation/backend/constants.js';
-import { getApId, getApType, getOneApHrefNullable, isActor, isCollection, isCollectionOrOrderedCollection, isPropertyValue } from '../protocol/type.js';
+import { getApId, getApType, getOneApHrefNullable, isActor, isCollection, isCollectionOrOrderedCollection, isEmoji, isPropertyValue } from '../protocol/type.js';
 import { extractApHashtags } from '../protocol/models/tag.js';
 import type { OnModuleInit } from '@nestjs/common';
 import type { ApNoteService } from './ApNoteService.js';
@@ -58,6 +60,8 @@ import { extractActorPublicKeys, storeActorPublicKeys } from '@features/federati
 const nameLength = 128;
 const summaryLength = 2048;
 const maxPublicKeys = 16;
+const MAX_REMOTE_PROFILE_FIELDS = 16;
+const MAX_REMOTE_PROFILE_FIELD_VALUE_HTML_LENGTH = 8192;
 
 type Field = Record<'name' | 'value', string>;
 
@@ -417,7 +421,7 @@ export class ApPersonService implements OnModuleInit {
 		let user: MiRemoteUser | null = null;
 
 		//#region カスタム絵文字取得
-		const emojis = await this.apNoteService.extractEmojis(person.tag ?? [], host)
+		const emojis = await this.apNoteService.extractEmojis(this.limitEmojiTags(person.tag), host)
 			.then(_emojis => _emojis.map(emoji => emoji.name))
 			.catch(err => {
 				this.logger.error('Create the Person: error occurred while fetching user emojis', { stack: err });
@@ -450,9 +454,9 @@ export class ApPersonService implements OnModuleInit {
 					tags,
 					isBot,
 					isCat: (person as any).isCat === true,
-					requireSigninToViewContents: (person as any).requireSigninToViewContents === true,
-					makeNotesFollowersOnlyBefore: (person as any).makeNotesFollowersOnlyBefore ?? null,
-					makeNotesHiddenBefore: (person as any).makeNotesHiddenBefore ?? null,
+					requireSigninToViewContents: person._misskey_requireSigninToViewContents === true,
+					makeNotesFollowersOnlyBefore: person._misskey_makeNotesFollowersOnlyBefore ?? null,
+					makeNotesHiddenBefore: person._misskey_makeNotesHiddenBefore ?? null,
 					emojis,
 					isRemoteSuspended: person.suspended === true,
 				})) as MiRemoteUser;
@@ -571,7 +575,7 @@ export class ApPersonService implements OnModuleInit {
 		this.logger.info(`Updating the Person: ${person.id}`);
 
 		// カスタム絵文字取得
-		const emojis = await this.apNoteService.extractEmojis(person.tag ?? [], exist.host).catch(e => {
+		const emojis = await this.apNoteService.extractEmojis(this.limitEmojiTags(person.tag), exist.host).catch(e => {
 			this.logger.info(`extractEmojis: ${e}`);
 			return [];
 		});
@@ -628,6 +632,9 @@ export class ApPersonService implements OnModuleInit {
 			tags,
 			isBot: getApType(object) === 'Service' || getApType(object) === 'Application',
 			isCat: (person as any).isCat === true,
+			requireSigninToViewContents: person._misskey_requireSigninToViewContents === true,
+			makeNotesFollowersOnlyBefore: person._misskey_makeNotesFollowersOnlyBefore ?? null,
+			makeNotesHiddenBefore: person._misskey_makeNotesHiddenBefore ?? null,
 			isLocked: person.manuallyApprovesFollowers,
 			movedToUri: person.movedTo ?? null,
 			alsoKnownAs: person.alsoKnownAs ? toArray(person.alsoKnownAs) : null,
@@ -761,15 +768,35 @@ export class ApPersonService implements OnModuleInit {
 		const fields: Field[] = [];
 
 		if (Array.isArray(attachments)) {
-			for (const attachment of attachments.filter(isPropertyValue)) {
+			for (const attachment of attachments) {
+				if (fields.length === MAX_REMOTE_PROFILE_FIELDS) break;
+				if (!isPropertyValue(attachment)) continue;
 				fields.push({
-					name: attachment.name,
-					value: this.mfmService.fromHtml(attachment.value),
+					name: sliceCodePoints(attachment.name, FIELD_NAME_MAX_LENGTH),
+					value: sliceCodePoints(this.mfmService.fromHtml(sliceCodeUnits(attachment.value, MAX_REMOTE_PROFILE_FIELD_VALUE_HTML_LENGTH)), FIELD_VALUE_MAX_LENGTH),
 				});
 			}
 		}
 
 		return fields;
+	}
+
+	@bindThis
+	private limitEmojiTags(tags: IObject | IObject[] | undefined): IObject[] {
+		const names = new Set<string>();
+		const result: IObject[] = [];
+		for (const tag of toArray(tags)) {
+			if (result.length >= MAX_USER_EMOJIS) break;
+			// extractEmojis と同じ検査を通るものだけを対象にする
+			if (getApType(tag) !== 'Emoji' || tag.icon == null || !isEmoji(tag) || typeof tag.name !== 'string') continue;
+			const url = toSingle(tag.icon)?.url;
+			if (typeof url !== 'string' || !checkHttps(url)) continue;
+			const name = tag.name.replaceAll(':', '');
+			if (names.has(name)) continue;
+			names.add(name);
+			result.push(tag);
+		}
+		return result;
 	}
 
 	@bindThis

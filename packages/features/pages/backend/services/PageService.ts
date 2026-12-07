@@ -3,6 +3,7 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 
+import { isDeepStrictEqual } from 'node:util';
 import { type DeleteResult, type FindOperator, type UpdateResult, In, Not } from 'typeorm';
 import { type NotesRepository, MiPage, MiDriveFile, type UsersRepository, MiNote } from '@features/persistence/backend/repositories/models.js';
 import { bindThis } from '@features/runtime/backend/decorators.js';
@@ -11,6 +12,35 @@ import type { IdService } from '@features/runtime/backend/services/IdService.js'
 import type { MiUser } from '@features/users/backend/models/User.js';
 import { IdentifiableError } from '@features/runtime/backend/errors/identifiable-error.js';
 import type { ModerationLogService } from '@features/moderation/backend/services/ModerationLogService.js';
+import { MAX_PAGE_BLOCK_DEPTH, MAX_PAGE_BLOCKS } from '../endpoints/pages/create.contract.js';
+
+export type PageContentCheckResult = 'ok' | 'invalid' | 'tooManyBlocks';
+
+export function checkPageContent(content: unknown[]): PageContentCheckResult {
+	let count = 0;
+	const walk = (blocks: unknown[], depth: number): PageContentCheckResult => {
+		if (depth > MAX_PAGE_BLOCK_DEPTH) return 'tooManyBlocks';
+		for (const block of blocks) {
+			count++;
+			if (count > MAX_PAGE_BLOCKS) return 'tooManyBlocks';
+			if (typeof block !== 'object' || block === null || Array.isArray(block)) return 'invalid';
+			// 最も深い位置のセクションは見出しがh7になってしまう
+			if ('type' in block && block.type === 'section' && depth >= MAX_PAGE_BLOCK_DEPTH) return 'tooManyBlocks';
+			if (!('children' in block) || block.children == null) continue;
+			if (!Array.isArray(block.children)) return 'invalid';
+			const result = walk(block.children, depth + 1);
+			if (result !== 'ok') return result;
+		}
+		return 'ok';
+	};
+	return walk(content, 1);
+}
+
+function assertValidPageContent(content: unknown[]): void {
+	const result = checkPageContent(content);
+	if (result === 'invalid') throw new IdentifiableError('d5d17424-9781-4cdc-976e-0768d78d1c96');
+	if (result === 'tooManyBlocks') throw new IdentifiableError('95fdfd37-1495-4d58-818b-eccec274f999');
+}
 
 export interface PageBody {
 	title: string;
@@ -87,6 +117,8 @@ export class PageService {
 		me: MiUser,
 		body: PageBody,
 	): Promise<MiPage> {
+		assertValidPageContent(body.content);
+
 		await this.pagesRepository.findBy({
 			userId: me.id,
 			name: body.name,
@@ -142,6 +174,16 @@ export class PageService {
 				throw new IdentifiableError('d0017699-8256-46f1-aed4-bc03bed73616');
 			}
 
+			// 上限導入前に保存された本文が未変更のまま送られた場合は、検査も更新もしない
+			let content = body.content;
+			if (content != null) {
+				if (isDeepStrictEqual(content, page.content)) {
+					content = undefined;
+				} else {
+					assertValidPageContent(content);
+				}
+			}
+
 			if (body.name != null) {
 				await transaction.findBy(MiPage, {
 					id: Not(pageId),
@@ -159,7 +201,7 @@ export class PageService {
 				title: body.title,
 				name: body.name,
 				summary: body.summary === undefined ? page.summary : body.summary,
-				content: body.content,
+				content,
 				variables: body.variables,
 				script: body.script,
 				alignCenter: body.alignCenter,
@@ -168,9 +210,9 @@ export class PageService {
 				eyeCatchingImageId: body.eyeCatchingImage === undefined ? undefined : (body.eyeCatchingImage?.id ?? null),
 			});
 
-			if (body.content != null) {
+			if (content != null) {
 				const beforeReferencedNotes = this.collectReferencedNotes(page.content);
-				const afterReferencedNotes = this.collectReferencedNotes(body.content);
+				const afterReferencedNotes = this.collectReferencedNotes(content);
 
 				const removedNotes = beforeReferencedNotes.filter(noteId => !afterReferencedNotes.includes(noteId));
 				const addedNotes = afterReferencedNotes.filter(noteId => !beforeReferencedNotes.includes(noteId));

@@ -13,6 +13,8 @@ import { commonErrors, apiErrorData } from '../../../../api/backend/transport/er
 import { packedChannelSchema } from '../../channel.schema.js';
 import { objectInput, misskeyId, jsonString } from '../../request.schema.js';
 
+export const MAX_CHANNEL_PINNED_NOTES = 50;
+
 export const channelsUpdateErrors = {
 		noSuchChannel: {
 			message: 'No such channel.',
@@ -47,7 +49,12 @@ export const channelsUpdateContract = oc.$meta({
 		"description": v.exactOptional(v.nullable(jsonString({ "maxLength": 2048 }))),
 		"bannerId": v.exactOptional(v.nullable(misskeyId)),
 		"isArchived": v.exactOptional(v.nullable(v.boolean())),
-		"pinnedNoteIds": v.exactOptional(v.array(misskeyId)),
+		"pinnedNoteIds": v.exactOptional(v.pipe(
+			v.array(misskeyId),
+			v.maxLength(MAX_CHANNEL_PINNED_NOTES),
+			v.check(items => new Set(items).size === items.length, 'pinnedNoteIds must have unique items'),
+			v.metadata({ uniqueItems: true }),
+		)),
 		"color": v.exactOptional(jsonString({ "minLength": 1, "maxLength": 16 })),
 		"isSensitive": v.exactOptional(v.nullable(v.boolean())),
 		"allowRenoteToExternal": v.exactOptional(v.nullable(v.boolean())),

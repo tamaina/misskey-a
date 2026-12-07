@@ -62,6 +62,7 @@ import MkKeyValue from '@features/ui/frontend/components/MkKeyValue.vue';
 import MkButton from '@features/ui/frontend/components/MkButton.vue';
 import MkWindow from '@features/ui/frontend/components/MkWindow.vue';
 import * as os from '@features/ui/frontend/os.js';
+import { getProxiedImageUrl } from '@features/drive/frontend/utility/media-proxy.js';
 import type { Locale } from 'i18n';
 
 const globalLocale = useLocale<Locale>(import.meta.url);
@@ -87,7 +88,8 @@ const windowEl = useTemplateRef('windowEl');
 const name = computed(() => props.emoji.name);
 const host = computed(() => props.emoji.host);
 const license = computed(() => props.emoji.license);
-const imgUrl = computed(() => props.emoji.url);
+// リモートのURLを管理者のブラウザから直接読み込ませないよう、メディアプロキシを経由する
+const imgUrl = computed(() => getProxiedImageUrl(props.emoji.url, 'emoji'));
 
 async function done() {
 	await os.apiWithDialog('admin/emoji/copy', {
