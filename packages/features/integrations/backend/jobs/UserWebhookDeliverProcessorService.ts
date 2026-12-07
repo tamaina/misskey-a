@@ -12,7 +12,7 @@ import { DI } from '@/di-symbols.js';
 import type { WebhooksRepository } from '@features/persistence/backend/repositories/models.js';
 import type { Config } from '@/config.js';
 import type { Logger } from '@features/runtime/backend/logging/logger.js';
-import { HttpRequestService } from '@features/runtime/backend/services/HttpRequestService.js';
+import { discardResponseBody, HttpRequestService } from '@features/runtime/backend/services/HttpRequestService.js';
 import { StatusError } from '@features/runtime/backend/http/status-error.js';
 import { bindThis } from '@features/runtime/backend/decorators.js';
 import { QueueLoggerService } from '@features/runtime/backend/queue/QueueLoggerService.js';
@@ -106,6 +106,8 @@ export class UserWebhookDeliverProcessorService {
 					body: job.data.content,
 				}),
 			});
+
+			discardResponseBody(res);
 
 			this.webhooksRepository.update({ id: job.data.webhookId }, {
 				latestSentAt: new Date(),

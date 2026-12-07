@@ -14,7 +14,7 @@ import type { Config } from '@/config.js';
 import type { MiUser } from '@features/users/backend/models/User.js';
 import { UserKeypairService } from './UserKeypairService.js';
 import { UtilityService } from './UtilityService.js';
-import { HttpRequestService } from '@features/runtime/backend/services/HttpRequestService.js';
+import { discardResponseBody, HttpRequestService } from '@features/runtime/backend/services/HttpRequestService.js';
 import { LoggerService } from '@features/runtime/backend/services/LoggerService.js';
 import { bindThis } from '@features/runtime/backend/decorators.js';
 import type { Logger } from '@features/runtime/backend/logging/logger.js';
@@ -149,11 +149,12 @@ export class ApRequestService {
 			},
 		});
 
-		await this.httpRequestService.send(url, {
+		const res = await this.httpRequestService.send(url, {
 			method: req.request.method,
 			headers: req.request.headers,
 			body,
 		});
+		discardResponseBody(res);
 	}
 
 	/**
@@ -206,7 +207,12 @@ export class ApRequestService {
 		}
 		//#endregion
 
-		validateContentTypeSetAsActivityPub(res);
+		try {
+			validateContentTypeSetAsActivityPub(res);
+		} catch (error) {
+			discardResponseBody(res);
+			throw error;
+		}
 		const finalUrl = res.url; // redirects may have been involved
 		const activity = await res.json() as IObject;
 

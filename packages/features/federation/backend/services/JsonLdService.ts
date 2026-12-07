@@ -8,7 +8,7 @@ import { promisify } from 'node:util';
 import { Injectable } from '@nestjs/common';
 import { Signer } from 'slacc';
 import type { SignatureAlgorithmIdentifier } from 'slacc';
-import { HttpRequestService } from '@features/runtime/backend/services/HttpRequestService.js';
+import { discardResponseBody, HttpRequestService } from '@features/runtime/backend/services/HttpRequestService.js';
 import { bindThis } from '@features/runtime/backend/decorators.js';
 import { IdentifiableError } from '@features/runtime/backend/errors/identifiable-error.js';
 import { CONTEXT, PRELOADED_CONTEXTS } from '../protocol/misc/contexts.js';
@@ -246,6 +246,7 @@ export class JsonLd {
 			},
 		).then(res => {
 			if (!res.ok) {
+				discardResponseBody(res);
 				throw new Error(`${res.status} ${res.statusText}`);
 			} else {
 				return res.json();
