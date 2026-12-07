@@ -18,6 +18,8 @@ export const pagesUpdateErrors = {
 	accessDenied: { message: 'Access denied.', code: 'ACCESS_DENIED', id: '3c15cd52-3b4b-4274-967d-6456fc4f792b' },
 	noSuchFile: { message: 'No such file.', code: 'NO_SUCH_FILE', id: 'cfc23c7c-3887-490e-af30-0ed576703c82' },
 	nameAlreadyExists: { message: 'Specified name already exists.', code: 'NAME_ALREADY_EXISTS', id: '2298a392-d4a1-44c5-9ebb-ac1aeaa5a9ab' },
+	tooManyBlocks: { message: 'The page has too many blocks or they are nested too deeply.', code: 'TOO_MANY_BLOCKS', id: 'c39ec121-38e1-4eb2-be34-f706224df4df' },
+	invalidContent: { message: 'The page content is invalid.', code: 'INVALID_CONTENT', id: 'bf44daaf-4105-438e-868c-7ad10d1ae6ac' },
 } as const;
 
 const requestName = 'pages/update';
@@ -29,7 +31,7 @@ export const pagesUpdateContract = oc.$meta({
 	limit: { duration: 3_600_000, max: 300 },
 } as const satisfies Meta & ApiProcedureMetadata)
 	.route({ method: 'POST', path: `/${requestName}`, tags: ['pages'], spec: current => ({ ...current, security: [{ bearerAuth: [] }] }), successStatus: 204, })
-	.errors({ ...commonErrors, NO_SUCH_PAGE: { status: 400, data: apiErrorData }, ACCESS_DENIED: { status: 400, data: apiErrorData }, NO_SUCH_FILE: { status: 400, data: apiErrorData }, NAME_ALREADY_EXISTS: { status: 400, data: apiErrorData } })
+	.errors({ ...commonErrors, NO_SUCH_PAGE: { status: 400, data: apiErrorData }, ACCESS_DENIED: { status: 400, data: apiErrorData }, NO_SUCH_FILE: { status: 400, data: apiErrorData }, NAME_ALREADY_EXISTS: { status: 400, data: apiErrorData }, TOO_MANY_BLOCKS: { status: 400, data: apiErrorData }, INVALID_CONTENT: { status: 400, data: apiErrorData } })
 	.input(objectInput({
 		"pageId": misskeyId,
 		"title": v.exactOptional(v.string()),

@@ -92,7 +92,7 @@ export async function withStagedUpload(
 						const file = new File([blob], part.filename, { type: part.mimetype });
 						upload = { path, name: part.filename, file };
 					} else {
-						if (part.fieldnameTruncated || part.valueTruncated) throw new UploadRequestError(400, 'Field limit exceeded');
+						if (part.fieldnameTruncated || part.valueTruncated) throw new UploadRequestError(413, 'Field limit exceeded');
 						Object.defineProperty(fields, part.fieldname, { value: part.value, enumerable: true, configurable: true, writable: true });
 					}
 				}

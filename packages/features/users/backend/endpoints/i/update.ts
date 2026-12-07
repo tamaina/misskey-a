@@ -7,7 +7,8 @@ import { createApiProcedure } from '@features/api/backend/transport/api-procedur
 import RE2 from 're2';
 import * as mfm from 'mfm-js';
 import { parseUntrustedHtml } from '@features/markup/backend/utility/parse-untrusted-html.js';
-import { extractCustomEmojisFromMfm } from '@features/emojis/backend/utility/extract-custom-emojis-from-mfm.js';
+import { extractCustomEmojisFromMfm, extractCustomEmojisFromProfileFields } from '@features/emojis/backend/utility/extract-custom-emojis-from-mfm.js';
+import { MAX_USER_EMOJIS } from '../../user-validation.schema.js';
 import { extractHashtags } from '@features/discovery/backend/utility/extract-hashtags.js';
 import * as Acct from '@features/federation/backend/utility/acct.js';
 import { normalizeTag } from '@features/discovery/backend/utility/normalize-tag.js';
@@ -335,21 +336,14 @@ export function createIUpdateProcedure(deps: IUpdateDependencies) {
 			tags = extractHashtags(tokens).map(tag => normalizeTag(tag)).splice(0, 32);
 		}
 
-		for (const field of newFields) {
-			const nameTokens = mfm.parseSimple(field.name);
-			const valueTokens = mfm.parseSimple(field.value);
-			emojis = emojis.concat([
-				...extractCustomEmojisFromMfm(nameTokens),
-				...extractCustomEmojisFromMfm(valueTokens),
-			]);
-		}
+		emojis = emojis.concat(extractCustomEmojisFromProfileFields(newFields));
 
 		if (newFollowedMessage != null) {
 			const tokens = mfm.parse(newFollowedMessage);
 			emojis = emojis.concat(extractCustomEmojisFromMfm(tokens));
 		}
 
-		updates.emojis = emojis;
+		updates.emojis = [...new Set(emojis)].slice(0, MAX_USER_EMOJIS);
 		updates.tags = tags;
 
 		// ハッシュタグ更新
