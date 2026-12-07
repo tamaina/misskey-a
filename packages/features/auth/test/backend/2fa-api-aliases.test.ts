@@ -332,7 +332,7 @@ function restoreClientQrOperationBaseline(path: string, operation: unknown): unk
 // #390 only changes these limits and the two Pages errors. Assert the
 // generated additions and undo just those changes before hashing the old API.
 function restoreUpstreamLimitsBaseline(path: string, operation: unknown): unknown {
-	if (!['/channels/update', '/i/update', '/pages/create', '/pages/update'].includes(path)) return operation;
+	if (!['/channels/update', '/pages/create', '/pages/update'].includes(path)) return operation;
 	const restored: unknown = structuredClone(operation);
 	const post = object(object(restored).post);
 	const input = object(object(object(object(post.requestBody).content)['application/json']).schema);
@@ -347,14 +347,6 @@ function restoreUpstreamLimitsBaseline(path: string, operation: unknown): unknow
 		if (path === '/channels/update') {
 			removeLimit(props.pinnedNoteIds, 'maxItems', 50);
 			removeLimit(props.pinnedNoteIds, 'uniqueItems', true);
-		} else if (path === '/i/update') {
-			const fields = object(object(props.fields).items);
-			if (!Array.isArray(fields.allOf)) throw new Error('Invalid profile field intersection');
-			for (const field of [fields, object(fields.allOf[0])]) {
-				const values = object(field.properties);
-				removeLimit(values.name, 'maxLength', 256);
-				removeLimit(values.value, 'maxLength', 1500);
-			}
 		} else if (path === '/pages/create') {
 			removeLimit(props.content, 'maxItems', 1024);
 		}

@@ -4,10 +4,11 @@
  */
 
 import * as v from 'valibot';
+import { FIELD_NAME_MAX_LENGTH, FIELD_VALUE_MAX_LENGTH } from '../shared/profile-fields.js';
+
+export { FIELD_NAME_MAX_LENGTH, FIELD_VALUE_MAX_LENGTH };
 
 export const MAX_USER_EMOJIS = 128;
-export const FIELD_NAME_MAX_LENGTH = 256;
-export const FIELD_VALUE_MAX_LENGTH = 1500;
 
 export const localUsernameSchema = v.pipe(v.string(), v.regex(/^\w{1,20}$/u));
 export const passwordSchema = v.pipe(v.string(), v.minCodePoints(1));

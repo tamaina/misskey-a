@@ -125,10 +125,7 @@ export const iUpdateContract = oc.$meta({
 		offsetY: v.optional(v.nullable(v.pipe(finiteNumber, v.maxValue(0.25), v.minValue(-0.25)))),
 	})), v.maxLength(16))),
 	bannerId: v.optional(v.nullable(misskeyId)),
-	fields: v.optional(v.pipe(v.array(objectInput({
-		name: v.pipe(v.string(), v.maxCodePoints(256)),
-		value: v.pipe(v.string(), v.maxCodePoints(1500)),
-	})), v.minLength(0), v.maxLength(16))),
+	fields: v.optional(v.pipe(v.array(objectInput({ name: v.string(), value: v.string() })), v.minLength(0), v.maxLength(16))),
 	isLocked: v.optional(v.boolean()),
 	isExplorable: v.optional(v.boolean()),
 	hideOnlineStatus: v.optional(v.boolean()),
