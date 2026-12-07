@@ -68,11 +68,11 @@ export class InboxProcessorService implements OnApplicationShutdown {
 		let activity = job.data.activity;
 		let actorUri = getApId(activity.actor);
 
-		//#region Log
-		const info = Object.assign({}, activity);
-		delete info['@context'];
-		this.logger.debug(JSON.stringify(info, null, 2));
-		//#endregion
+		if (this.logger.isLevelEnabled('debug')) {
+			const info = Object.assign({}, activity);
+			delete info['@context'];
+			this.logger.debug(JSON.stringify(info, null, 2));
+		}
 
 		const host = this.utilityService.toPuny(new URL(actorUri).hostname);
 
@@ -207,11 +207,11 @@ export class InboxProcessorService implements OnApplicationShutdown {
 				// https://github.com/mastodon/mastodon/blob/664b0ca/app/services/activitypub/process_collection_service.rb#L24-L29
 				activity.signature = ldSignature;
 
-				//#region Log
-				const compactedInfo = Object.assign({}, activity);
-				delete compactedInfo['@context'];
-				this.logger.debug(`compacted: ${JSON.stringify(compactedInfo, null, 2)}`);
-				//#endregion
+				if (this.logger.isLevelEnabled('debug')) {
+					const compactedInfo = Object.assign({}, activity);
+					delete compactedInfo['@context'];
+					this.logger.debug(`compacted: ${JSON.stringify(compactedInfo, null, 2)}`);
+				}
 
 				jsonLd.freeze();
 
