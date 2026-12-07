@@ -3,8 +3,7 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 
-export const FIELD_NAME_MAX_LENGTH = 256;
-export const FIELD_VALUE_MAX_LENGTH = 1500;
+import { FIELD_NAME_MAX_LENGTH, FIELD_VALUE_MAX_LENGTH } from '../backend/user-validation.schema.js';
 
 type ProfileField = Readonly<{ name: string; value: string }>;
 
