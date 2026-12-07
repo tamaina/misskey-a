@@ -118,6 +118,7 @@ async function assertFirstActorAndEdDelivery(keypair: MiUserKeypair) {
 			expect(signature.value.keyId).toBe(`${uri}#ed25519-key`);
 			expect(verify(null, Buffer.from(signature.value.signingString), createPublicKey(keypair.ed25519PublicKey!), Buffer.from(signature.value.params.signature, 'base64'))).toBe(true);
 			Object.defineProperty(queued, 'data', { value: { activity: JSON.parse(request.body), signature: signature.value } });
+			return new Response(null, { status: 202 });
 		} },
 	});
 	try {
