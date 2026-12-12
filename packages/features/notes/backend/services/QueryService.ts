@@ -296,7 +296,6 @@ export class QueryService {
 					.orWhere('note.userId = :meId')
 				// または 自分宛て
 					.orWhere(':meIdAsList <@ note.visibleUserIds')
-					.orWhere(':meIdAsList <@ note.mentions')
 					.orWhere(new Brackets(qb => {
 						qb
 						// または フォロワー宛ての投稿であり、
@@ -306,7 +305,9 @@ export class QueryService {
 								// 自分がフォロワーである
 									.where(`note.userId IN (${ followingQuery.getQuery() })`)
 								// または 自分の投稿へのリプライ
-									.orWhere('note.replyUserId = :meId');
+									.orWhere('note.replyUserId = :meId')
+								// または 自分へのメンション (specified の場合はメンションされていても visibleUserIds に含まれていなければ見れない)
+									.orWhere(':meIdAsList <@ note.mentions');
 							}));
 					}));
 			}));
@@ -375,16 +376,16 @@ export class QueryService {
 			const brakets = (user: string) => new Brackets(qb => qb
 				.where(`${user}.id IS NULL`) // そもそもreplyやrenoteではない、もしくはleftjoinなどでuserが存在しなかった場合を考慮
 				.orWhere(`user.id = ${user}.id`)
-				.orWhere(`${user}.isSuspended = FALSE`));
+				.orWhere(`(${user}.isSuspended = FALSE AND ${user}.isRemoteSuspended = FALSE)`));
 			q
 				.andWhere(brakets('replyUser'))
 				.andWhere(brakets('renoteUser'));
 		} else {
 			const brakets = (user: string) => new Brackets(qb => qb
 				.where(`${user}.id IS NULL`) // そもそもreplyやrenoteではない、もしくはleftjoinなどでuserが存在しなかった場合を考慮
-				.orWhere(`${user}.isSuspended = FALSE`));
+				.orWhere(`(${user}.isSuspended = FALSE AND ${user}.isRemoteSuspended = FALSE)`));
 			q
-				.andWhere('user.isSuspended = FALSE')
+				.andWhere('user.isSuspended = FALSE').andWhere('user.isRemoteSuspended = FALSE')
 				.andWhere(brakets('replyUser'))
 				.andWhere(brakets('renoteUser'));
 		}

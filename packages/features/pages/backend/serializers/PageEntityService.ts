@@ -3,9 +3,13 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 
+import { In } from 'typeorm';
 import type { DriveFilesRepository, PagesRepository, PageLikesRepository } from '@features/persistence/backend/repositories/models.js';
 import { awaitAll } from '@features/runtime/backend/async/await-all.js';
-import type { Packed } from '@features/index/contract/packed.js';
+import type { PackedJsonValue } from '@features/users/backend/json-value.schema.js';
+import type { PackedUserLite } from '@features/users/backend/user.schema.js';
+import type * as v from 'valibot';
+import type { packedPageSchema } from '@features/users/backend/page.schema.js';
 import type { } from '@features/relationships/backend/models/Blocking.js';
 import type { MiUser } from '@features/users/backend/models/User.js';
 import type { MiPage } from '../models/Page.js';
@@ -14,10 +18,17 @@ import { bindThis } from '@features/runtime/backend/decorators.js';
 import type { IdService } from '@features/runtime/backend/services/IdService.js';
 import type { UserEntityService } from '@features/users/backend/serializers/UserEntityService.js';
 import type { DriveFileEntityService } from '@features/drive/backend/serializers/DriveFileEntityService.js';
+import { MAX_PAGE_BLOCK_DEPTH, MAX_PAGE_BLOCKS } from '../endpoints/pages/create.contract.js';
+
+/** Exact persisted fields used by serialization avoid recursively expanding JSON through ORM types. */
+export interface PagePackingRepository {
+ findOneByOrFail(where: { id: string }): Promise<MiPage>;
+ update(id: string, values: { content: MiPage['content'] }): Promise<unknown>;
+}
 
 export class PageEntityService {
 	constructor(
-		private pagesRepository: PagesRepository,
+		private pagesRepository: PagePackingRepository,
 
 		private pageLikesRepository: PageLikesRepository,
 
@@ -34,53 +45,74 @@ export class PageEntityService {
 		src: MiPage['id'] | MiPage,
 		me?: { id: MiUser['id'] } | null | undefined,
 		hint?: {
-			packedUser?: Packed<'UserLite'>
+			packedUser?: PackedUserLite
 		},
-	): Promise<Packed<'Page'>> {
+	): Promise<v.InferOutput<typeof packedPageSchema>> {
 		const meId = me ? me.id : null;
 		const page = typeof src === 'object' ? src : await this.pagesRepository.findOneByOrFail({ id: src });
 
-		const attachedFiles: Promise<MiDriveFile | null>[] = [];
-		const collectFile = (xs: any[]) => {
-			for (const x of xs) {
-				if (x.type === 'image') {
-					attachedFiles.push(this.driveFilesRepository.findOneBy({
-						id: x.fileId,
-						userId: page.userId,
-					}));
-				}
-				if (x.children) {
-					collectFile(x.children);
-				}
+		// 上限導入前に保存されたものがあるため、ここでも制限する
+		const attachedFileIds = new Set<MiDriveFile['id']>();
+		let visitedBlocks = 0;
+		let truncated = false;
+		const legacyInputs: Record<string, PackedJsonValue>[] = [];
+		const walk = (xs: unknown, depth: number) => {
+			if (!Array.isArray(xs) || xs.length === 0) return;
+			if (depth > MAX_PAGE_BLOCK_DEPTH) {
+				truncated = true;
+				return;
 			}
-		};
-		collectFile(page.content);
+			for (const x of xs) {
+				if (visitedBlocks >= MAX_PAGE_BLOCKS) {
+					truncated = true;
+					return;
+				}
+				visitedBlocks++;
+				if (x === null || typeof x !== 'object' || Array.isArray(x)) continue;
+				const block = x as Record<string, PackedJsonValue>;
 
-		// 後方互換性のため
-		let migrated = false;
-		const migrate = (xs: any[]) => {
-			for (const x of xs) {
-				if (x.type === 'input') {
-					if (x.inputType === 'text') {
-						x.type = 'textInput';
-					}
-					if (x.inputType === 'number') {
-						x.type = 'numberInput';
-						if (x.default) x.default = parseInt(x.default, 10);
-					}
-					migrated = true;
+				if (block.type === 'image' && typeof block.fileId === 'string') {
+					attachedFileIds.add(block.fileId);
 				}
-				if (x.children) {
-					migrate(x.children);
+
+				if (block.type === 'input' && (block.inputType === 'text' || block.inputType === 'number')) {
+					legacyInputs.push(block);
 				}
+
+				walk(block.children, depth + 1);
 			}
 		};
-		migrate(page.content);
-		if (migrated) {
+		walk(page.content, 1);
+
+		// 後方互換性のため。途中で打ち切った場合は、応答と保存されている本文を揃えるため変換しない
+		if (legacyInputs.length > 0 && !truncated) {
+			for (const x of legacyInputs) {
+				if (x.inputType === 'text') {
+					x.type = 'textInput';
+				}
+				if (x.inputType === 'number') {
+					x.type = 'numberInput';
+					if (x.default) {
+						const parsed = parseInt(String(x.default), 10);
+						// JSON serialization historically emits null for a non-finite parsed default.
+						x.default = Number.isFinite(parsed) ? parsed : null;
+					}
+				}
+			}
 			this.pagesRepository.update(page.id, {
 				content: page.content,
 			});
 		}
+
+		const attachedFiles = attachedFileIds.size > 0
+			? this.driveFilesRepository.findBy({
+				id: In([...attachedFileIds]),
+				userId: page.userId,
+			}).then(files => {
+				const order = new Map([...attachedFileIds].map((id, i) => [id, i]));
+				return files.sort((a, b) => (order.get(a.id) ?? 0) - (order.get(b.id) ?? 0));
+			})
+			: Promise.resolve([]);
 
 		return await awaitAll({
 			id: page.id,
@@ -99,7 +131,7 @@ export class PageEntityService {
 			script: page.script,
 			eyeCatchingImageId: page.eyeCatchingImageId,
 			eyeCatchingImage: page.eyeCatchingImageId ? await this.driveFileEntityService.pack(page.eyeCatchingImageId) : null,
-			attachedFiles: this.driveFileEntityService.packMany((await Promise.all(attachedFiles)).filter(x => x != null)),
+			attachedFiles: this.driveFileEntityService.packMany(await attachedFiles),
 			likedCount: page.likedCount,
 			isLiked: meId ? await this.pageLikesRepository.exists({ where: { pageId: page.id, userId: meId } }) : undefined,
 		});

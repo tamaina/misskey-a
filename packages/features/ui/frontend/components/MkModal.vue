@@ -42,7 +42,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 </template>
 
 <script lang="ts" setup>
-import { nextTick, normalizeClass, onMounted, onUnmounted, provide, watch, ref, useTemplateRef, computed } from 'vue';
+import { nextTick, normalizeClass, onMounted, onBeforeUnmount, provide, watch, ref, useTemplateRef, computed } from 'vue';
 import type { Keymap } from '@features/ui/frontend/utility/hotkey.js';
 import * as os from '@features/ui/frontend/os.js';
 import { isTouchUsing } from '@features/ui/frontend/utility/touch.js';
@@ -331,13 +331,18 @@ onMounted(() => {
 	watch([showing, () => props.manualShowing], ([showing, manualShowing]) => {
 		if (manualShowing === true || (manualShowing == null && showing === true)) {
 			if (modalRootEl.value != null) {
-				const { release } = focusTrap(modalRootEl.value, props.hasInteractionWithOtherFocusTrappedEls);
+				releaseFocusTrap?.();
+				const { release } = focusTrap(modalRootEl.value, {
+					zIndex,
+					hasInteractionWithOtherFocusTrappedEls: props.hasInteractionWithOtherFocusTrappedEls,
+				});
 
 				releaseFocusTrap = release;
 				modalRootEl.value.focus();
 			}
 		} else {
 			releaseFocusTrap?.();
+			releaseFocusTrap = null;
 			focusParent(props.returnFocusTo ?? props.anchorElement, true, false);
 		}
 	}, { immediate: true });
@@ -347,8 +352,10 @@ onMounted(() => {
 	});
 });
 
-onUnmounted(() => {
+onBeforeUnmount(() => {
 	alignObserver.disconnect();
+	releaseFocusTrap?.();
+	releaseFocusTrap = null;
 });
 
 defineExpose({

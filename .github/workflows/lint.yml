@@ -3,13 +3,17 @@ name: Lint
 on:
   push:
     branches:
-      - master
+      - main
       - develop
     paths:
       - packages/backend/**
+      - packages/features/federation/**
+      - packages/features/mcp/**
+      - packages/features/relationships/**
       - packages/frontend/**
+      - packages/features/auth/frontend/**
+      - packages/features/auth/test/frontend/**
       - packages/frontend-shared/**
-      - packages/frontend-builder/**
       - packages/frontend-embed/**
       - packages/icons-subsetter/**
       - packages/sw/**
@@ -22,12 +26,16 @@ on:
       - package.json
   pull_request:
     branches-ignore:
-      - master
+      - main
     paths:
       - packages/backend/**
+      - packages/features/federation/**
+      - packages/features/mcp/**
+      - packages/features/relationships/**
       - packages/frontend/**
+      - packages/features/auth/frontend/**
+      - packages/features/auth/test/frontend/**
       - packages/frontend-shared/**
-      - packages/frontend-builder/**
       - packages/frontend-embed/**
       - packages/icons-subsetter/**
       - packages/sw/**
@@ -64,7 +72,6 @@ jobs:
         - backend
         - frontend
         - frontend-shared
-        - frontend-builder
         - frontend-embed
         - icons-subsetter
         - sw

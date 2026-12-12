@@ -5,8 +5,8 @@
 
 import { URL, domainToASCII } from 'node:url';
 import { Inject, Injectable } from '@nestjs/common';
-import RE2 from 're2';
 import semver from 'semver';
+import { testRe2 } from '@features/runtime/backend/formatting/re2-cache.js';
 import { DI } from '@/di-symbols.js';
 import type { Config } from '@/config.js';
 import { bindThis } from '@features/runtime/backend/decorators.js';
@@ -96,8 +96,7 @@ export class UtilityService {
 				return words.every(keyword => text.includes(keyword));
 			}
 			try {
-				// TODO: RE2インスタンスをキャッシュ
-				return new RE2(regexp[1], regexp[2]).test(text);
+				return testRe2(regexp[1], regexp[2], text);
 			} catch (_) {
 				// This should never happen due to input sanitisation.
 				return false;

@@ -11,16 +11,29 @@ SPDX-License-Identifier: AGPL-3.0-only
 		(audio.isSensitive && prefer.s.highlightSensitiveMedia) && $style.sensitive,
 	]"
 	@contextmenu.stop="onContextmenu"
+	@pointerdown="autoHide.onPointerDown"
+	@pointerenter="autoHide.onPointerEnter"
+	@pointerleave="autoHide.onPointerLeave"
+	@keydown="autoHide.onKeyDown"
 >
-	<button v-if="hide" :class="$style.hidden" @click="reveal">
-		<div :class="$style.hiddenTextWrapper">
-			<b v-if="audio.isSensitive" style="display: block;"><i class="ti ti-eye-exclamation"></i> {{ $locale.sfc.sensitive }}{{ prefer.s.dataSaver.media ? ` (${$locale.sfc.audio}${audio.size ? ' ' + bytes(audio.size) : ''})` : '' }}</b>
-			<b v-else style="display: block;"><i class="ti ti-music"></i> {{ prefer.s.dataSaver.media && audio.size ? bytes(audio.size) : $locale.sfc.audio }}</b>
-			<span style="display: block;">{{ $locale.sfc.clickToShow }}</span>
-		</div>
-	</button>
+	<Transition
+		:css="autoHide.shouldAnimateSensitiveTransition.value"
+		:enterActiveClass="autoHide.shouldAnimateSensitiveTransition.value ? $style.hiddenOverlayEnterActive : ''"
+		:leaveActiveClass="autoHide.shouldAnimateSensitiveTransition.value ? $style.hiddenOverlayLeaveActive : ''"
+		:enterFromClass="autoHide.shouldAnimateSensitiveTransition.value ? $style.hiddenOverlayEnterFrom : ''"
+		:leaveToClass="autoHide.shouldAnimateSensitiveTransition.value ? $style.hiddenOverlayLeaveTo : ''"
+	>
+		<button v-if="hide" ref="revealButtonEl" type="button" :class="$style.hidden" @click="reveal">
+			<div :class="$style.hiddenTextWrapper">
+				<b v-if="audio.isSensitive" style="display: block;"><i class="ti ti-eye-exclamation"></i> {{ globalLocale.env.sensitive }}{{ prefer.s.dataSaver.media ? ` (${$locale.sfc.audio}${audio.size ? ' ' + bytes(audio.size) : ''})` : '' }}</b>
+				<b v-else style="display: block;"><i class="ti ti-music"></i> {{ prefer.s.dataSaver.media && audio.size ? bytes(audio.size) : $locale.sfc.audio }}</b>
+				<span style="display: block;">{{ $locale.sfc.clickToShow }}</span>
+			</div>
+		</button>
+	</Transition>
 	<div
-		v-else
+		v-if="!hide"
+		ref="audioRootEl"
 		v-panel
 		role="button"
 		tabindex="0"
@@ -79,31 +92,54 @@ SPDX-License-Identifier: AGPL-3.0-only
 </template>
 
 <script lang="ts" setup>
-import { ref } from 'vue';
+import { useLocale } from 'virtual:vite-vue-internationalization';
+import { ref, useTemplateRef, watch } from 'vue';
 import * as Misskey from 'misskey-js';
 import bytes from '@features/ui/frontend/filters/bytes.js';
 import { prefer } from '@features/preferences/frontend/preferences.js';
 import * as os from '@features/ui/frontend/os.js';
 import { getFileMenu } from '@features/drive/frontend/utility/get-file-menu.js';
 import { shouldHideFileByDefault, canRevealFile } from '@features/drive/frontend/utility/sensitive-file.js';
+import { useSensitiveMediaAutoHide } from '@features/drive/frontend/composables/use-sensitive-media-auto-hide.js';
+import type { Locale } from 'i18n';
 
-const props = defineProps<{
+const globalLocale = useLocale<Locale>(import.meta.url);
+
+const props = withDefaults(defineProps<{
 	audio: Misskey.entities.DriveFile;
-}>();
+	autoHideSensitiveMedia?: boolean;
+}>(), {
+	autoHideSensitiveMedia: false,
+});
 
 const emit = defineEmits<{
 	(event: 'mediaClick', ev: PointerEvent | KeyboardEvent): void;
 }>();
 
-// eslint-disable-next-line vue/no-setup-props-reactivity-loss
-const hide = ref(shouldHideFileByDefault(props.audio));
+const playerEl = useTemplateRef('playerEl');
+const revealButtonEl = useTemplateRef('revealButtonEl');
+const audioRootEl = useTemplateRef('audioRootEl');
+const hide = ref(true);
 
-async function reveal() {
-	if (!(await canRevealFile(props.audio))) {
-		return;
-	}
+const autoHide = useSensitiveMediaAutoHide({
+	file: () => props.audio,
+	enabled: () => props.autoHideSensitiveMedia,
+	hide,
+	getRootEl: () => playerEl.value,
+	getRevealFocusEl: () => revealButtonEl.value,
+	getRevealedFocusEl: () => audioRootEl.value,
+});
 
-	hide.value = false;
+watch(() => props.audio, (newAudio) => {
+	autoHide.reset();
+	hide.value = shouldHideFileByDefault(newAudio);
+}, {
+	deep: true,
+	immediate: true,
+});
+
+async function reveal(ev: Event) {
+	await autoHide.reveal(ev, () => canRevealFile(props.audio));
 }
 
 function showMenu(ev: PointerEvent) {
@@ -250,11 +286,27 @@ function onContextmenu(ev: PointerEvent) {
 	top: 0;
 	right: 0;
 }
+
+.hiddenOverlayEnterActive,
+.hiddenOverlayLeaveActive {
+	transition: opacity 300ms ease;
+}
+
+.hiddenOverlayEnterFrom,
+.hiddenOverlayLeaveTo {
+	opacity: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.hiddenOverlayEnterActive,
+	.hiddenOverlayLeaveActive {
+		transition: none;
+	}
+}
 </style>
 
 <locale locale="ar-SA" lang="json">
 {
-	"sensitive": "محتوى حساس",
 	"audio": "Audio",
 	"clickToShow": "اضغط للعرض"
 }
@@ -262,7 +314,6 @@ function onContextmenu(ev: PointerEvent) {
 
 <locale locale="ca-ES" lang="json">
 {
-	"sensitive": "Sensible",
 	"audio": "So",
 	"clickToShow": "Fes clic per mostrar"
 }
@@ -270,7 +321,6 @@ function onContextmenu(ev: PointerEvent) {
 
 <locale locale="cs-CZ" lang="json">
 {
-	"sensitive": "NSFW",
 	"audio": "Zvuk",
 	"clickToShow": "Klikněte pro zobrazení"
 }
@@ -278,7 +328,6 @@ function onContextmenu(ev: PointerEvent) {
 
 <locale locale="da-DK" lang="json">
 {
-	"sensitive": "Sensitive",
 	"audio": "Audio",
 	"clickToShow": "Click to show"
 }
@@ -286,7 +335,6 @@ function onContextmenu(ev: PointerEvent) {
 
 <locale locale="de-DE" lang="json">
 {
-	"sensitive": "Sensibel",
 	"audio": "Audio",
 	"clickToShow": "Zum Anzeigen anklicken"
 }
@@ -294,7 +342,6 @@ function onContextmenu(ev: PointerEvent) {
 
 <locale locale="en-US" lang="json">
 {
-	"sensitive": "Sensitive",
 	"audio": "Audio",
 	"clickToShow": "Click to show"
 }
@@ -302,7 +349,6 @@ function onContextmenu(ev: PointerEvent) {
 
 <locale locale="es-ES" lang="json">
 {
-	"sensitive": "Marcado como sensible (NSFW)",
 	"audio": "Sonido",
 	"clickToShow": "Haz clic para verlo"
 }
@@ -310,7 +356,6 @@ function onContextmenu(ev: PointerEvent) {
 
 <locale locale="fr-FR" lang="json">
 {
-	"sensitive": "Contenu sensible",
 	"audio": "Audio",
 	"clickToShow": "Cliquer pour afficher"
 }
@@ -318,7 +363,6 @@ function onContextmenu(ev: PointerEvent) {
 
 <locale locale="id-ID" lang="json">
 {
-	"sensitive": "Konten sensitif",
 	"audio": "Suara",
 	"clickToShow": "Klik untuk melihat"
 }
@@ -326,7 +370,6 @@ function onContextmenu(ev: PointerEvent) {
 
 <locale locale="it-IT" lang="json">
 {
-	"sensitive": "Esplicito",
 	"audio": "Audio",
 	"clickToShow": "Media nascosto, cliccare solo se si intende vedere"
 }
@@ -334,7 +377,6 @@ function onContextmenu(ev: PointerEvent) {
 
 <locale locale="ja-JP" lang="json">
 {
-	"sensitive": "センシティブ",
 	"audio": "音声",
 	"clickToShow": "クリックして表示"
 }
@@ -342,7 +384,6 @@ function onContextmenu(ev: PointerEvent) {
 
 <locale locale="ja-KS" lang="json">
 {
-	"sensitive": "気いつけて見いや",
 	"audio": "音声",
 	"clickToShow": "押したら見えるで"
 }
@@ -350,7 +391,6 @@ function onContextmenu(ev: PointerEvent) {
 
 <locale locale="kab-KAB" lang="json">
 {
-	"sensitive": "Sensitive",
 	"audio": "Audio",
 	"clickToShow": "Click to show"
 }
@@ -358,7 +398,6 @@ function onContextmenu(ev: PointerEvent) {
 
 <locale locale="kn-IN" lang="json">
 {
-	"sensitive": "Sensitive",
 	"audio": "Audio",
 	"clickToShow": "Click to show"
 }
@@ -366,7 +405,6 @@ function onContextmenu(ev: PointerEvent) {
 
 <locale locale="ko-KR" lang="json">
 {
-	"sensitive": "열람 주의",
 	"audio": "소리",
 	"clickToShow": "클릭하여 보기"
 }
@@ -374,7 +412,6 @@ function onContextmenu(ev: PointerEvent) {
 
 <locale locale="nl-NL" lang="json">
 {
-	"sensitive": "NSFW",
 	"audio": "Audio",
 	"clickToShow": "Klik om te bekijken"
 }
@@ -382,7 +419,6 @@ function onContextmenu(ev: PointerEvent) {
 
 <locale locale="no-NO" lang="json">
 {
-	"sensitive": "Sensitive",
 	"audio": "Audio",
 	"clickToShow": "Klikk for å vise"
 }
@@ -390,7 +426,6 @@ function onContextmenu(ev: PointerEvent) {
 
 <locale locale="pl-PL" lang="json">
 {
-	"sensitive": "NSFW",
 	"audio": "Audio",
 	"clickToShow": "Kliknij, aby wyświetlić"
 }
@@ -398,7 +433,6 @@ function onContextmenu(ev: PointerEvent) {
 
 <locale locale="pt-PT" lang="json">
 {
-	"sensitive": "Conteúdo sensível",
 	"audio": "Áudio",
 	"clickToShow": "Clique para ver"
 }
@@ -406,7 +440,6 @@ function onContextmenu(ev: PointerEvent) {
 
 <locale locale="ru-RU" lang="json">
 {
-	"sensitive": "Содержимое не для всех",
 	"audio": "Звук",
 	"clickToShow": "Нажмите для просмотра"
 }
@@ -414,7 +447,6 @@ function onContextmenu(ev: PointerEvent) {
 
 <locale locale="sk-SK" lang="json">
 {
-	"sensitive": "NSFW",
 	"audio": "Audio",
 	"clickToShow": "Kliknutím zobrazíte"
 }
@@ -422,7 +454,6 @@ function onContextmenu(ev: PointerEvent) {
 
 <locale locale="th-TH" lang="json">
 {
-	"sensitive": "เนื้อหาที่ละเอียดอ่อน",
 	"audio": "เสียง",
 	"clickToShow": "คลิกเพื่อแสดง"
 }
@@ -430,7 +461,6 @@ function onContextmenu(ev: PointerEvent) {
 
 <locale locale="tr-TR" lang="json">
 {
-	"sensitive": "Hassas",
 	"audio": "Ses",
 	"clickToShow": "Göstermek için tıklayın"
 }
@@ -438,7 +468,6 @@ function onContextmenu(ev: PointerEvent) {
 
 <locale locale="ug-CN" lang="json">
 {
-	"sensitive": "Sensitive",
 	"audio": "Audio",
 	"clickToShow": "Click to show"
 }
@@ -446,7 +475,6 @@ function onContextmenu(ev: PointerEvent) {
 
 <locale locale="uk-UA" lang="json">
 {
-	"sensitive": "NSFW",
 	"audio": "Аудіо",
 	"clickToShow": "Натисніть для перегляду"
 }
@@ -454,7 +482,6 @@ function onContextmenu(ev: PointerEvent) {
 
 <locale locale="vi-VN" lang="json">
 {
-	"sensitive": "Nhạy cảm",
 	"audio": "Âm thanh",
 	"clickToShow": "Nhấn để xem"
 }
@@ -462,7 +489,6 @@ function onContextmenu(ev: PointerEvent) {
 
 <locale locale="zh-CN" lang="json">
 {
-	"sensitive": "敏感内容",
 	"audio": "音频",
 	"clickToShow": "点击以显示"
 }
@@ -470,7 +496,6 @@ function onContextmenu(ev: PointerEvent) {
 
 <locale locale="zh-TW" lang="json">
 {
-	"sensitive": "敏感內容",
 	"audio": "音效",
 	"clickToShow": "點擊查看"
 }

@@ -6,7 +6,9 @@ SPDX-License-Identifier: AGPL-3.0-only
 <template>
 <div
 	ref="rootEl"
-	:class="$style.root"
+	:class="[$style.root, {
+		[$style.reduceAnimation]: !animationEnabled,
+	}]"
 >
 	<div
 		ref="mainEl"
@@ -53,8 +55,8 @@ SPDX-License-Identifier: AGPL-3.0-only
 						/>
 						<div v-else :class="$style.hiddenPlaceholder"></div>
 						<div :class="[$style.hiddenText, { [$style.withBlur]: content.type === 'video' && content.thumbnailUrl != null }]">
-							<div :class="$style.hiddenTextWrapper">
-								<b v-if="content.file?.isSensitive" style="display: block;"><i class="ti ti-eye-exclamation"></i> {{ $locale.sfc.sensitive }}</b>
+							<div>
+								<b v-if="content.file?.isSensitive" style="display: block;"><i class="ti ti-eye-exclamation"></i> {{ globalLocale.env.sensitive }}</b>
 								<b v-else style="display: block;"><i class="ti" :class="contentHideFileIcon"></i> {{ contentHideFileText }}</b>
 								<span style="display: block;">{{ $locale.sfc.clickToShow }}</span>
 							</div>
@@ -64,6 +66,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 				<template v-else>
 					<img
 						v-if="(!originalContentLoaded || !thumbnailContentLoaded) && (content.thumbnailUrl != null)"
+						ref="thumbnailEl"
 						:class="[$style.content, $style.thumbnail]"
 						:src="content.thumbnailUrl"
 						draggable="false"
@@ -73,6 +76,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 					<template v-if="activated">
 						<img
 							v-if="content.type === 'image'"
+							ref="imageEl"
 							:class="[$style.content, { [$style.pixelatedZoom]: pixelatedZoom }]"
 							:src="content.url"
 							:alt="content.file?.comment ?? undefined"
@@ -197,12 +201,12 @@ export function calculateSourceTransform({
 </script>
 
 <script lang="ts" setup>
+import { useLocale } from 'virtual:vite-vue-internationalization';
+import type { Locale } from 'i18n';
 import { computed, nextTick, ref, useTemplateRef, markRaw, watch, provide, onBeforeUnmount, defineAsyncComponent } from 'vue';
 import MkBlurhash from '@features/drive/frontend/components/MkBlurhash.vue';
 import XControl from '@features/drive/frontend/components/MkLightbox.item.controls.vue';
-import type XAudioVisualizer__TypeReferenceOnly from '@features/drive/frontend/components/MkLightbox.item.audio-visualizer.vue';
 import XFileInfo from '@features/drive/frontend/components/MkLightbox.item.fileinfo.vue';
-import type { MenuItem } from '@features/navigation/frontend/types/menu.js';
 import { DI } from '@features/ui/frontend/di.js';
 import * as os from '@features/ui/frontend/os.js';
 import { prefer } from '@features/preferences/frontend/preferences.js';
@@ -211,6 +215,10 @@ import { makeDoubleTapDetector } from '@features/ui/frontend/utility/double-tap.
 import { deviceKind } from '@features/ui/frontend/utility/device-kind.js';
 import { isTouchUsing } from '@features/ui/frontend/utility/touch.js';
 import { getFileMenu } from '@features/drive/frontend/utility/get-file-menu.js';
+import type { MenuItem } from '@features/navigation/frontend/types/menu.js';
+import type XAudioVisualizer__TypeReferenceOnly from '@features/drive/frontend/components/MkLightbox.item.audio-visualizer.vue';
+
+const globalLocale = useLocale<Locale>(import.meta.url);
 
 const props = withDefaults(defineProps<{
 	content: Content;
@@ -237,6 +245,8 @@ const pixelatedZoom = defineModel<boolean>('pixelatedZoom', { required: true });
 
 const rootEl = useTemplateRef('rootEl');
 const mainEl = useTemplateRef('mainEl');
+const imageEl = useTemplateRef('imageEl');
+const thumbnailEl = useTemplateRef('thumbnailEl');
 const videoEl = useTemplateRef('videoEl');
 const audioEl = useTemplateRef('audioEl'); // ネイティブUI時
 const audioVisualizer = useTemplateRef<InstanceType<typeof XAudioVisualizer__TypeReferenceOnly>>('audioVisualizer'); // ネイティブUIじゃない場合
@@ -270,6 +280,7 @@ const volume = ref(0.25);
 const isMediaReady = computed(() => mediaControl.value?.isReady ?? false);
 const isMediaPlaying = computed(() => mediaControl.value?.isPlaying ?? false);
 const isMediaActuallyPlaying = computed(() => mediaControl.value?.isActuallyPlaying ?? false);
+const animationEnabled = prefer.s.animation;
 let canOpenAnimation = false;
 
 const contentHideFileIcon = computed(() => {
@@ -300,7 +311,7 @@ const contentHideFileText = computed(() => {
 const videoAspectRatio = ref<number | null>(
 	props.content.width != null && props.content.height != null && props.content.width > 0 && props.content.height > 0
 		? props.content.width / props.content.height
-		: null
+		: null,
 );
 
 function onVideoLoadedMetadata() {
@@ -400,7 +411,7 @@ function getScaleAndTranslationForSourceElement() {
 	});
 }
 
-if (props.content.sourceElement != null && props.activated) {
+if (animationEnabled && props.content.sourceElement != null && props.activated) {
 	const sourceTransform = getScaleAndTranslationForSourceElement();
 	if (sourceTransform != null) {
 		transform.value.scale = sourceTransform.scale;
@@ -410,7 +421,7 @@ if (props.content.sourceElement != null && props.activated) {
 	}
 }
 
-const hideForFallback = ref(!canOpenAnimation);
+const hideForFallback = ref(animationEnabled && !canOpenAnimation);
 
 const isZooming = ref(false);
 
@@ -467,12 +478,14 @@ function zoomInTo(x: number, y: number, factor = 1.1, withAnimation = false, cla
 		};
 }
 
-function resetToNeutral() {
+function resetToNeutral(withAnimation = true) {
 	if (rootEl.value == null) return;
 
 	isZooming.value = false;
 
-	enableTransition.value = true;
+	// 既に初期位置のときはtransitionendが発火せずtransitionが有効なまま残ってしまうため、有効にしない
+	const isNeutral = transform.value.x === 0 && transform.value.y === 0 && transform.value.scale === 1;
+	enableTransition.value = withAnimation && !isNeutral;
 	rootEl.value.offsetHeight; // reflow
 	transform.value.scale = 1;
 	transform.value.x = 0;
@@ -484,7 +497,7 @@ function closeThis() {
 
 	infoShowing.value = false;
 
-	if (rootEl.value == null) return;
+	if (rootEl.value == null || !animationEnabled) return;
 
 	const sourceTransform = getScaleAndTranslationForSourceElement();
 	if (sourceTransform != null) {
@@ -545,6 +558,8 @@ const AXIS_SWIPE_HYSTERISIS = 10;
 const MIN_VELOCITY_TO_SWIPE = 0.5;
 /**縦スワイプで閉じるのに必要な移動量の、ビューポート高の1/3に対する比 */
 const MIN_RATIO_TO_CLOSE = 0.4;
+/** 等倍からのピンチで閉じる表示倍率 */
+const PINCH_CLOSE_SCALE = 0.6;
 /** 横スワイプで前後のコンテンツに移動するのに必要な移動量 (px) */
 const HORIZONTAL_SWIPE_DISTANCE_THRESHOLD = 150;
 /** 速度を平均する時間窓 (ms) */
@@ -553,6 +568,7 @@ const VELOCITY_WINDOW = 100;
 let isDragging = false;
 let isClick = false;
 let clickAction: 'hidden' | 'media' | null = null;
+let isBackgroundTap = false;
 let lastX = 0;
 let lastY = 0;
 let currentPointerId: number | null = null;
@@ -565,6 +581,8 @@ let swipeOrigin = { x: 0, y: 0 };
 
 const pointerEventCache = new Map<number, PointerEvent>();
 let pointerVec = { x: 0, y: 0 };
+let pinchStartScale: number | null = null;
+let prevTwoTouchPointsDistance = 0;
 
 // 単発のpointermoveの増分から速度を求めると、表示のリフレッシュレートを超える頻度で
 // pointermoveを発火する環境では値が暴れるため、直近VELOCITY_WINDOW msの平均を取る
@@ -607,14 +625,51 @@ function resolveClickAction(target: EventTarget | null): 'hidden' | 'media' | nu
 	return null;
 }
 
+function isOutsideImage(x: number, y: number): boolean {
+	if (props.content.type !== 'image' || hide.value) return false;
+	const image = imageEl.value?.naturalWidth && imageEl.value.naturalHeight
+		? imageEl.value
+		: thumbnailEl.value ?? imageEl.value;
+	if (image == null) return false;
+
+	const width = image.naturalWidth || props.content.width;
+	const height = image.naturalHeight || props.content.height;
+	if (width == null || height == null || !Number.isFinite(width) || !Number.isFinite(height) || width <= 0 || height <= 0) return false;
+
+	// img自体は余白を含む。変形後の矩形からobject-fit: containで描画される範囲を求める。
+	const rect = image.getBoundingClientRect();
+	if (!isValidRect(rect)) return false;
+	const scale = Math.min(rect.width / width, rect.height / height);
+	const left = rect.left + (rect.width - width * scale) / 2;
+	const top = rect.top + (rect.height - height * scale) / 2;
+	return x < left || x > left + width * scale || y < top || y > top + height * scale;
+}
+
+function isOutsideContent(x: number, y: number): boolean {
+	if (props.content.type !== 'video') return isOutsideImage(x, y);
+	if (hide.value || videoEl.value == null || videoAspectRatio.value == null) return false;
+
+	// 動画要素は縦横比に合わせてサイズを指定しているため、要素の矩形が描画範囲になる。
+	const rect = videoEl.value.getBoundingClientRect();
+	if (!isValidRect(rect)) return false;
+	return x < rect.left || x > rect.right || y < rect.top || y > rect.bottom;
+}
+
 function onPointerdown(ev: PointerEvent) {
 	if (mainEl.value == null) return;
 	pointerEventCache.set(ev.pointerId, ev);
 	mainEl.value.setPointerCapture(ev.pointerId);
 
+	if (pointerEventCache.size === 2) {
+		const [a, b] = pointerEventCache.values();
+		prevTwoTouchPointsDistance = Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY);
+		pinchStartScale = transform.value.scale;
+	}
+
 	isDragging = true;
-	isClick = true;
+	isClick = pointerEventCache.size === 1;
 	clickAction = resolveClickAction(ev.target);
+	isBackgroundTap = isClick && isOutsideContent(ev.clientX, ev.clientY);
 	lastX = ev.clientX;
 	lastY = ev.clientY;
 	pointerVec = { x: 0, y: 0 };
@@ -637,12 +692,10 @@ function onPointerdown(ev: PointerEvent) {
 	}
 }
 
-let prevTwoTouchPointsDistance = 0;
-
 function onPointermove(ev: PointerEvent) {
 	const currentTime = ev.timeStamp;
 
-	if (pointerEventCache.size === 0) {
+	if (!pointerEventCache.has(ev.pointerId)) {
 		return;
 	}
 
@@ -654,8 +707,7 @@ function onPointermove(ev: PointerEvent) {
 		isVerticalSwiping = false;
 		isHorizontalSwiping = false;
 		isClick = false;
-		const a = Array.from(pointerEventCache.values())[0];
-		const b = Array.from(pointerEventCache.values())[1];
+		const [a, b] = pointerEventCache.values();
 		const distance = Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY);
 		if (prevTwoTouchPointsDistance > 0) {
 			const delta = distance - prevTwoTouchPointsDistance;
@@ -722,10 +774,12 @@ function onPointermove(ev: PointerEvent) {
 }
 
 function onPointerup(ev: PointerEvent) {
-	if (mainEl.value == null) return;
-	pointerEventCache.delete(ev.pointerId);
+	if (mainEl.value == null || !pointerEventCache.delete(ev.pointerId)) return;
+	isBackgroundTap = isBackgroundTap && isOutsideContent(ev.clientX, ev.clientY);
 	mainEl.value.releasePointerCapture(ev.pointerId);
 	prevTwoTouchPointsDistance = 0;
+	if (pointerEventCache.size > 1) return;
+
 	isDragging = false;
 	if (currentPointerId === ev.pointerId) {
 		currentPointerId = null;
@@ -765,6 +819,15 @@ function onPointerup(ev: PointerEvent) {
 	isVerticalSwiping = false;
 	isHorizontalSwiping = false;
 
+	const shouldCloseByPinch = pinchStartScale === 1 && transform.value.scale <= PINCH_CLOSE_SCALE;
+	pinchStartScale = null;
+	if (shouldCloseByPinch) {
+		// 閉じるアニメーション中は残った指の操作も終了済みとして扱う
+		pointerEventCache.clear();
+		closeThis();
+		return;
+	}
+
 	onZoomGestureEnd();
 }
 
@@ -773,10 +836,10 @@ const doubleTapDetector = makeDoubleTapDetector((ev) => {
 
 	if (isZooming.value) {
 		isZooming.value = false;
-		resetToNeutral();
+		resetToNeutral(animationEnabled);
 	} else {
 		isZooming.value = true;
-		zoomInTo(ev.touches[0].clientX, ev.touches[0].clientY, 2, true);
+		zoomInTo(ev.touches[0].clientX, ev.touches[0].clientY, 2, animationEnabled);
 	}
 });
 
@@ -784,13 +847,16 @@ const doubleTapDetector = makeDoubleTapDetector((ev) => {
 function cancelPointerGesture() {
 	const wasVerticalSwiping = isVerticalSwiping;
 	const wasHorizontalSwiping = isHorizontalSwiping;
+	const wasPinching = pinchStartScale != null;
 
 	pointerEventCache.clear();
+	pinchStartScale = null;
 	prevTwoTouchPointsDistance = 0;
 	currentPointerId = null;
 	isDragging = false;
 	isClick = false;
 	clickAction = null;
+	isBackgroundTap = false;
 	pointerVec = { x: 0, y: 0 };
 	velocitySamples = [];
 	horizontalSwipeDelta = 0;
@@ -800,10 +866,15 @@ function cancelPointerGesture() {
 	doubleTapDetector.reset();
 
 	if (wasVerticalSwiping) resetToNeutral();
+	if (wasPinching) onZoomGestureEnd();
 	if (wasHorizontalSwiping) emit('cancelHorizontalSwipe');
 }
 
 function onTouchstart(ev: TouchEvent) {
+	if ((props.content.type === 'image' || props.content.type === 'video') && (ev.touches.length !== 1 || isOutsideContent(ev.touches[0].clientX, ev.touches[0].clientY))) {
+		doubleTapDetector.reset();
+		return;
+	}
 	doubleTapDetector.onTouchstart(ev);
 }
 
@@ -857,7 +928,7 @@ function animateFromSourceToNeutral() {
 	const sourceElement = props.content.sourceElement;
 	if (sourceElement == null || !props.activated) return;
 
-	enableTransition.value = true;
+	enableTransition.value = animationEnabled;
 	rootEl.value.offsetHeight; // reflow
 	transform.value.x = 0;
 	transform.value.y = 0;
@@ -890,25 +961,28 @@ watch(rootEl, (newRootEl) => {
 }, { immediate: true });
 
 function onClick(ev: MouseEvent) {
-	if (!isClick) return;
-
+	const wasClick = isClick;
+	const wasBackgroundTap = isBackgroundTap;
 	const action = clickAction ?? resolveClickAction(ev.target);
+	isClick = false;
 	clickAction = null;
+	isBackgroundTap = false;
+	if (!wasClick) return;
 
 	if (action === 'hidden') {
 		void onHiddenClick();
 		return;
 	}
 
-	if (action === 'media') {
+	if (action === 'media' && !wasBackgroundTap) {
 		onMediaClick();
 		return;
 	}
 
-	if (!isTouchUsing) {
+	if (!isTouchUsing || wasBackgroundTap) {
 		if (isZooming.value) {
 			isZooming.value = false;
-			resetToNeutral();
+			resetToNeutral(animationEnabled);
 		} else {
 			closeThis();
 		}
@@ -986,7 +1060,7 @@ function openMenu(ev: PointerEvent) {
 	}
 
 	menu.push({
-		text: $locale.value.sfc.hide,
+		text: globalLocale.value.env.hide,
 		icon: 'ti ti-eye-off',
 		action: () => {
 			hide.value = true;
@@ -1011,7 +1085,7 @@ function onActive() {
 function onDeactive() {
 	if (isZooming.value) {
 		isZooming.value = false;
-		resetToNeutral();
+		resetToNeutral(animationEnabled);
 	}
 	if (mediaEl.value != null && props.activated) {
 		mediaEl.value.pause();
@@ -1261,6 +1335,11 @@ defineExpose({
 	opacity: 1;
 }
 
+.reduceAnimation .header,
+.reduceAnimation .footer {
+	transition: none;
+}
+
 .title {
 	display: flex;
 	align-items: center;
@@ -1311,8 +1390,6 @@ defineExpose({
 	"video": "فيديو",
 	"audio": "Audio",
 	"pixelatedZoom": "Pixelated Zoom",
-	"hide": "إخفاء",
-	"sensitive": "محتوى حساس",
 	"clickToShow": "اضغط للعرض"
 }
 </locale>
@@ -1323,8 +1400,6 @@ defineExpose({
 	"video": "Vídeo",
 	"audio": "So",
 	"pixelatedZoom": "Mode de zoom d'art pixelat",
-	"hide": "Amagar",
-	"sensitive": "Sensible",
 	"clickToShow": "Fes clic per mostrar"
 }
 </locale>
@@ -1335,8 +1410,6 @@ defineExpose({
 	"video": "Video",
 	"audio": "Zvuk",
 	"pixelatedZoom": "Pixelated Zoom",
-	"hide": "Skrýt",
-	"sensitive": "NSFW",
 	"clickToShow": "Klikněte pro zobrazení"
 }
 </locale>
@@ -1347,8 +1420,6 @@ defineExpose({
 	"video": "Video",
 	"audio": "Audio",
 	"pixelatedZoom": "Pixelated Zoom",
-	"hide": "Hide",
-	"sensitive": "Sensitive",
 	"clickToShow": "Click to show"
 }
 </locale>
@@ -1359,8 +1430,6 @@ defineExpose({
 	"video": "Video",
 	"audio": "Audio",
 	"pixelatedZoom": "Pixelated Zoom",
-	"hide": "Inhalt verbergen",
-	"sensitive": "Sensibel",
 	"clickToShow": "Zum Anzeigen anklicken"
 }
 </locale>
@@ -1371,8 +1440,6 @@ defineExpose({
 	"video": "Video",
 	"audio": "Audio",
 	"pixelatedZoom": "Pixelated Zoom",
-	"hide": "Hide",
-	"sensitive": "Sensitive",
 	"clickToShow": "Click to show"
 }
 </locale>
@@ -1383,8 +1450,6 @@ defineExpose({
 	"video": "Video",
 	"audio": "Sonido",
 	"pixelatedZoom": "Modo de ampliación para pixel art",
-	"hide": "Ocultar",
-	"sensitive": "Marcado como sensible (NSFW)",
 	"clickToShow": "Haz clic para verlo"
 }
 </locale>
@@ -1395,8 +1460,6 @@ defineExpose({
 	"video": "Vidéo",
 	"audio": "Audio",
 	"pixelatedZoom": "Pixelated Zoom",
-	"hide": "Masquer",
-	"sensitive": "Contenu sensible",
 	"clickToShow": "Cliquer pour afficher"
 }
 </locale>
@@ -1407,8 +1470,6 @@ defineExpose({
 	"video": "Video",
 	"audio": "Suara",
 	"pixelatedZoom": "Pixelated Zoom",
-	"hide": "Sembunyikan",
-	"sensitive": "Konten sensitif",
 	"clickToShow": "Klik untuk melihat"
 }
 </locale>
@@ -1419,8 +1480,6 @@ defineExpose({
 	"video": "Video",
 	"audio": "Audio",
 	"pixelatedZoom": "Ingrandimento pixelato",
-	"hide": "Nascondere",
-	"sensitive": "Esplicito",
 	"clickToShow": "Media nascosto, cliccare solo se si intende vedere"
 }
 </locale>
@@ -1431,8 +1490,6 @@ defineExpose({
 	"video": "動画",
 	"audio": "音声",
 	"pixelatedZoom": "ピクセルアート拡大モード",
-	"hide": "隠す",
-	"sensitive": "センシティブ",
 	"clickToShow": "クリックして表示"
 }
 </locale>
@@ -1443,8 +1500,6 @@ defineExpose({
 	"video": "動画",
 	"audio": "音声",
 	"pixelatedZoom": "ピクセルアート拡大モード",
-	"hide": "隠す",
-	"sensitive": "気いつけて見いや",
 	"clickToShow": "押したら見えるで"
 }
 </locale>
@@ -1455,8 +1510,6 @@ defineExpose({
 	"video": "Video",
 	"audio": "Audio",
 	"pixelatedZoom": "Pixelated Zoom",
-	"hide": "Hide",
-	"sensitive": "Sensitive",
 	"clickToShow": "Click to show"
 }
 </locale>
@@ -1467,8 +1520,6 @@ defineExpose({
 	"video": "Video",
 	"audio": "Audio",
 	"pixelatedZoom": "Pixelated Zoom",
-	"hide": "Hide",
-	"sensitive": "Sensitive",
 	"clickToShow": "Click to show"
 }
 </locale>
@@ -1479,8 +1530,6 @@ defineExpose({
 	"video": "동영상",
 	"audio": "소리",
 	"pixelatedZoom": "픽셀 아트 확대 모드",
-	"hide": "숨기기",
-	"sensitive": "열람 주의",
 	"clickToShow": "클릭하여 보기"
 }
 </locale>
@@ -1491,8 +1540,6 @@ defineExpose({
 	"video": "Video",
 	"audio": "Audio",
 	"pixelatedZoom": "Pixelated Zoom",
-	"hide": "Verbergen",
-	"sensitive": "NSFW",
 	"clickToShow": "Klik om te bekijken"
 }
 </locale>
@@ -1503,8 +1550,6 @@ defineExpose({
 	"video": "Video",
 	"audio": "Audio",
 	"pixelatedZoom": "Pixelated Zoom",
-	"hide": "Skjul",
-	"sensitive": "Sensitive",
 	"clickToShow": "Klikk for å vise"
 }
 </locale>
@@ -1515,8 +1560,6 @@ defineExpose({
 	"video": "Video",
 	"audio": "Audio",
 	"pixelatedZoom": "Pixelated Zoom",
-	"hide": "Ukryj",
-	"sensitive": "NSFW",
 	"clickToShow": "Kliknij, aby wyświetlić"
 }
 </locale>
@@ -1527,8 +1570,6 @@ defineExpose({
 	"video": "Vídeo",
 	"audio": "Áudio",
 	"pixelatedZoom": "Pixelated Zoom",
-	"hide": "Ocultar",
-	"sensitive": "Conteúdo sensível",
 	"clickToShow": "Clique para ver"
 }
 </locale>
@@ -1539,8 +1580,6 @@ defineExpose({
 	"video": "Видео",
 	"audio": "Звук",
 	"pixelatedZoom": "Пиксельное масштабирование",
-	"hide": "Спрятать",
-	"sensitive": "Содержимое не для всех",
 	"clickToShow": "Нажмите для просмотра"
 }
 </locale>
@@ -1551,8 +1590,6 @@ defineExpose({
 	"video": "Video",
 	"audio": "Audio",
 	"pixelatedZoom": "Pixelated Zoom",
-	"hide": "Skryť",
-	"sensitive": "NSFW",
 	"clickToShow": "Kliknutím zobrazíte"
 }
 </locale>
@@ -1563,8 +1600,6 @@ defineExpose({
 	"video": "วีดีโอ",
 	"audio": "เสียง",
 	"pixelatedZoom": "Pixelated Zoom",
-	"hide": "ซ่อน",
-	"sensitive": "เนื้อหาที่ละเอียดอ่อน",
 	"clickToShow": "คลิกเพื่อแสดง"
 }
 </locale>
@@ -1575,8 +1610,6 @@ defineExpose({
 	"video": "Video",
 	"audio": "Ses",
 	"pixelatedZoom": "Pixelated Zoom",
-	"hide": "Gizle",
-	"sensitive": "Hassas",
 	"clickToShow": "Göstermek için tıklayın"
 }
 </locale>
@@ -1587,8 +1620,6 @@ defineExpose({
 	"video": "Video",
 	"audio": "Audio",
 	"pixelatedZoom": "Pixelated Zoom",
-	"hide": "Hide",
-	"sensitive": "Sensitive",
 	"clickToShow": "Click to show"
 }
 </locale>
@@ -1599,8 +1630,6 @@ defineExpose({
 	"video": "Відео",
 	"audio": "Аудіо",
 	"pixelatedZoom": "Пікселізоване приближення",
-	"hide": "Сховати",
-	"sensitive": "NSFW",
 	"clickToShow": "Натисніть для перегляду"
 }
 </locale>
@@ -1611,8 +1640,6 @@ defineExpose({
 	"video": "Video",
 	"audio": "Âm thanh",
 	"pixelatedZoom": "Pixelated Zoom",
-	"hide": "Ẩn",
-	"sensitive": "Nhạy cảm",
 	"clickToShow": "Nhấn để xem"
 }
 </locale>
@@ -1623,8 +1650,6 @@ defineExpose({
 	"video": "视频",
 	"audio": "音频",
 	"pixelatedZoom": "像素画放大模式",
-	"hide": "隐藏",
-	"sensitive": "敏感内容",
 	"clickToShow": "点击以显示"
 }
 </locale>
@@ -1635,8 +1660,6 @@ defineExpose({
 	"video": "影片",
 	"audio": "音效",
 	"pixelatedZoom": "像素藝術縮放模式",
-	"hide": "隱藏",
-	"sensitive": "敏感內容",
 	"clickToShow": "點擊查看"
 }
 </locale>
