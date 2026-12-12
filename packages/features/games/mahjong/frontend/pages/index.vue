@@ -6,14 +6,28 @@ SPDX-License-Identifier: AGPL-3.0-only
 <PageWithHeader>
 	<div class="_spacer" style="--MI_SPACER-w: 1000px;">
 		<div class="_gaps">
-			<header><h1>{{ $locale.sfc.title }}</h1><p>{{ $locale.sfc.description }}</p></header>
+			<header v-if="!roomId"><h1>{{ $locale.sfc.title }}</h1><p>{{ $locale.sfc.description }}</p></header>
 			<p v-if="error" role="alert" :class="$style.error">{{ error }} <button type="button" class="_textButton" @click="refresh">{{ $locale.sfc.retry }}</button></p>
-			<details class="_panel" :class="$style.rules">
-				<summary>{{ $locale.sfc.rulesTitle }} · {{ ruleVersion }}</summary>
-				<p>{{ $locale.sfc.timeControl }}: {{ timingText(view?.timeControl ?? timeControl) }}</p>
-				<p v-if="(view?.timeControl ?? timeControl) !== 'unlimited'">{{ $locale.sfc.timeouts }}</p><p>{{ $locale.sfc.points }}</p><p>{{ $locale.sfc.abortPolicy }}</p>
-				<dl><template v-for="(value, key) in rules" :key="key"><dt>{{ key }}</dt><dd>{{ typeof value === 'object' ? JSON.stringify(value) : String(value) }}</dd></template></dl>
-			</details>
+			<nav v-if="roomId" :class="$style.roomNav">
+				<MkA to="/mahjong"><i class="ti ti-arrow-left" aria-hidden="true"></i> {{ $locale.sfc.roomList }}</MkA>
+				<a v-if="isZen" :href="roomPath">{{ $locale.sfc.normalView }}</a>
+				<a v-else-if="view" :href="roomPath + '?zen'" target="_blank" rel="noopener noreferrer" @click="openGame">
+					<i class="ti ti-external-link" aria-hidden="true"></i> {{ $locale.sfc.popOut }}
+				</a>
+			</nav>
+			<Table v-if="view && (view.status === 'playing' || view.status === 'ended')" :view="view" :userId="$i!.id" :names="names" :busy="busy" :seconds="seconds" @action="submit"/>
+			<MkFolder :canPage="false">
+				<template #icon><i class="ti ti-book" aria-hidden="true"></i></template>
+				<template #label>{{ $locale.sfc.rulesTitle }}</template>
+				<template #suffix>{{ ruleVersion }}</template>
+				<div class="_gaps_s" :class="$style.rules">
+					<p>{{ $locale.sfc.timeControl }}: {{ timingText(view?.timeControl ?? timeControl) }}</p>
+					<p v-if="(view?.timeControl ?? timeControl) !== 'unlimited'">{{ $locale.sfc.timeouts }}</p>
+					<p>{{ $locale.sfc.points }}</p>
+					<p>{{ $locale.sfc.abortPolicy }}</p>
+					<dl><template v-for="(value, key) in rules" :key="key"><dt>{{ key }}</dt><dd>{{ typeof value === 'object' ? JSON.stringify(value) : String(value) }}</dd></template></dl>
+				</div>
+			</MkFolder>
 			<template v-if="!roomId">
 				<section class="_panel _gaps" :class="$style.lobby">
 					<h2>{{ $locale.sfc.invite }}</h2>
@@ -33,7 +47,6 @@ SPDX-License-Identifier: AGPL-3.0-only
 				</section>
 			</template>
 			<template v-else-if="view">
-				<MkA to="/mahjong">← {{ $locale.sfc.rooms }}</MkA>
 				<section v-if="view.status === 'waiting'" class="_panel _gaps" :class="$style.lobby">
 					<h2>{{ $locale.sfc.waiting }}</h2><p>{{ $locale.sfc.consent }}</p>
 					<p>{{ $locale.sfc.timeControl }}: {{ timingText(view.timeControl) }}</p>
@@ -41,7 +54,6 @@ SPDX-License-Identifier: AGPL-3.0-only
 					<div class="_buttons"><MkButton primary :disabled="busy || view.ready[view.users.indexOf($i!.id)]" @click="ready">{{ $locale.sfc.agree }}</MkButton><MkButton :disabled="busy" @click="cancel">{{ $locale.sfc.decline }}</MkButton></div>
 				</section>
 				<p v-else-if="view.status === 'cancelled'">{{ $locale.sfc.cancelledNotice }}</p>
-				<Table v-else :view="view" :userId="$i!.id" :names="names" :busy="busy" :seconds="seconds" @action="submit"/>
 				<MkButton v-if="view.status === 'playing'" danger :disabled="busy" @click="abort">{{ $locale.sfc.abort }}</MkButton>
 			</template>
 			<p v-else>{{ $locale.sfc.loading }}</p>
@@ -57,6 +69,7 @@ import { useInterval } from '@features/ui/frontend/shared/use-interval.js';
 import { useRouter } from '@features/navigation/frontend/router.js';
 import { definePage } from '@features/navigation/frontend/page.js';
 import * as os from '@features/ui/frontend/os.js';
+import MkFolder from '@features/ui/frontend/components/MkFolder.vue';
 import MkButton from '@features/ui/frontend/components/MkButton.vue';
 import { defaultTimeControl, rules, ruleVersion, timeControls } from '../../shared/rules.js';
 import { timeControlNames } from '../../shared/view.schema.js';
@@ -67,6 +80,8 @@ import type { entities } from 'misskey-js';
 
 const props = defineProps<{ roomId?: string }>();
 const router = useRouter();
+const isZen = new URLSearchParams(window.location.search).has('zen');
+const roomPath = computed(() => '/mahjong/' + encodeURIComponent(props.roomId ?? ''));
 const view = ref<MahjongView | null>(null);
 const rooms = ref<{ id: string; users: string[]; status: MahjongView['status']; createdAt: string }[]>([]);
 const names = ref<Record<string, string>>({});
@@ -80,6 +95,17 @@ const seconds = computed(() => {
 	const deadline = view.value?.phase?.deadline;
 	return deadline == null ? null : Math.max(0, Math.ceil((deadline - clock.value - offset.value) / 1000));
 });
+
+function openGame(event: MouseEvent) {
+	if (event.button !== 0 || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+
+	// Keep the ordinary link for browsers that block popup windows.
+	const popup = window.open('about:blank', '_blank', 'popup,width=960,height=900');
+	if (!popup) return;
+	popup.opener = null;
+	popup.location.replace(roomPath.value + '?zen');
+	event.preventDefault();
+}
 
 function timingText(value: TimeControl) {
 	const preset = timeControls[value];
@@ -199,11 +225,13 @@ useInterval(() => { clock.value = Date.now(); }, 250, { immediate: true, afterMo
 definePage(() => ({ title: $locale.value.sfc.title, icon: 'ti ti-cards' }));
 </script>
 <locale locale="ja-JP" lang="json">
-{"title":"麻雀","description":"同じサーバーの4人で遊ぶ招待制の東南戦。観戦・牌譜の公開はありません。","rulesTitle":"対局ルールを確認","timeouts":"時間切れはツモ切り（不可なら最後の合法牌）、反応は見送り、局結果は自動で次へ進みます。全員切断時は次の接続で処理します。","timeControl":"持ち時間","fast":"速め","standard":"標準","relaxed":"ゆっくり","unlimited":"制限なし","discardTime":"打牌","reactionTime":"反応","resultTime":"局結果","seconds":"秒","points":"25,000点持ち・30,000点返し、ウマ20/10/-10/-20。同点は起家に近い順。ランキングへの反映はありません。","invite":"3人を招待","select":"参加者を選ぶ","create":"部屋を作る","rooms":"参加中・招待された部屋","noRooms":"招待された部屋はまだありません。","waiting":"準備中","playing":"対局中","ended":"終了","cancelled":"取り消し・中断","consent":"上のルールと時間切れ方針を確認して、全員が準備完了すると開始します。","ready":"準備完了","notReady":"確認待ち","agree":"確認して準備完了","decline":"辞退して部屋を閉じる","loading":"読み込み中…","retry":"再接続","connectionError":"部屋を取得できません。招待と接続状態を確認してください。","actionError":"操作を送信できませんでした。最新の状態を取得します。","abort":"対局を中断する","abortPolicy":"参加者は誰でも対局全体を中断できます。中断すると全員の操作が終了し、再開や勝敗の確定は行いません。","abortConfirm":"他の3人も含めてこの対局を終了します。元の対局は再開できません。勝敗は付かず、新しい部屋を作れます。中断しますか？","cancelledNotice":"この部屋は参加者により取り消し・中断されました。再開はできません。新しい部屋で対局してください。"}
+{"title":"麻雀","roomList":"部屋一覧","popOut":"別ウィンドウで開く","normalView":"通常表示に戻る","description":"同じサーバーの4人で遊ぶ招待制の東南戦。観戦・牌譜の公開はありません。","rulesTitle":"対局ルールを確認","timeouts":"時間切れはツモ切り（不可なら最後の合法牌）、反応は見送り、局結果は自動で次へ進みます。全員切断時は次の接続で処理します。","timeControl":"持ち時間","fast":"速め","standard":"標準","relaxed":"ゆっくり","unlimited":"制限なし","discardTime":"打牌","reactionTime":"反応","resultTime":"局結果","seconds":"秒","points":"25,000点持ち・30,000点返し、ウマ20/10/-10/-20。同点は起家に近い順。ランキングへの反映はありません。","invite":"3人を招待","select":"参加者を選ぶ","create":"部屋を作る","rooms":"参加中・招待された部屋","noRooms":"招待された部屋はまだありません。","waiting":"準備中","playing":"対局中","ended":"終了","cancelled":"取り消し・中断","consent":"上のルールと時間切れ方針を確認して、全員が準備完了すると開始します。","ready":"準備完了","notReady":"確認待ち","agree":"確認して準備完了","decline":"辞退して部屋を閉じる","loading":"読み込み中…","retry":"再接続","connectionError":"部屋を取得できません。招待と接続状態を確認してください。","actionError":"操作を送信できませんでした。最新の状態を取得します。","abort":"対局を中断する","abortPolicy":"参加者は誰でも対局全体を中断できます。中断すると全員の操作が終了し、再開や勝敗の確定は行いません。","abortConfirm":"他の3人も含めてこの対局を終了します。元の対局は再開できません。勝敗は付かず、新しい部屋を作れます。中断しますか？","cancelledNotice":"この部屋は参加者により取り消し・中断されました。再開はできません。新しい部屋で対局してください。"}
 </locale>
 <style module>
-.rules, .lobby { padding: 20px; }
-.rules > summary { cursor: pointer; font-weight: bold; }
+.roomNav { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 4px 12px; font-size: .9em; }
+.roomNav > a { display: inline-flex; align-items: center; gap: 4px; min-height: 36px; }
+.lobby { padding: 20px; }
+.rules p { margin: 0; }
 .rules dl { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; font-size: .85em; }
 .rules dd { margin: 0; overflow-wrap: anywhere; }
 .lobby h2 { font-size: 1.1em; margin: 0; }

@@ -14,7 +14,9 @@ import Page from '../../frontend/pages/index.vue';
 const mocks = vi.hoisted(() => ({ api: vi.fn(), selectUser: vi.fn(), confirm: vi.fn() }));
 vi.mock('@features/auth/frontend/i.js', () => ({ $i: { id: 'alice', policies: { chatAvailability: 'unavailable' } }, iAmModerator: false }));
 vi.mock('@features/api/frontend/utility/misskey-api.js', () => ({ misskeyApi: mocks.api }));
-vi.mock('@features/ui/frontend/os.js', () => ({ selectUser: mocks.selectUser, confirm: mocks.confirm }));
+vi.mock('@features/ui/frontend/os.js', () => ({ selectUser: mocks.selectUser, confirm: mocks.confirm, pageFolderTeleportCount: { value: 0 }, popup: vi.fn() }));
+vi.mock('@features/ui/frontend/components/MkFolderPage.vue', () => ({ default: { template: '<div />' } }));
+vi.mock('@features/preferences/frontend/theme.js', () => ({ themeManager: { currentCompiledTheme: null } }));
 vi.mock('@features/navigation/frontend/router.js', () => ({ useRouter: () => router }));
 vi.mock('@features/navigation/frontend/page.js', () => ({ definePage: vi.fn() }));
 vi.mock('@features/index/frontend', () => ({ loadNotFoundPage: vi.fn() }));
@@ -22,6 +24,10 @@ vi.mock('@features/web/frontend/pages/_loading_.vue', () => ({ default: { templa
 vi.mock('@features/web/frontend/pages/_error_.vue', () => ({ default: { template: '<p>Error</p>' } }));
 vi.mock('@features/timelines/frontend/pages/timeline.vue', () => ({ default: { template: '<p>Timeline</p>' } }));
 vi.mock('@features/navigation/frontend/components/global/MkA.vue', () => ({ default: { template: '<a><slot /></a>' } }));
+const folderStubs = {
+	MkStickyContainer: { template: '<div><slot name="header" /><slot /></div>' },
+	MkCondensedLine: { template: '<div><slot /></div>' },
+};
 const router = new Nirax(ROUTE_DEF, '/mahjong', true, { template: '<p>Not found</p>' });
 beforeEach(() => { mocks.api.mockReset(); mocks.selectUser.mockReset(); mocks.confirm.mockReset(); });
 
@@ -34,7 +40,7 @@ test('creating an invitation navigates through the real router to the returned r
 	const pushed = vi.fn();
 	router.init();
 	router.on('push', pushed);
-	const wrapper = render(Page, { global: { plugins: [intl], stubs: { PageWithHeader: { template: '<main><slot /></main>' }, MkA: { template: '<a><slot /></a>' } } } });
+	const wrapper = render(Page, { global: { plugins: [intl], stubs: { ...folderStubs, PageWithHeader: { template: '<main><slot /></main>' }, MkA: { template: '<a><slot /></a>' } } } });
 	try {
 		for (const button of wrapper.getAllByRole('button', { name: '参加者を選ぶ' })) await fireEvent.click(button);
 		const timing = wrapper.getByRole('combobox', { name: '持ち時間' }) as HTMLSelectElement;
@@ -61,7 +67,7 @@ test('aborting play requires confirmation and replaces all controls with the ter
 	mocks.confirm.mockResolvedValueOnce({ canceled: true }).mockResolvedValueOnce({ canceled: false });
 	const intl = createInternationalization({ initialLocale: 'ja-JP' });
 	await intl.ready;
-	const wrapper = render(Page, { props: { roomId }, global: { plugins: [intl], stubs: { Table: { template: '<p>Playing table</p>' }, PageWithHeader: { template: '<main><slot /></main>' }, MkA: { template: '<a><slot /></a>' } } } });
+	const wrapper = render(Page, { props: { roomId }, global: { plugins: [intl], stubs: { ...folderStubs, Table: { template: '<p>Playing table</p>' }, PageWithHeader: { template: '<main><slot /></main>' }, MkA: { template: '<a><slot /></a>' } } } });
 	try {
 		const button = await wrapper.findByRole('button', { name: '対局を中断する' });
 		await fireEvent.click(button);
@@ -83,7 +89,7 @@ test('a confirmation opened in a previous room cannot abort the newly navigated 
 		: { id: input.roomId, users: ['alice', 'bob', 'carol', 'dave'], status: 'playing', revision: 1, serverTime: Date.now(), phase: null, snapshot: null, outcome: null });
 	const intl = createInternationalization({ initialLocale: 'ja-JP' });
 	await intl.ready;
-	const wrapper = render(Page, { props: { roomId: 'old-room' }, global: { plugins: [intl], stubs: { Table: true, PageWithHeader: { template: '<main><slot /></main>' }, MkA: true } } });
+	const wrapper = render(Page, { props: { roomId: 'old-room' }, global: { plugins: [intl], stubs: { ...folderStubs, Table: true, PageWithHeader: { template: '<main><slot /></main>' }, MkA: true } } });
 	try {
 		await fireEvent.click(await wrapper.findByRole('button', { name: '対局を中断する' }));
 		await wrapper.rerender({ roomId: 'new-room' });
@@ -106,7 +112,7 @@ test.each(['manual reconnect', 'polling'])('a stalled room refresh recovers thro
 		if (++calls === 1) return new Promise((_resolve, reject) => signal?.addEventListener('abort', () => reject(signal.reason), { once: true }));
 		return Promise.resolve({ id: roomId, users: ['alice', 'bob', 'carol', 'dave'], status: 'cancelled', revision: 1, serverTime: Date.now(), phase: null });
 	});
-	const wrapper = render(Page, { props: { roomId }, global: { plugins: [intl], stubs: { PageWithHeader: { template: '<main><slot /></main>' }, MkA: true } } });
+	const wrapper = render(Page, { props: { roomId }, global: { plugins: [intl], stubs: { ...folderStubs, PageWithHeader: { template: '<main><slot /></main>' }, MkA: true } } });
 	try {
 		await vi.advanceTimersByTimeAsync(4000);
 		expect(calls).toBe(1);
@@ -138,7 +144,7 @@ test.each(['unmount', 'room change'])('late create does not navigate after %s', 
 	const intl = createInternationalization({ initialLocale: 'ja-JP' });
 	await intl.ready;
 	const push = vi.spyOn(router, 'push');
-	const wrapper = render(Page, { global: { plugins: [intl], stubs: { PageWithHeader: { template: '<main><slot /></main>' }, MkA: true } } });
+	const wrapper = render(Page, { global: { plugins: [intl], stubs: { ...folderStubs, PageWithHeader: { template: '<main><slot /></main>' }, MkA: true } } });
 	let unmounted = false;
 	try {
 		for (const button of wrapper.getAllByRole('button', { name: '参加者を選ぶ' })) await fireEvent.click(button);
@@ -157,5 +163,72 @@ test.each(['unmount', 'room change'])('late create does not navigate after %s', 
 	} finally {
 		if (!unmounted) wrapper.unmount();
 		push.mockRestore();
+	}
+});
+
+test('rules expand inline and follow the selected time control', async () => {
+	mocks.api.mockResolvedValue([]);
+	const intl = createInternationalization({ initialLocale: 'ja-JP' });
+	await intl.ready;
+	const wrapper = render(Page, { global: { plugins: [intl], stubs: { ...folderStubs, PageWithHeader: { template: '<main><slot /></main>' }, MkA: true } } });
+	try {
+		const toggle = wrapper.getByRole('button', { name: /対局ルールを確認/ });
+		const folder = wrapper.getByRole('group');
+		expect(folder.getAttribute('aria-expanded')).toBe('false');
+		await fireEvent.click(toggle);
+		await nextTick();
+		expect(folder.getAttribute('aria-expanded')).toBe('true');
+		expect(wrapper.getByText(/時間切れはツモ切り/)).toBeTruthy();
+		await fireEvent.update(wrapper.getByRole('combobox', { name: '持ち時間' }), 'unlimited');
+		expect(wrapper.queryByText(/時間切れはツモ切り/)).toBeNull();
+		await fireEvent.click(toggle);
+		await nextTick();
+		expect(folder.getAttribute('aria-expanded')).toBe('false');
+	} finally { wrapper.unmount(); }
+});
+
+test('pop-out only navigates the detached window to the active room, and keeps normal link fallback', async () => {
+	const roomId = '5824be9f-8b3c-45d0-af07-d7099dcb478c';
+	mocks.api.mockImplementation(async (_endpoint, input) => ({ id: input.roomId, users: [], status: 'playing', revision: 1, serverTime: Date.now() }));
+	const intl = createInternationalization({ initialLocale: 'ja-JP' });
+	await intl.ready;
+	const wrapper = render(Page, { props: { roomId }, global: { plugins: [intl], stubs: { ...folderStubs, Table: true, PageWithHeader: { template: '<main><slot /></main>' }, MkA: true } } });
+	const popup = { opener: window, 'location': { replace: vi.fn() } };
+	const openWindow = vi.spyOn(window, 'open').mockReturnValueOnce(popup as unknown as Window).mockReturnValue(null);
+	try {
+		const link = await wrapper.findByRole('link', { name: '別ウィンドウで開く' });
+		expect(link.getAttribute('href')).toBe('/mahjong/' + roomId + '?zen');
+		expect(link.getAttribute('rel')).toContain('noopener');
+		expect(link.getAttribute('target')).toBe('_blank');
+		await fireEvent.click(link);
+		expect(openWindow).toHaveBeenCalledWith('about:blank', '_blank', expect.stringContaining('popup'));
+		expect(popup.opener).toBeNull();
+		expect(popup.location.replace).toHaveBeenCalledWith('/mahjong/' + roomId + '?zen');
+		const fallback = vi.fn((event: Event) => { expect(event.defaultPrevented).toBe(false); event.preventDefault(); });
+		link.addEventListener('click', fallback);
+		await fireEvent.click(link, { ctrlKey: true });
+		expect(openWindow).toHaveBeenCalledTimes(1);
+		await fireEvent.click(link);
+		expect(openWindow).toHaveBeenCalledTimes(2);
+		expect(fallback).toHaveBeenCalledTimes(2);
+	} finally {
+		openWindow.mockRestore();
+		wrapper.unmount();
+	}
+});
+
+test('a zen room links back to the standard game page without nesting pop-outs', async () => {
+	const original = window.location.href;
+	window.history.replaceState(null, '', '/mahjong/game?zen&unused=1');
+	mocks.api.mockResolvedValue({ id: 'game', users: [], status: 'playing', revision: 1, serverTime: Date.now() });
+	const intl = createInternationalization({ initialLocale: 'ja-JP' });
+	await intl.ready;
+	const wrapper = render(Page, { props: { roomId: 'game' }, global: { plugins: [intl], stubs: { ...folderStubs, Table: true, PageWithHeader: { template: '<main><slot /></main>' }, MkA: true } } });
+	try {
+		expect(wrapper.getByRole('link', { name: '通常表示に戻る' }).getAttribute('href')).toBe('/mahjong/game');
+		expect(wrapper.queryByRole('link', { name: '別ウィンドウで開く' })).toBeNull();
+	} finally {
+		wrapper.unmount();
+		window.history.replaceState(null, '', original);
 	}
 });
