@@ -25,10 +25,10 @@ export function createMahjongProcedures({ mahjong }: MahjongDependencies) {
 	const principal = requirePrincipal<MiLocalUser>();
 	return {
 		mahjongCreate: procedure(mahjongCreateContract).use(principal).handler(({ input, context }) => invoke(() => mahjong.create(context.principal.id, input.invitees, input.timeControl))),
-		mahjongRooms: procedure(mahjongRoomsContract).use(principal).handler(({ context }) => invoke(() => mahjong.list(context.principal.id))),
+		mahjongRooms: procedure(mahjongRoomsContract).use(principal).handler(({ input, context }) => invoke(() => mahjong.list(context.principal.id, input.offset))),
 		mahjongShow: procedure(mahjongShowContract).use(principal).handler(({ input, context }) => invoke(() => mahjong.access(context.principal.id, input.roomId, 'show'))),
 		mahjongReady: procedure(mahjongReadyContract).use(principal).handler(({ input, context }) => invoke(() => mahjong.access(context.principal.id, input.roomId, 'ready'))),
-		mahjongCancel: procedure(mahjongCancelContract).use(principal).handler(({ input, context }) => invoke(() => mahjong.access(context.principal.id, input.roomId, 'cancel'))),
+		mahjongCancel: procedure(mahjongCancelContract).use(principal).handler(({ input, context }) => invoke(() => mahjong.access(context.principal.id, input.roomId, input.expectedStatus === 'waiting' ? 'decline' : 'abort'))),
 		mahjongSubmit: procedure(mahjongSubmitContract).use(principal).handler(({ input, context }) => invoke(() => mahjong.access(context.principal.id, input.roomId, 'submit', input))),
 	};
 }

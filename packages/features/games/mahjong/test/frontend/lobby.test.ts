@@ -48,7 +48,7 @@ test('creating an invitation navigates through the real router to the returned r
 		await fireEvent.update(timing, 'unlimited');
 		await fireEvent.click(wrapper.getByRole('button', { name: '部屋を作る' }));
 		await waitFor(() => expect(pushed).toHaveBeenCalledWith(expect.objectContaining({ fullPath: `/mahjong/${roomId}` })));
-		expect(mocks.api).toHaveBeenCalledWith('mahjong/create', { invitees: ['bob', 'carol', 'dave'], timeControl: 'unlimited' });
+		expect(mocks.api).toHaveBeenCalledWith('mahjong/create', { invitees: ['bob', 'carol', 'dave'], timeControl: 'unlimited' }, undefined, expect.any(AbortSignal));
 	} finally {
 		router.off('push', pushed);
 		wrapper.unmount();
@@ -76,7 +76,7 @@ test('aborting play requires confirmation and replaces all controls with the ter
 		expect(mocks.api.mock.calls.some(([endpoint]) => endpoint === 'mahjong/cancel')).toBe(false);
 		await fireEvent.click(button);
 		await wrapper.findByText('この部屋は参加者により取り消し・中断されました。再開はできません。新しい部屋で対局してください。');
-		expect(mocks.api).toHaveBeenCalledWith('mahjong/cancel', { roomId });
+		expect(mocks.api).toHaveBeenCalledWith('mahjong/cancel', { roomId, expectedStatus: 'playing' }, undefined, expect.any(AbortSignal));
 		expect(wrapper.queryByText('Playing table')).toBeNull();
 		expect(wrapper.queryByRole('button', { name: '対局を中断する' })).toBeNull();
 	} finally { wrapper.unmount(); }
@@ -149,7 +149,7 @@ test.each(['unmount', 'room change'])('late create does not navigate after %s', 
 	try {
 		for (const button of wrapper.getAllByRole('button', { name: '参加者を選ぶ' })) await fireEvent.click(button);
 		await fireEvent.click(wrapper.getByRole('button', { name: '部屋を作る' }));
-		expect(mocks.api).toHaveBeenCalledWith('mahjong/create', expect.any(Object));
+		expect(mocks.api).toHaveBeenCalledWith('mahjong/create', expect.any(Object), undefined, expect.any(AbortSignal));
 		if (navigation === 'unmount') {
 			wrapper.unmount();
 			unmounted = true;
@@ -231,4 +231,76 @@ test('a zen room links back to the standard game page without nesting pop-outs',
 		wrapper.unmount();
 		window.history.replaceState(null, '', original);
 	}
+});
+
+test('a stalled mutation is not replayed, and polling recovers the server result', async () => {
+	const roomId = 'waiting-room';
+	const intl = createInternationalization({ initialLocale: 'ja-JP' });
+	await intl.ready;
+	vi.useFakeTimers();
+	let submitted = 0;
+	let signal: AbortSignal | undefined;
+	mocks.api.mockImplementation((endpoint, _input, _token, request?: AbortSignal) => {
+		if (endpoint === 'mahjong/ready') {
+			signal = request;
+			submitted++;
+			return new Promise((_resolve, reject) => request?.addEventListener('abort', () => reject(request.reason), { once: true }));
+		}
+		if (endpoint === 'mahjong/show') return Promise.resolve({
+			id: roomId, users: ['alice', 'bob', 'carol', 'dave'], status: 'waiting',
+			ready: [submitted > 0, false, false, false], timeControl: 'standard', revision: submitted,
+		});
+		return Promise.resolve({ username: 'fixture' });
+	});
+	const wrapper = render(Page, { props: { roomId }, global: { plugins: [intl], stubs: { ...folderStubs, PageWithHeader: { template: '<main><slot /></main>' }, MkA: true } } });
+	try {
+		await vi.advanceTimersByTimeAsync(0);
+		await fireEvent.click(wrapper.getByRole('button', { name: '確認して準備完了' }));
+		await vi.advanceTimersByTimeAsync(4900);
+		expect(signal?.aborted).toBe(false);
+		expect(mocks.api.mock.calls.filter(([name]) => name === 'mahjong/show')).toHaveLength(1);
+		await vi.advanceTimersByTimeAsync(100);
+		expect(signal?.aborted).toBe(true);
+		expect(submitted).toBe(1);
+		expect(mocks.api.mock.calls.filter(([name]) => name === 'mahjong/show')).toHaveLength(2);
+		expect(wrapper.getByText('@fixture · 準備完了')).toBeTruthy();
+		expect((wrapper.getByRole('button', { name: '辞退して部屋を閉じる' }) as HTMLButtonElement).disabled).toBe(false);
+	} finally {
+		wrapper.unmount();
+		vi.useRealTimers();
+	}
+});
+
+test('declining a waiting invitation sends only waiting intent', async () => {
+	const roomId = 'waiting-room';
+	mocks.api.mockImplementation(async endpoint => {
+		if (endpoint === 'users/show') return { username: 'fixture' };
+		return { id: roomId, users: ['alice', 'bob', 'carol', 'dave'], status: 'waiting',
+			ready: [false, false, false, false], timeControl: 'standard', revision: 1 };
+	});
+	const intl = createInternationalization({ initialLocale: 'ja-JP' });
+	await intl.ready;
+	const wrapper = render(Page, { props: { roomId }, global: { plugins: [intl], stubs: { ...folderStubs, PageWithHeader: { template: '<main><slot /></main>' }, MkA: true } } });
+	try {
+		await fireEvent.click(await wrapper.findByRole('button', { name: '辞退して部屋を閉じる' }));
+		expect(mocks.api).toHaveBeenCalledWith('mahjong/cancel', { roomId, expectedStatus: 'waiting' }, undefined, expect.any(AbortSignal));
+		expect(mocks.confirm).not.toHaveBeenCalled();
+	} finally { wrapper.unmount(); }
+});
+
+test('more rooms reveals older invitations without dropping or duplicating listed rooms', async () => {
+	const first = Array.from({ length: 30 }, (_, i) => ({ id: String(i), users: ['bob'], status: 'waiting' }));
+	mocks.api.mockImplementation(async (endpoint, input) => endpoint === 'mahjong/rooms'
+		? (input?.offset ? [first[29], { id: 'older', users: ['carol'], status: 'waiting' }] : first)
+		: { username: input.userId });
+	const intl = createInternationalization({ initialLocale: 'ja-JP' });
+	await intl.ready;
+	const wrapper = render(Page, { global: { plugins: [intl], stubs: { ...folderStubs, PageWithHeader: { template: '<main><slot /></main>' }, MkA: { template: '<a><slot /></a>' } } } });
+	try {
+		await fireEvent.click(await wrapper.findByRole('button', { name: 'さらに表示' }));
+		await wrapper.findByText('準備中 · @carol');
+		expect(mocks.api).toHaveBeenCalledWith('mahjong/rooms', { offset: 30 }, undefined, expect.any(AbortSignal));
+		expect(wrapper.getAllByText('準備中 · @bob')).toHaveLength(30);
+		expect(wrapper.queryByRole('button', { name: 'さらに表示' })).toBeNull();
+	} finally { wrapper.unmount(); }
 });

@@ -10,6 +10,7 @@ import { MiBlocking } from '@features/relationships/backend/models/Blocking.js';
 import { MiMahjongRoom } from './models/MahjongRoom.js';
 import { cancelRoom, createRoom, expireRoom, projectRoom, readyRoom, RoomError, submitRoom } from './room.js';
 import type { DataSource } from 'typeorm';
+import { roomListPageSize } from '../shared/view.schema.js';
 import type { TimeControl } from '../shared/view.schema.js';
 import type { Four } from './reply-gate.js';
 
@@ -41,18 +42,19 @@ export class MahjongStore {
 		});
 	}
 
-	async list(user: string) {
+	async list(user: string, offset = 0) {
 		const rows = await this.db.getRepository(MiMahjongRoom).createQueryBuilder('room')
 			.select(['room.id', 'room.userIds', 'room.status', 'room.createdAt'])
 			.where('room."userIds" @> ARRAY[:user]::varchar[]', { user })
-			// Always expose the creator's three occupied slots, even beneath newer invitations.
-			.orderBy('CASE WHEN room.status IN (\'waiting\', \'playing\') THEN 0 ELSE 1 END', 'ASC')
-			.addOrderBy('CASE WHEN room."ownerId" = :user THEN 0 ELSE 1 END', 'ASC')
-			.addOrderBy('room.createdAt', 'DESC').take(30).getMany();
+			// Keep occupied creator slots reachable and favor ongoing games over untouched invitations.
+			.orderBy(`CASE WHEN room."ownerId" = :user AND room.status IN ('waiting', 'playing') THEN 0
+				WHEN room.status = 'playing' THEN 1 WHEN room.status = 'waiting' THEN 2 ELSE 3 END`, 'ASC')
+			.addOrderBy('room.createdAt', 'DESC')
+			.addOrderBy('room.id', 'DESC').skip(offset).take(roomListPageSize).getMany();
 		return rows.map(row => ({ id: row.id, users: row.userIds, status: row.status, createdAt: row.createdAt.toISOString() }));
 	}
 
-	async access(user: string, id: string, operation: 'show' | 'ready' | 'cancel' | 'submit', input?: { phaseId: string; actionId: string; requestId: string }) {
+	async access(user: string, id: string, operation: 'show' | 'ready' | 'decline' | 'abort' | 'submit', input?: { phaseId: string; actionId: string; requestId: string }) {
 		return this.db.transaction(async manager => {
 			const repo = manager.getRepository(MiMahjongRoom);
 			const row = await repo.createQueryBuilder('room').where('room.id = :id AND :user = ANY(room."userIds")', { id, user })
@@ -65,20 +67,21 @@ export class MahjongStore {
 			// Timeouts are system decisions, processed before a participant's next request.
 			// A disconnected room consumes no background timers; a newly opened phase gets a full deadline.
 			// Explicit cancellation must not advance a timed-out hand first.
-			if (operation !== 'cancel') expireRoom(row.state, expiryCheckedAt);
+			if (operation !== 'decline' && operation !== 'abort') expireRoom(row.state, expiryCheckedAt);
 			let rejected: RoomError | null = null;
 			try {
-				if (operation === 'ready') {
+				if (operation === 'ready' && row.state.status === 'waiting') {
 					const others = row.userIds.filter(member => member !== user);
-					const blocked = await manager.getRepository(MiBlocking).countBy([
-						{ blockerId: user, blockeeId: In(others) },
-						{ blockerId: In(others), blockeeId: user },
-					]);
+					const starting = row.state.ready.every((ready, index) => ready || row.state.users[index] === user);
+					// Recheck all pairs under the room lock before moving to playing; never identify the pair.
+					const blocked = await manager.getRepository(MiBlocking).countBy(starting
+						? { blockerId: In(row.userIds), blockeeId: In(row.userIds) }
+						: [{ blockerId: user, blockeeId: In(others) }, { blockerId: In(others), blockeeId: user }]);
 					if (blocked) throw new RoomError('INVALID_ACTION');
 					actionTime = Date.now();
 					readyRoom(row.state, user, actionTime);
 				}
-				if (operation === 'cancel') cancelRoom(row.state, user);
+				if (operation === 'decline' || operation === 'abort') cancelRoom(row.state, user, operation === 'decline' ? 'waiting' : 'playing');
 				if (operation === 'submit' && input) submitRoom(row.state, user, input.phaseId, input.actionId, input.requestId, actionTime);
 			} catch (error) {
 				if (!(error instanceof RoomError)) throw error;

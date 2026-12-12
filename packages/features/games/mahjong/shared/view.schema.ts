@@ -5,6 +5,8 @@
 
 import * as v from 'valibot';
 
+export const roomListPageSize = 30;
+
 export const timeControlNames = ['fast', 'standard', 'relaxed', 'unlimited'] as const;
 export type TimeControl = typeof timeControlNames[number];
 export const timeControlSchema = v.picklist(timeControlNames);

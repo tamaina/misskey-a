@@ -51791,7 +51791,11 @@ export interface operations {
     mahjong___rooms: {
         requestBody: {
             content: {
-                'application/json': Record<string, never> & unknown;
+                'application/json': {
+                    offset?: number;
+                } & ({
+                    offset?: number;
+                } & unknown);
             };
         };
         responses: {
@@ -52628,9 +52632,13 @@ export interface operations {
                 'application/json': {
                     /** Format: uuid */
                     roomId: string;
+                    /** @enum {string} */
+                    expectedStatus: 'waiting' | 'playing';
                 } & ({
                     /** Format: uuid */
                     roomId: string;
+                    /** @enum {string} */
+                    expectedStatus: 'waiting' | 'playing';
                 } & unknown);
             };
         };

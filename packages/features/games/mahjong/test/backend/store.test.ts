@@ -124,3 +124,19 @@ test('first discard gets the full deadline even if the final ready block query w
 		clock.mockRestore();
 	}
 });
+
+test('the last readiness check revalidates already-ready participant pairs', async () => {
+	const blocks: BlockEdge[] = [];
+	const { store } = createFakeStore(blocks);
+	const room = await store.create('alice', ['bob', 'carol', 'dave']);
+	for (const user of ['alice', 'bob', 'carol']) await store.access(user, room.id, 'ready');
+
+	blocks.push({ blockerId: 'bob', blockeeId: 'carol' });
+	await expect(store.access('dave', room.id, 'ready')).rejects.toThrow('INVALID_ACTION');
+	expect(await store.access('dave', room.id, 'show')).toMatchObject({
+		status: 'waiting', ready: [true, true, true, false], phase: null,
+	});
+
+	blocks.pop();
+	expect(await store.access('dave', room.id, 'ready')).toMatchObject({ status: 'playing' });
+});

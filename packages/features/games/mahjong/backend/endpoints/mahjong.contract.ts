@@ -30,8 +30,8 @@ function contract<const Name extends string>(name: Name, limit = 120) {
 }
 
 export const mahjongCreateContract = contract('create', 5).input(objectInput({ invitees: v.pipe(v.array(userId), v.length(3)), timeControl: v.optional(timeControlSchema) })).output(mahjongViewSchema);
-export const mahjongRoomsContract = contract('rooms').input(objectInput({})).output(v.array(v.object({ id: uuid, users: v.array(v.string()), status, createdAt: v.string() })));
+export const mahjongRoomsContract = contract('rooms').input(objectInput({ offset: v.optional(v.pipe(v.number(), v.integer(), v.minValue(0), v.maxValue(2_147_483_647))) })).output(v.array(v.object({ id: uuid, users: v.array(v.string()), status, createdAt: v.string() })));
 export const mahjongShowContract = contract('show').input(objectInput({ roomId: uuid })).output(mahjongViewSchema);
 export const mahjongReadyContract = contract('ready').input(objectInput({ roomId: uuid })).output(mahjongViewSchema);
-export const mahjongCancelContract = contract('cancel').input(objectInput({ roomId: uuid })).output(mahjongViewSchema);
+export const mahjongCancelContract = contract('cancel').input(objectInput({ roomId: uuid, expectedStatus: v.picklist(['waiting', 'playing']) })).output(mahjongViewSchema);
 export const mahjongSubmitContract = contract('submit').input(objectInput({ roomId: uuid, phaseId: uuid, actionId: v.pipe(v.string(), v.maxLength(80)), requestId: uuid })).output(mahjongViewSchema);

@@ -65,10 +65,11 @@ export function readyRoom(room: RoomState, user: string, now: number): void {
 		refresh(room, new MahjongEngine(room.journal), now);
 	}
 }
-export function cancelRoom(room: RoomState, user: string): void {
+export function cancelRoom(room: RoomState, user: string, expectedStatus: 'waiting' | 'playing'): void {
 	participant(room, user);
 	if (room.status === 'cancelled') return;
 	if (room.status === 'ended') throw new RoomError('INVALID_ACTION');
+	if (room.status !== expectedStatus) throw new RoomError('STALE_ACTION');
 	// Unrated invitations may be ended by any participant, without assigning a winner.
 	// Keep the private journal and seat projections, but retire every outstanding action.
 	room.status = 'cancelled'; room.phase = null; room.outcome = null; room.revision++;

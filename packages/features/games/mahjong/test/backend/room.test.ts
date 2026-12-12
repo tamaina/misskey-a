@@ -47,7 +47,7 @@ describe('durable invite-only mahjong', () => {
 		const room = createRoom(users);
 		for (const user of users.slice(0, 3)) readyRoom(room, user, 0);
 		expect(room.journal).toBeNull();
-		cancelRoom(room, users[3]);
+		cancelRoom(room, users[3], 'waiting');
 		readyRoom(room, users[3], 0);
 		expect(room.status).toBe('cancelled');
 	});
@@ -55,15 +55,15 @@ describe('durable invite-only mahjong', () => {
 		const room = started();
 		const phase = room.phase!;
 		const journal = structuredClone(room.journal);
-		expect(() => cancelRoom(room, 'outsider')).toThrow('NO_SUCH_ROOM');
-		cancelRoom(room, user);
+		expect(() => cancelRoom(room, 'outsider', 'playing')).toThrow('NO_SUCH_ROOM');
+		cancelRoom(room, user, 'playing');
 		expect(room.status).toBe('cancelled');
 		expect(room.phase).toBeNull();
 		expect(room.outcome).toBeNull();
 		expect(room.journal).toEqual(journal);
 		const revision = room.revision;
 		for (const participant of users) {
-			cancelRoom(room, participant);
+			cancelRoom(room, participant, 'playing');
 			readyRoom(room, participant, phase.deadline! + 1000);
 			const view = projectRoom('room', room, participant, phase.deadline! + 1000);
 			expect(view.status).toBe('cancelled');
@@ -97,7 +97,7 @@ describe('durable invite-only mahjong', () => {
 		const room = started();
 		room.status = 'ended'; room.phase = null;
 		const before = structuredClone(room);
-		expect(() => cancelRoom(room, users[0])).toThrow('INVALID_ACTION');
+		expect(() => cancelRoom(room, users[0], 'playing')).toThrow('INVALID_ACTION');
 		expect(room).toEqual(before);
 	});
 	test('all projections conceal other hands, journal, wall and unoffered actions, including reconnect', () => {

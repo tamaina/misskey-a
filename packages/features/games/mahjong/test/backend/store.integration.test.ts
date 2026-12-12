@@ -58,7 +58,7 @@ describe.skipIf(!socket)('isolated PostgreSQL mahjong transport and concurrency'
 		const thirdPartyBlockRoom = await store.create('alice', users.slice(1));
 		await expect(store.access('bob', thirdPartyBlockRoom.id, 'ready')).rejects.toThrow('INVALID_ACTION');
 		await expect(store.access('carol', thirdPartyBlockRoom.id, 'ready')).rejects.toThrow('INVALID_ACTION');
-		await store.access('alice', thirdPartyBlockRoom.id, 'cancel');
+		await store.access('alice', thirdPartyBlockRoom.id, 'decline');
 		await db.query('DELETE FROM blocking');
 		const room = await store.create('alice', users.slice(1));
 		await expect(store.access('outsider', room.id, 'show')).rejects.toThrow('NO_SUCH_ROOM');
@@ -112,8 +112,8 @@ describe.skipIf(!socket)('isolated PostgreSQL mahjong transport and concurrency'
 		const row = await repo.findOneByOrFail({ id: rooms[0].id });
 		row.state.phase!.deadline = Date.now() - 86_400_000;
 		await repo.update(row.id, { state: row.state });
-		await expect(store.access('outsider', row.id, 'cancel')).rejects.toThrow('NO_SUCH_ROOM');
-		const cancelled = await store.access('bob', row.id, 'cancel');
+		await expect(store.access('outsider', row.id, 'abort')).rejects.toThrow('NO_SUCH_ROOM');
+		const cancelled = await store.access('bob', row.id, 'abort');
 		expect(cancelled.status).toBe('cancelled');
 		expect(cancelled.phase).toBeNull();
 		const saved = await repo.findOneByOrFail({ id: row.id });
@@ -126,7 +126,7 @@ describe.skipIf(!socket)('isolated PostgreSQL mahjong transport and concurrency'
 		}
 		const created = await Promise.allSettled([1, 2].map(() => new MahjongStore(db).create('alice', users.slice(1))));
 		expect(created.filter(result => result.status === 'fulfilled')).toHaveLength(1);
-		expect(await store.access('carol', row.id, 'cancel')).toMatchObject({ status: 'cancelled', revision: cancelled.revision });
+		expect(await store.access('carol', row.id, 'abort')).toMatchObject({ status: 'cancelled', revision: cancelled.revision });
 	});
 	test('cancellation serializes with a concurrent action and remains terminal across workers', async () => {
 		const initial = await start();
@@ -136,7 +136,7 @@ describe.skipIf(!socket)('isolated PostgreSQL mahjong transport and concurrency'
 		const player = phase.menus.findIndex(menu => menu.some(action => action.kind === 'discard'));
 		const input = { phaseId: phase.id, actionId: phase.menus[player].find(action => action.kind === 'discard')!.id, requestId: crypto.randomUUID() };
 		const results = await Promise.allSettled([
-			store.access('bob', initial.id, 'cancel'),
+			store.access('bob', initial.id, 'abort'),
 			new MahjongStore(db).access(users[player], initial.id, 'submit', input),
 		]);
 		expect(results[0].status).toBe('fulfilled');
@@ -148,27 +148,41 @@ describe.skipIf(!socket)('isolated PostgreSQL mahjong transport and concurrency'
 		await expect(store.access(users[player], row.id, 'submit', { ...input, requestId: crypto.randomUUID() })).rejects.toThrow('STALE_ACTION');
 		expect(await store.access('dave', row.id, 'ready')).toMatchObject({ status: 'cancelled', revision: saved.state.revision });
 	});
-	test('occupied creator slots stay reachable ahead of newer invitations and history', async () => {
+	test('late invitation decline cannot turn into a live match abort', async () => {
+		const room = await start();
+		const api = createMahjongProcedures({ mahjong: new MahjongStore(db) });
+		const context = testContext(mockDeep<MiLocalUser>({ id: 'bob', isSuspended: false, movedToUri: null }));
+		await expect(call(api.mahjongCancel, { roomId: room.id, expectedStatus: 'waiting' }, { context })).rejects.toMatchObject({ code: 'STALE_ACTION' });
+		expect(await store.access('bob', room.id, 'show')).toMatchObject({ status: 'playing', revision: room.revision });
+		await expect(call(api.mahjongCancel, { roomId: room.id, expectedStatus: 'playing' }, { context })).resolves.toMatchObject({ status: 'cancelled' });
+	});
+	test('the lobby keeps occupied creator slots and others’ live games ahead of invitations, with older invitations reachable', async () => {
 		const room = await start();
 		const repo = db.getRepository(MiMahjongRoom);
 		const template = await repo.findOneByOrFail({ id: room.id });
-		await repo.update(room.id, { createdAt: new Date(0) });
+		const othersGame = crypto.randomUUID();
+		await repo.insert({ ...template, id: othersGame, ownerId: 'bob', createdAt: new Date(0) });
+		const waiting = await store.create('alice', users.slice(1));
+		const invitation = await repo.findOneByOrFail({ id: waiting.id });
 		const now = Date.now();
 		const invitations = Array.from({ length: 35 }, () => crypto.randomUUID());
 		for (const [index, id] of invitations.entries()) {
-			await repo.insert({ ...template, id, ownerId: 'bob', createdAt: new Date(now + index) });
+			await repo.insert({ ...invitation, id, ownerId: 'bob', createdAt: new Date(now + index) });
 		}
 		await repo.insert({
 			...template, id: crypto.randomUUID(), ownerId: 'bob', userIds: ['alice2', 'bob', 'carol', 'dave'],
 			createdAt: new Date(now + invitations.length),
 		});
-		const listed = await store.list('alice');
-		expect(listed).toHaveLength(30);
-		expect(listed.map(row => row.id)).toEqual([room.id, ...invitations.slice(-29).reverse()]);
-		await store.access('alice', room.id, 'cancel');
-		const after = await store.list('alice');
-		expect(after.every(row => row.status === 'playing')).toBe(true);
-		expect(after.map(row => row.id)).toEqual(invitations.slice(-30).reverse());
+		const first = await store.list('alice');
+		expect(first).toHaveLength(30);
+		expect(first.slice(0, 2).map(row => row.id)).toEqual(expect.arrayContaining([room.id, waiting.id]));
+		expect(first[2].id).toBe(othersGame);
+		expect(first.slice(3).map(row => row.id)).toEqual(invitations.slice(-27).reverse());
+
+		const second = await store.list('alice', 30);
+		expect(second.map(row => row.id)).toEqual(invitations.slice(0, 8).reverse());
+		await store.access('alice', room.id, 'abort');
+		expect((await store.list('alice')).slice(0, 2).map(row => row.id)).toEqual([waiting.id, othersGame]);
 	});
 	test('the lobby membership query can use the GIN index', async () => {
 		await store.create('alice', users.slice(1));
