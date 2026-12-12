@@ -57,13 +57,13 @@ Seat/felt presentation adapted from upstream PR #13112; see ../../README.md.
 				</div>
 				<div v-for="(meld, i) in entry.melds" :key="`meld-${i}`" :class="$style.meld" role="group" :aria-label="meld.label" :title="meld.label">
 					<div :class="$style.meldTiles">
-						<Tile v-for="(tile, j) in meld.tiles" :key="j" :tile="tile" :class="{ [$style.meldCalledTile]: meld.calledTileIndex === j }"/>
+						<Tile v-for="(tile, j) in meld.tiles" :key="j" :tile="tile" :sideways="meld.calledTileIndex === j"/>
 					</div>
 					<small v-if="meld.label" :class="$style.meldLabel" aria-hidden="true">{{ meld.label }}</small>
 				</div>
 			</div>
 			<div :class="$style.river" :style="{ '--river-rows': Math.max(3, Math.ceil(entry.seat.discards.length / 6)) }" :aria-label="$locale.sfc.discards">
-				<span v-for="(tile, i) in entry.seat.discards" :key="i" :class="{ [$style.riichi]: tile.includes('*'), [$style.called]: /[+=-]/.test(tile) }"><Tile :tile="tile.slice(0, 2)"/></span>
+				<span v-for="(tile, i) in entry.seat.discards" :key="i" :class="{ [$style.called]: /[+=-]/.test(tile) }"><Tile :tile="tile.slice(0, 2)" :sideways="tile.includes('*')"/></span>
 			</div>
 		</section>
 	</div>
@@ -211,11 +211,10 @@ const seats = computed(() => {
 .mine { background: #ffffff12; }
 .tiles { display: flex; flex-wrap: wrap; gap: 1px; }
 .meld { display: inline-flex; flex-direction: column; gap: 2px; max-width: 100%; margin: 8px 8px 0 0; vertical-align: top; }
-.meldTiles { display: flex; }
-.meldCalledTile { transform: rotate(90deg) scale(.7); }
+.meldTiles { display: flex; align-items: end; }
 .meldLabel { font-size: .75em; overflow-wrap: anywhere; }
-.river { display: grid; grid-template-columns: repeat(6, 30px); gap: 2px; min-height: 48px; padding-top: 12px; }
-.riichi { rotate: 90deg; }
+.river { --tile-width: 30px; display: grid; grid-template-columns: repeat(6, minmax(var(--tile-width), max-content)); gap: 2px; min-height: 48px; padding-top: 12px; }
+.river > span { display: flex; align-items: end; }
 .called { opacity: .4; }
 .results { max-width: 28rem; margin: 0 auto 16px; }
 .results h2 { font-size: 1.05em; text-align: center; }
@@ -296,21 +295,18 @@ const seats = computed(() => {
 .boardMode .dora > span > * { width: var(--face); }
 .boardMode .river {
 	grid-area: var(--row) / var(--column);
-	grid-template-columns: repeat(6, var(--face));
+	--tile-width: var(--face);
 	gap: 1px;
 	rotate: var(--rotation);
 	min-height: 0;
 	padding: 0;
 }
-.boardMode .river > span { display: flex; }
-.boardMode .river > span > * { width: 100%; }
-.boardMode .riichi { scale: .73; }
 .boardMode .seat[data-position="opposite"] .river { align-self: end; }
 .boardMode .seat[data-position="self"] .river { align-self: start; }
 .boardMode .seat:is([data-position="left"], [data-position="right"]) .river {
 	/* Reserve clearance for the rack even with a fourth discard row. */
 	--side-face: min(var(--face), calc((25cqi - 6px) * .7 / var(--river-rows)));
-	grid-template-columns: repeat(6, var(--side-face));
+	--tile-width: var(--side-face);
 	/* Offset by half the rotated height so the first row stays at the inner edge. */
 	transform: translateY(50%);
 }
@@ -334,12 +330,14 @@ const seats = computed(() => {
 .boardMode .seat[data-position="left"] .rack { justify-self: start; margin-left: var(--rack-face); }
 .boardMode .seat[data-position="right"] .rack { justify-self: end; margin-right: var(--rack-face); }
 .boardMode .tiles, .boardMode .meldTiles { align-items: center; flex-wrap: nowrap; gap: 1px; }
-.boardMode .tiles > *, .boardMode .meldTiles > * { width: var(--rack-face); flex: none; }
+.boardMode .tiles > * { width: var(--rack-face); flex: none; }
+.boardMode .meldTiles { --tile-width: var(--rack-face); }
+.boardMode .meldTiles > * { flex: none; }
 .boardMode .meld { flex: none; max-width: none; margin: 0; }
 .boardMode .meldLabel { position: absolute; clip-path: inset(50%); width: 1px; height: 1px; overflow: hidden; }
 .boardMode .seat[data-position="self"] .tiles { align-items: center; min-height: 44px; }
 .boardMode .seat[data-position="self"] .tiles > * { width: min(calc((100cqi - 19px) / 14), 44px); }
-.boardMode .seat[data-position="self"] .meldTiles > * { width: min(calc((100cqi - 26px) / 19), 30px); }
+.boardMode .seat[data-position="self"] .meldTiles { --tile-width: min(calc((100cqi - 26px) / 21), 30px); }
 
 .tileButton {
 	display: inline-grid;

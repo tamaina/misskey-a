@@ -138,6 +138,9 @@ test('distinguishes calls and concealed kan in a resumed table using the core se
 	try {
 		const chi = within(wrapper.getByRole('group', { name: 'チー · 鳴き元: 東 @carol' }));
 		expect(chi.getAllByRole('img', { name: /^p[046]$/ }).map(tile => tile.getAttribute('aria-label'))).toEqual(['p4', 'p0', 'p6']);
+		expect(chi.getByRole('img', { name: 'p0' }).getAttribute('data-sideways')).toBe('true');
+		expect(chi.getByRole('img', { name: 'p4' }).hasAttribute('data-sideways')).toBe(false);
+		expect(wrapper.getByRole('group', { name: '暗槓' }).querySelector('[data-sideways]')).toBeNull();
 		expect(wrapper.getByText('ポン · 鳴き元: 北 dave')).toBeTruthy();
 		expect(wrapper.getByRole('group', { name: '大明槓 · 鳴き元: 西 bob' })).toBeTruthy();
 		expect(wrapper.getByRole('group', { name: '加槓 · 鳴き元: 東 @carol' })).toBeTruthy();
@@ -220,7 +223,7 @@ test('keeps a short reaction actionable beside a full four-row river and expires
 		snapshot: {
 			...view.snapshot!,
 			turnSeat: 3,
-			seats: view.snapshot!.seats.map(seat => ({ ...seat, discards: Array<string>(24).fill('s1') })),
+			seats: view.snapshot!.seats.map(seat => ({ ...seat, discards: [...Array<string>(23).fill('s1'), 's1*'] })),
 		},
 		phase: {
 			...view.phase!,
@@ -233,6 +236,8 @@ test('keeps a short reaction actionable beside a full four-row river and expires
 		expect(wrapper.getByRole('timer').textContent).toBe('5秒');
 		for (const river of wrapper.getAllByLabelText('捨て牌')) {
 			expect(within(river).getAllByRole('img', { name: 's1' })).toHaveLength(24);
+			expect(river.querySelectorAll('[data-sideways]')).toHaveLength(1);
+			expect(within(river).getAllByRole('img', { name: 's1' }).at(-1)?.getAttribute('data-sideways')).toBe('true');
 		}
 		const pon = wrapper.getByRole('button', { name: /^ポン/ }) as HTMLButtonElement;
 		const pass = wrapper.getByRole('button', { name: '見送る' }) as HTMLButtonElement;
