@@ -211,3 +211,37 @@ test('direct discard targets distinguish hand/draw copies and keep non-discard a
 		wrapper.unmount();
 	}
 });
+
+test('keeps a short reaction actionable beside a full four-row river and expires both options', async () => {
+	const intl = createInternationalization({ initialLocale: 'ja-JP' });
+	await intl.ready;
+	const reaction: MahjongView = {
+		...view,
+		snapshot: {
+			...view.snapshot!,
+			turnSeat: 3,
+			seats: view.snapshot!.seats.map(seat => ({ ...seat, discards: Array<string>(24).fill('s1') })),
+		},
+		phase: {
+			...view.phase!,
+			kind: 'dapai',
+			actions: [{ id: 'call', kind: 'pon', tiles: 's111-' }, { id: 'skip', kind: 'pass', tiles: '' }],
+		},
+	};
+	const wrapper = render(Table, { global: { plugins: [intl] }, props: { view: reaction, userId: 'alice', names: {}, busy: false, seconds: 5 } });
+	try {
+		expect(wrapper.getByRole('timer').textContent).toBe('5秒');
+		for (const river of wrapper.getAllByLabelText('捨て牌')) {
+			expect(within(river).getAllByRole('img', { name: 's1' })).toHaveLength(24);
+		}
+		const pon = wrapper.getByRole('button', { name: /^ポン/ }) as HTMLButtonElement;
+		const pass = wrapper.getByRole('button', { name: '見送る' }) as HTMLButtonElement;
+		await fireEvent.click(pon);
+		await fireEvent.click(pass);
+		expect(wrapper.emitted().action).toEqual([['call'], ['skip']]);
+		await wrapper.rerender({ seconds: 0 });
+		expect(pon.disabled && pass.disabled).toBe(true);
+	} finally {
+		wrapper.unmount();
+	}
+});
