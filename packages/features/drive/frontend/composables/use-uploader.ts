@@ -9,6 +9,7 @@ import { readAndCompressImage } from '@misskey-dev/browser-image-resizer';
 import isAnimated from 'is-file-animated';
 import { EventEmitter } from 'eventemitter3';
 import { computed, markRaw, onMounted, onUnmounted, ref, triggerRef } from 'vue';
+import { interpolateLocaleParameters } from '@features/runtime/frontend/interpolate-locale-parameters.js';
 import { genId } from '@features/runtime/frontend/utility/id.js';
 import FeatureLocaleMessages from '@features/drive/frontend/ts-messages.vue';
 import { prefer } from '@features/preferences/frontend/preferences.js';
@@ -524,17 +525,17 @@ export function useUploader(options: {
 					type: 'divider',
 				}, {
 					type: 'radioOption',
-					text: getGlobalLocale().low,
+					text: interpolateLocaleParameters(FeatureLocaleMessages.$locale.compressionLow, { level: getGlobalLocale().low }),
 					active: computed(() => item.compressionLevel === 1),
 					action: () => changeCompressionLevel(1),
 				}, {
 					type: 'radioOption',
-					text: getGlobalLocale().medium,
+					text: interpolateLocaleParameters(FeatureLocaleMessages.$locale.compressionMedium, { level: getGlobalLocale().medium }),
 					active: computed(() => item.compressionLevel === 2),
 					action: () => changeCompressionLevel(2),
 				}, {
 					type: 'radioOption',
-					text: getGlobalLocale().high,
+					text: interpolateLocaleParameters(FeatureLocaleMessages.$locale.compressionHigh, { level: getGlobalLocale().high }),
 					active: computed(() => item.compressionLevel === 3),
 					action: () => changeCompressionLevel(3),
 				}],
