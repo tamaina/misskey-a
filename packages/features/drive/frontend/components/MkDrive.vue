@@ -240,7 +240,14 @@ const selectedFolders = ref<Misskey.entities.DriveFolder[]>([]);
 const isRootSelected = ref(false);
 
 watch(isEditMode, (editing) => {
-	if (!editing) selectedFiles.value = [];
+	if (editing) return;
+
+	if (props.select === 'file') {
+		// A single-file picker returns to single selection after bulk editing.
+		if (!props.multiple && selectedFiles.value.length > 1) selectedFiles.value = selectedFiles.value.slice(-1);
+	} else {
+		selectedFiles.value = [];
+	}
 });
 
 watch(selectedFiles, () => {

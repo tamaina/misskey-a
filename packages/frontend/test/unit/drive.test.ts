@@ -4,10 +4,12 @@
  */
 
 import { createInternationalization } from 'virtual:vite-vue-internationalization';
-import { cleanup, fireEvent, render, waitFor, type RenderResult } from '@testing-library/vue';
+import { cleanup, fireEvent, render, waitFor, within, type RenderResult } from '@testing-library/vue';
 import { afterEach, expect, test, vi } from 'vitest';
+import { defineComponent, h } from 'vue';
 import { file, folder } from '../../.storybook/fakes.js';
 import MkDrive from '@features/drive/frontend/components/MkDrive.vue';
+import MkDriveFileSelectDialog from '@features/drive/frontend/components/MkDriveFileSelectDialog.vue';
 import MkStickyContainer from '@features/ui/frontend/components/global/MkStickyContainer.vue';
 import { apiWithDialog, contextMenu, popupMenu } from '@features/ui/frontend/os.js';
 import FeatureLocaleMessages from '@features/drive/frontend/ts-messages.vue';
@@ -19,9 +21,10 @@ vi.mock('@features/drive/frontend/utility/drive.js', () => ({ selectDriveFolder:
 
 const subfolder = folder('subfolder', 'Subfolder');
 const rootFile = { ...file(), id: 'root-file', name: 'Root file', type: 'text/plain' };
+const secondRootFile = { ...rootFile, id: 'second-file', name: 'Second file' };
 const nestedFile = { ...rootFile, id: 'nested-file', name: 'Nested file', folderId: subfolder.id };
 
-async function renderDrive(select: 'file' | null = null): Promise<RenderResult> {
+async function driveRenderOptions() {
 	const i18n = createInternationalization({ initialLocale: 'en-US' });
 	await i18n.ready;
 	await i18n.loadLocale('en-US');
@@ -32,19 +35,45 @@ async function renderDrive(select: 'file' | null = null): Promise<RenderResult> 
 		switch (pathname) {
 			case '/api/drive/folders/show': return Response.json(subfolder);
 			case '/api/drive/folders': return Response.json(folderId ? [] : [subfolder]);
-			case '/api/drive/files': return Response.json(folderId ? [nestedFile] : [rootFile]);
+			case '/api/drive/files': return Response.json(folderId ? [nestedFile] : [rootFile, secondRootFile]);
 			default: throw new Error(`Unexpected request: ${pathname}`);
 		}
 	});
+	return {
+		plugins: [i18n],
+		components: { MkStickyContainer },
+		directives: { anim: {}, appear: {} },
+		stubs: {
+			MkLoading: true,
+			MkTip: true,
+			MkDriveFileThumbnail: true,
+			MkModalWindow: defineComponent({
+				props: { okButtonDisabled: Boolean },
+				emits: ['ok', 'click', 'close', 'closed'],
+				setup(props, { slots, emit, expose }) {
+					expose({ close() {} });
+					return () => h('div', [
+						slots.default?.(),
+						h('button', { disabled: props.okButtonDisabled, onClick: () => emit('ok') }, 'Confirm selection'),
+					]);
+				},
+			}),
+		},
+	};
+}
+
+async function renderDrive(select: 'file' | null = null): Promise<RenderResult> {
 	return render(MkDrive, {
 		props: { select, multiple: select === 'file' },
-		global: {
-			plugins: [i18n],
-			components: { MkStickyContainer },
-			directives: { anim: {}, appear: {} },
-			stubs: { MkLoading: true, MkTip: true, MkDriveFileThumbnail: true },
-		},
+		global: await driveRenderOptions(),
 	});
+}
+
+async function editSwitch(drive: RenderResult) {
+	await fireEvent.click(within(drive.getByRole('navigation')).getByRole('button'));
+	const edit = vi.mocked(popupMenu).mock.lastCall?.[0].find((item): item is MenuSwitch => item != null && 'type' in item && item.type === 'switch');
+	if (!edit) throw new Error('Edit switch is missing');
+	return edit.ref;
 }
 
 afterEach(() => {
@@ -83,4 +112,21 @@ test('The file picker keeps files selected across folders', async () => {
 	await fireEvent.click(await drive.findByText(nestedFile.name));
 
 	expect(drive.emitted('changeSelectedFiles')?.at(-1)).toEqual([[rootFile, nestedFile]]);
+});
+
+test.each([
+	{ multiple: true, exitEdit: true, expected: [rootFile, secondRootFile] },
+	{ multiple: false, exitEdit: true, expected: [secondRootFile] },
+	{ multiple: false, exitEdit: false, expected: [secondRootFile] },
+])('The picker returns the intended selection (multiple: $multiple, exit edit mode: $exitEdit)', async ({ multiple, exitEdit, expected }) => {
+	const drive = render(MkDriveFileSelectDialog, { props: { multiple }, global: await driveRenderOptions() });
+
+	await fireEvent.click(await drive.findByText(rootFile.name));
+	await fireEvent.click(drive.getByText(secondRootFile.name), { shiftKey: true });
+	const editing = await editSwitch(drive);
+	expect(editing.value).toBe(true);
+	if (exitEdit) editing.value = false;
+
+	await fireEvent.click(drive.getByRole('button', { name: 'Confirm selection' }));
+	expect(drive.emitted('done')).toEqual([[expected]]);
 });
