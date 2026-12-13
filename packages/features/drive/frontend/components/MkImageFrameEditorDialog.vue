@@ -35,6 +35,10 @@ SPDX-License-Identifier: AGPL-3.0-only
 					<template #label>{{ $locale.sfc.borderThickness }}</template>
 				</MkRange>
 
+				<MkRange v-model="params.borderRadius" :min="0" :max="0.2" :step="0.01" :textConverter="v => `${Math.round(v * 100)}%`" :continuousUpdate="true">
+					<template #label>{{ $locale.sfc.borderRadius }}</template>
+				</MkRange>
+
 				<MkInput :modelValue="getHex(params.bgColor)" type="color" @update:modelValue="v => { const c = getRgb(v); if (c != null) params.bgColor = c; }">
 					<template #label>{{ $locale.sfc.backgroundColor }}</template>
 				</MkInput>
@@ -686,6 +690,7 @@ function getRgb(hex: string | number): [number, number, number] | null {
 	"failedToLoadImage": "Failed to load image",
 	"title": "Edit frame",
 	"borderThickness": "Frame width",
+	"borderRadius": "Corner radius",
 	"backgroundColor": "Background color",
 	"textColor": "Text color",
 	"fontSansSerif": "Sans Serif",
@@ -896,6 +901,7 @@ function getRgb(hex: string | number): [number, number, number] | null {
 	"failedToLoadImage": "画像の読み込みに失敗しました",
 	"title": "フレームの編集",
 	"borderThickness": "フチの幅",
+	"borderRadius": "角丸",
 	"backgroundColor": "背景色",
 	"textColor": "文字色",
 	"fontSansSerif": "サンセリフ",

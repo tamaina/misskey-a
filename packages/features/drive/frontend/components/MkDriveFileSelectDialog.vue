@@ -29,7 +29,7 @@ import * as Misskey from 'misskey-js';
 import MkDrive from '@features/drive/frontend/components/MkDrive.vue';
 import MkModalWindow from '@features/ui/frontend/components/MkModalWindow.vue';
 
-withDefaults(defineProps<{
+const props = withDefaults(defineProps<{
 	initialFolder?: Misskey.entities.DriveFolder['id'] | null;
 	multiple?: boolean;
 	excludeSensitive?: boolean;
@@ -58,7 +58,7 @@ function cancel() {
 }
 
 function onChangeSelection(v: Misskey.entities.DriveFile[]) {
-	selected.value = v;
+	selected.value = props.multiple ? v : v.slice(-1);
 }
 </script>
 
