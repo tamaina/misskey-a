@@ -22,16 +22,16 @@ export const mahjongErrors = {
 	ROOM_LIMIT: { code: 'ROOM_LIMIT', message: 'Close an existing room first.', id: 'a6b19650-551a-4494-860b-9a5180b27641' },
 } as const;
 
-function contract<const Name extends string>(name: Name, limit = 120) {
+function contract<const Name extends string>(name: Name, kind: 'read:mahjong' | 'write:mahjong', limit = 120) {
 	const requestName = `mahjong/${name}` as const;
-	return oc.$meta({ requestName, requireCredential: true, kind: 'write:account', limit: { duration: 60_000, max: limit } } as const satisfies Meta & ApiProcedureMetadata)
+	return oc.$meta({ requestName, requireCredential: true, kind, limit: { duration: 60_000, max: limit } } as const satisfies Meta & ApiProcedureMetadata)
 		.route({ method: 'POST', path: `/${requestName}`, tags: ['mahjong'], spec: current => ({ ...current, security: [{ bearerAuth: [] }] }) })
 		.errors({ ...commonErrors, NO_SUCH_ROOM: { status: 404, data: apiErrorData }, STALE_ACTION: { status: 409, data: apiErrorData }, INVALID_ACTION: { status: 400, data: apiErrorData }, ROOM_LIMIT: { status: 400, data: apiErrorData } });
 }
 
-export const mahjongCreateContract = contract('create', 5).input(objectInput({ invitees: v.pipe(v.array(userId), v.length(3)), timeControl: v.optional(timeControlSchema) })).output(mahjongViewSchema);
-export const mahjongRoomsContract = contract('rooms').input(objectInput({ offset: v.optional(v.pipe(v.number(), v.integer(), v.minValue(0), v.maxValue(2_147_483_647))) })).output(v.array(v.object({ id: uuid, users: v.array(v.string()), status, createdAt: v.string() })));
-export const mahjongShowContract = contract('show').input(objectInput({ roomId: uuid })).output(mahjongViewSchema);
-export const mahjongReadyContract = contract('ready').input(objectInput({ roomId: uuid })).output(mahjongViewSchema);
-export const mahjongCancelContract = contract('cancel').input(objectInput({ roomId: uuid, expectedStatus: v.picklist(['waiting', 'playing']) })).output(mahjongViewSchema);
-export const mahjongSubmitContract = contract('submit').input(objectInput({ roomId: uuid, phaseId: uuid, actionId: v.pipe(v.string(), v.maxLength(80)), requestId: uuid })).output(mahjongViewSchema);
+export const mahjongCreateContract = contract('create', 'write:mahjong', 5).input(objectInput({ invitees: v.pipe(v.array(userId), v.length(3)), timeControl: v.optional(timeControlSchema) })).output(mahjongViewSchema);
+export const mahjongRoomsContract = contract('rooms', 'read:mahjong').input(objectInput({ offset: v.optional(v.pipe(v.number(), v.integer(), v.minValue(0), v.maxValue(2_147_483_647))) })).output(v.array(v.object({ id: uuid, users: v.array(v.string()), status, createdAt: v.string() })));
+export const mahjongShowContract = contract('show', 'read:mahjong').input(objectInput({ roomId: uuid })).output(mahjongViewSchema);
+export const mahjongReadyContract = contract('ready', 'write:mahjong').input(objectInput({ roomId: uuid })).output(mahjongViewSchema);
+export const mahjongCancelContract = contract('cancel', 'write:mahjong').input(objectInput({ roomId: uuid, expectedStatus: v.picklist(['waiting', 'playing']) })).output(mahjongViewSchema);
+export const mahjongSubmitContract = contract('submit', 'write:mahjong').input(objectInput({ roomId: uuid, phaseId: uuid, actionId: v.pipe(v.string(), v.maxLength(80)), requestId: uuid })).output(mahjongViewSchema);

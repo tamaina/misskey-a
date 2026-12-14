@@ -78,6 +78,9 @@ allows direct discard from the hand. List mode keeps the separate discard menu. 
 picker remembers the choice in the browser and does not affect other players or the room.
 Existing game URLs and DI identities are unchanged. Six authenticated `mahjong/*` POST endpoints
 are composed through the games API host; SDK routing is generated from portable contracts.
+Delegated applications need `read:mahjong` for room listings and match state, and
+`write:mahjong` for creation, preparation, cancellation and moves (which return their
+resulting room view). The normal signed-in browser session is unchanged.
 
 ## Upstream sources and licenses
 

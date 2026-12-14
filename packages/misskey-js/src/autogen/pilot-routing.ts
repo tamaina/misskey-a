@@ -3386,7 +3386,7 @@ export default {
 				"meta": {
 					"requestName": "mahjong/create",
 					"requireCredential": true,
-					"kind": "write:account",
+					"kind": "write:mahjong",
 					"limit": {
 						"duration": 60000,
 						"max": 5
@@ -3450,7 +3450,7 @@ export default {
 				"meta": {
 					"requestName": "mahjong/rooms",
 					"requireCredential": true,
-					"kind": "write:account",
+					"kind": "read:mahjong",
 					"limit": {
 						"duration": 60000,
 						"max": 120
@@ -3514,7 +3514,7 @@ export default {
 				"meta": {
 					"requestName": "mahjong/show",
 					"requireCredential": true,
-					"kind": "write:account",
+					"kind": "read:mahjong",
 					"limit": {
 						"duration": 60000,
 						"max": 120
@@ -3578,7 +3578,7 @@ export default {
 				"meta": {
 					"requestName": "mahjong/ready",
 					"requireCredential": true,
-					"kind": "write:account",
+					"kind": "write:mahjong",
 					"limit": {
 						"duration": 60000,
 						"max": 120
@@ -3642,7 +3642,7 @@ export default {
 				"meta": {
 					"requestName": "mahjong/cancel",
 					"requireCredential": true,
-					"kind": "write:account",
+					"kind": "write:mahjong",
 					"limit": {
 						"duration": 60000,
 						"max": 120
@@ -3706,7 +3706,7 @@ export default {
 				"meta": {
 					"requestName": "mahjong/submit",
 					"requireCredential": true,
-					"kind": "write:account",
+					"kind": "write:mahjong",
 					"limit": {
 						"duration": 60000,
 						"max": 120

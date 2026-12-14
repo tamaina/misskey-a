@@ -17,6 +17,8 @@ const callToolDescriptions = new Map<string | null, string>([
 	['write:favorites', 'Manage favorite notes'],
 	['read:following', 'Read followed accounts'],
 	['write:following', 'Follow or unfollow'],
+	['read:mahjong', 'Read Mahjong invitations and match state'],
+	['write:mahjong', 'Create Mahjong rooms and play'],
 	['read:messaging', 'Read messages'],
 	['write:messaging', 'Send or delete messages'],
 	['read:mutes', 'Read muted users'],
