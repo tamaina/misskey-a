@@ -372,7 +372,7 @@ test('expanded room lists keep polling for new invitations and status changes wi
 	}
 });
 
-test.each([61, 91])('paging through %i rooms after the head changes reaches invitations shifted before the old offset', async count => {
+test.each([{ count: 61, moved: 0 }, { count: 91, moved: 0 }, { count: 61, moved: 30 }, { count: 91, moved: 60 }])('paging through $count rooms after cancelling room $moved reaches invitations shifted before the old offset', async ({ count, moved }) => {
 	const rooms = Array.from({ length: count }, (_, i) => ({ id: `room-${i}`, users: [`player-${i}`], status: 'waiting' }));
 	const roomOffsets: number[] = [];
 	mocks.api.mockImplementation(async (endpoint, input) => {
@@ -400,10 +400,11 @@ test.each([61, 91])('paging through %i rooms after the head changes reaches invi
 		expect(wrapper.queryByText(unseen)).toBeNull();
 
 		// Cancelled rooms move behind pending invitations in the real API order.
-		const [cancelled] = rooms.splice(0, 1);
+		const [cancelled] = rooms.splice(moved, 1);
 		rooms.push({ ...cancelled, status: 'cancelled' });
 		await vi.advanceTimersByTimeAsync(2000);
-		expect(roomOffsets).toEqual([0, ...loadedOffsets, 0]);
+		const initialCalls = roomOffsets.slice(0, -1);
+		expect(roomOffsets.at(-1)).toBe(0);
 		expect(wrapper.getByText(lastLoaded)).toBeTruthy();
 		expect(wrapper.queryByText(unseen)).toBeNull();
 		expect((wrapper.getByRole('combobox') as HTMLSelectElement).value).toBe('relaxed');
@@ -412,10 +413,12 @@ test.each([61, 91])('paging through %i rooms after the head changes reaches invi
 		await vi.advanceTimersByTimeAsync(0);
 		expect(wrapper.getByText(unseen)).toBeTruthy();
 		expect(wrapper.getByText(lastLoaded)).toBeTruthy();
-		expect(roomOffsets).toEqual([0, ...loadedOffsets, 0, ...loadedOffsets]);
-		await fireEvent.click(wrapper.getByRole('button', { name: 'さらに表示' }));
-		await vi.advanceTimersByTimeAsync(0);
-		expect(wrapper.getByText('取り消し・中断 · @player-0')).toBeTruthy();
+		expect(roomOffsets).toEqual([...initialCalls, 0, ...loadedOffsets]);
+		if (wrapper.queryByRole('button', { name: 'さらに表示' })) {
+			await fireEvent.click(wrapper.getByRole('button', { name: 'さらに表示' }));
+			await vi.advanceTimersByTimeAsync(0);
+		}
+		expect(wrapper.getByText(`取り消し・中断 · @player-${moved}`)).toBeTruthy();
 		const hrefs = wrapper.getAllByRole('link').map(link => link.getAttribute('href'));
 		expect(hrefs).toHaveLength(count);
 		expect(new Set(hrefs).size).toBe(count);

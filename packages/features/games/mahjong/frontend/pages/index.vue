@@ -45,7 +45,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 					<h2>{{ $locale.sfc.rooms }}</h2>
 					<p v-if="rooms.length === 0">{{ $locale.sfc.noRooms }}</p>
 					<MkA v-for="room in rooms" :key="room.id" :to="`/mahjong/${room.id}`" :class="$style.roomLink">{{ $locale.sfc[room.status] }} · {{ room.users.map(id => names[id] ?? id).join(' / ') }}</MkA>
-					<MkButton v-if="nextRoomOffset !== null" :disabled="busy || refreshing" @click="loadMore">{{ $locale.sfc.loadMoreRooms }}</MkButton>
+					<MkButton v-if="hasMoreRooms" :disabled="busy || refreshing" @click="loadMore">{{ $locale.sfc.loadMoreRooms }}</MkButton>
 				</section>
 			</template>
 			<template v-else-if="view">
@@ -92,7 +92,7 @@ const invitees = ref<(entities.UserLite | null)[]>([null, null, null]);
 const busy = ref(false);
 const confirmingAbort = ref(false);
 const refreshing = ref(false);
-const nextRoomOffset = ref<number | null>(null);
+const hasMoreRooms = ref(false);
 let expandedLobby = false;
 const error = ref('');
 const actionError = ref('');
@@ -170,9 +170,8 @@ async function refresh(roomOffset = 0) {
 				if (current !== generation || request.signal.aborted) return;
 				void resolveNames(next.flatMap(room => room.users));
 				if (pageOffset === 0 && expandedLobby && next.length === roomListPageSize) {
-					// A room moving out of the first page can shift an unseen invitation before our offset.
-					// Keep what's displayed, but check the tail from the first page boundary next time.
-					if (next.some((room, index) => room.id !== rooms.value[index]?.id)) nextRoomOffset.value = roomListPageSize;
+					// A changed head can expose more rooms even after reaching the old end.
+					if (next.some((room, index) => room.id !== rooms.value[index]?.id)) hasMoreRooms.value = true;
 					const updated = new Set(next.map(room => room.id));
 					rooms.value = [...next, ...rooms.value.filter(room => !updated.has(room.id))];
 					break;
@@ -180,11 +179,11 @@ async function refresh(roomOffset = 0) {
 
 				const previous: RoomList = pageOffset ? rooms.value : [];
 				const merged = new Map<string, RoomList[number]>([...previous, ...next].map(room => [room.id, room]));
-				nextRoomOffset.value = next.length === roomListPageSize ? pageOffset + roomListPageSize : null;
+				hasMoreRooms.value = next.length === roomListPageSize;
 				expandedLobby = pageOffset > 0;
 				rooms.value = [...merged.values()];
 				// Recovering the offset may cross fully loaded pages; don't make users click for each.
-				pageOffset = pageOffset > 0 && merged.size === previous.length ? nextRoomOffset.value : null;
+				pageOffset = pageOffset > 0 && hasMoreRooms.value && merged.size === previous.length ? pageOffset + roomListPageSize : null;
 			}
 		}
 		if (current === generation) error.value = '';
@@ -200,7 +199,9 @@ async function refresh(roomOffset = 0) {
 }
 
 function loadMore() {
-	if (nextRoomOffset.value !== null) void refresh(nextRoomOffset.value);
+	// Room status can reorder any page without changing the first page. Re-scan the
+	// tail on demand rather than reusing an offset from a different ordering.
+	if (hasMoreRooms.value) void refresh(roomListPageSize);
 }
 
 function stopMutation() {
@@ -297,7 +298,7 @@ watch(() => props.roomId, () => {
 	invalidateRequests();
 	view.value = null;
 	rooms.value = [];
-	nextRoomOffset.value = null;
+	hasMoreRooms.value = false;
 	expandedLobby = false;
 	error.value = '';
 	actionError.value = '';
