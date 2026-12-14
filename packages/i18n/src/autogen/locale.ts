@@ -1313,6 +1313,14 @@ export interface Locale extends ILocale {
          */
         "write:following": string;
         /**
+         * 麻雀の招待と対局状況を見る
+         */
+        "read:mahjong": string;
+        /**
+         * 麻雀の部屋を作成し、対局を操作する
+         */
+        "write:mahjong": string;
+        /**
          * ダイレクトメッセージを見る
          */
         "read:messaging": string;

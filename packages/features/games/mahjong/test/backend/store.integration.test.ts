@@ -79,6 +79,25 @@ describe.skipIf(!socket)('isolated PostgreSQL mahjong transport and concurrency'
 		const reopened = await new MahjongStore(db).access('bob', created.id, 'show');
 		expect(reopened).toMatchObject({ status: 'playing', timeControl: 'unlimited', phase: { deadline: null } });
 	});
+	test('creation retries share a single room across workers and still succeed at the room limit', async () => {
+		const requestId = '938c3967-8e5a-43bd-a56b-4fea42dc01d4';
+		const api = createMahjongProcedures({ mahjong: store });
+		const context = testContext(mockDeep<MiLocalUser>({ id: 'alice', isSuspended: false, movedToUri: null }));
+		const [created, concurrent] = await Promise.all([
+			call(api.mahjongCreate, { invitees: users.slice(1), requestId }, { context }),
+			new MahjongStore(db).create('alice', users.slice(1), 'standard', requestId),
+		]);
+		expect(concurrent.id).toBe(created.id);
+		expect(created).not.toHaveProperty('createRequestId');
+		await store.create('alice', users.slice(1));
+		await store.create('alice', users.slice(1));
+		await expect(store.create('alice', users.slice(1))).rejects.toThrow('ROOM_LIMIT');
+		expect((await store.create('alice', users.slice(1), undefined, requestId)).id).toBe(created.id);
+		await expect(store.create('alice', users.slice(1), 'fast', requestId)).rejects.toThrow('INVALID_ACTION');
+		expect(await store.list('alice')).toHaveLength(3);
+		expect((await store.create('outsider', users.slice(1), undefined, requestId)).id).not.toBe(created.id);
+	});
+
 	test('independent worker instances serialize duplicate actions and recover the same private state', async () => {
 		const initial = await start();
 		const row = await db.getRepository(MiMahjongRoom).findOneByOrFail({ id: initial.id });

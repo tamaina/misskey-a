@@ -10,6 +10,7 @@ import { MiBlocking } from '@features/relationships/backend/models/Blocking.js';
 import { MiMahjongRoom } from './models/MahjongRoom.js';
 import { cancelRoom, createRoom, expireRoom, projectRoom, readyRoom, RoomError, submitRoom } from './room.js';
 import type { DataSource } from 'typeorm';
+import { defaultTimeControl } from '../shared/rules.js';
 import { roomListPageSize } from '../shared/view.schema.js';
 import type { TimeControl } from '../shared/view.schema.js';
 import type { Four } from './reply-gate.js';
@@ -17,13 +18,25 @@ import type { Four } from './reply-gate.js';
 export class MahjongStore {
 	constructor(private readonly db: DataSource) {}
 
-	async create(user: string, invitees: string[], timeControl?: TimeControl) {
+	async create(user: string, invitees: string[], timeControl?: TimeControl, requestId?: string) {
+		const createRequestId = requestId?.toLowerCase();
 		if (invitees.length !== 3) throw new RoomError('INVALID_ACTION');
 		const users: Four<string> = [user, invitees[0], invitees[1], invitees[2]];
 		if (new Set(users).size !== 4) throw new RoomError('INVALID_ACTION');
 		return this.db.transaction(async manager => {
 			// Serialize per-owner room creation, including across backend workers.
 			await manager.query('SELECT pg_advisory_xact_lock(hashtext($1))', [`mahjong:create:${user}`]);
+			const repo = manager.getRepository(MiMahjongRoom);
+			if (createRequestId) {
+				const existing = await repo.createQueryBuilder('room')
+					.where(`room."ownerId" = :user AND room.state->>'createRequestId' = :createRequestId`, { user, createRequestId })
+					.getOne();
+				if (existing) {
+					if (existing.userIds.some((id, i) => id !== users[i])
+						|| (existing.state.timeControl ?? defaultTimeControl) !== (timeControl ?? defaultTimeControl)) throw new RoomError('INVALID_ACTION');
+					return projectRoom(existing.id, existing.state, user, Date.now());
+				}
+			}
 			const local = await manager.getRepository(MiUser).countBy({ id: In([...users]), host: IsNull(), isSuspended: false, isDeleted: false });
 			if (local !== 4) throw new RoomError('INVALID_ACTION');
 			// Check only blocks involving the inviter so invitation creation cannot act as an oracle
@@ -33,10 +46,10 @@ export class MahjongStore {
 				{ blockerId: In(invitees), blockeeId: user },
 			]);
 			if (blocked) throw new RoomError('INVALID_ACTION');
-			const repo = manager.getRepository(MiMahjongRoom);
 			if (await repo.countBy({ ownerId: user, status: In(['waiting', 'playing']) }) >= 3) throw new RoomError('ROOM_LIMIT');
 			const now = Date.now();
 			const row = repo.create({ id: randomUUID(), ownerId: user, userIds: [...users], createdAt: new Date(now), updatedAt: new Date(now), status: 'waiting', state: createRoom(users, timeControl) });
+			if (createRequestId) row.state.createRequestId = createRequestId;
 			await repo.insert(row);
 			return projectRoom(row.id, row.state, user, now);
 		});

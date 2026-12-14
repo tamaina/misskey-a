@@ -17,6 +17,8 @@ export class RoomError extends Error {
 	constructor(readonly code: 'NO_SUCH_ROOM' | 'STALE_ACTION' | 'INVALID_ACTION' | 'ROOM_LIMIT') { super(code); }
 }
 export interface RoomState {
+	/** Private key for deduplicating retries of this room's creation. */
+	createRequestId?: string;
 	version: typeof ruleVersion;
 	/** Absent only in rooms persisted before configurable timing. */
 	timeControl?: TimeControl;

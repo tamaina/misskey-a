@@ -48,7 +48,7 @@ test('creating an invitation navigates through the real router to the returned r
 		await fireEvent.update(timing, 'unlimited');
 		await fireEvent.click(wrapper.getByRole('button', { name: '部屋を作る' }));
 		await waitFor(() => expect(pushed).toHaveBeenCalledWith(expect.objectContaining({ fullPath: `/mahjong/${roomId}` })));
-		expect(mocks.api).toHaveBeenCalledWith('mahjong/create', { invitees: ['bob', 'carol', 'dave'], timeControl: 'unlimited' }, undefined, expect.any(AbortSignal));
+		expect(mocks.api).toHaveBeenCalledWith('mahjong/create', { invitees: ['bob', 'carol', 'dave'], timeControl: 'unlimited', requestId: expect.any(String) }, undefined, expect.any(AbortSignal));
 	} finally {
 		router.off('push', pushed);
 		wrapper.unmount();
@@ -456,6 +456,45 @@ test('each page gets its own deadline when adding invitations', async () => {
 		expect(wrapper.getByText('準備中 · @player-60')).toBeTruthy();
 	} finally {
 		wrapper.unmount();
+		vi.useRealTimers();
+	}
+});
+
+test('creation keeps its key after a timeout and replaces it for edited inputs or after confirmed success', async () => {
+	const attempts: string[] = [];
+	for (const id of ['bob', 'carol', 'dave']) mocks.selectUser.mockResolvedValueOnce({ id, username: id });
+	mocks.api.mockImplementation((endpoint, input, _token, signal?: AbortSignal) => {
+		if (endpoint !== 'mahjong/create') return Promise.resolve([]);
+		attempts.push(input.requestId);
+		if (attempts.length === 1) return new Promise((_resolve, reject) => signal?.addEventListener('abort', () => reject(signal.reason), { once: true }));
+		if (attempts.length === 2) return Promise.reject(new Error('connection lost'));
+		return Promise.resolve({ id: 'new-room' });
+	});
+	const intl = createInternationalization({ initialLocale: 'ja-JP' });
+	await intl.ready;
+	vi.useFakeTimers();
+	const push = vi.spyOn(router, 'push').mockImplementation(() => {});
+	const wrapper = render(Page, { global: { plugins: [intl], stubs: { ...folderStubs, PageWithHeader: { template: '<main><slot /></main>' }, MkA: true } } });
+	try {
+		for (const button of wrapper.getAllByRole('button', { name: '参加者を選ぶ' })) await fireEvent.click(button);
+		const create = wrapper.getByRole('button', { name: '部屋を作る' });
+		await fireEvent.click(create);
+		await vi.advanceTimersByTimeAsync(5000);
+		await fireEvent.click(create);
+		await vi.advanceTimersByTimeAsync(0);
+		expect(attempts).toEqual([expect.any(String), attempts[0]]);
+		await fireEvent.update(wrapper.getByRole('combobox', { name: '持ち時間' }), 'unlimited');
+		await fireEvent.click(create);
+		await vi.advanceTimersByTimeAsync(0);
+		expect(attempts[2]).not.toBe(attempts[1]);
+		expect(push).toHaveBeenCalledTimes(1);
+		await fireEvent.click(create);
+		await vi.advanceTimersByTimeAsync(0);
+		expect(attempts[3]).not.toBe(attempts[2]);
+		expect(push).toHaveBeenCalledTimes(2);
+	} finally {
+		wrapper.unmount();
+		push.mockRestore();
 		vi.useRealTimers();
 	}
 });

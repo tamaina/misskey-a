@@ -51497,10 +51497,14 @@ export interface operations {
                     invitees: string[];
                     /** @enum {string} */
                     timeControl?: 'fast' | 'standard' | 'relaxed' | 'unlimited';
+                    /** Format: uuid */
+                    requestId?: string;
                 } & ({
                     invitees: string[];
                     /** @enum {string} */
                     timeControl?: 'fast' | 'standard' | 'relaxed' | 'unlimited';
+                    /** Format: uuid */
+                    requestId?: string;
                 } & unknown);
             };
         };

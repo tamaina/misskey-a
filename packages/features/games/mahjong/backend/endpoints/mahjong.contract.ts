@@ -29,7 +29,7 @@ function contract<const Name extends string>(name: Name, kind: 'read:mahjong' | 
 		.errors({ ...commonErrors, NO_SUCH_ROOM: { status: 404, data: apiErrorData }, STALE_ACTION: { status: 409, data: apiErrorData }, INVALID_ACTION: { status: 400, data: apiErrorData }, ROOM_LIMIT: { status: 400, data: apiErrorData } });
 }
 
-export const mahjongCreateContract = contract('create', 'write:mahjong', 5).input(objectInput({ invitees: v.pipe(v.array(userId), v.length(3)), timeControl: v.optional(timeControlSchema) })).output(mahjongViewSchema);
+export const mahjongCreateContract = contract('create', 'write:mahjong', 5).input(objectInput({ invitees: v.pipe(v.array(userId), v.length(3)), timeControl: v.optional(timeControlSchema), requestId: v.optional(uuid) })).output(mahjongViewSchema);
 export const mahjongRoomsContract = contract('rooms', 'read:mahjong').input(objectInput({ offset: v.optional(v.pipe(v.number(), v.integer(), v.minValue(0), v.maxValue(2_147_483_647))) })).output(v.array(v.object({ id: uuid, users: v.array(v.string()), status, createdAt: v.string() })));
 export const mahjongShowContract = contract('show', 'read:mahjong').input(objectInput({ roomId: uuid })).output(mahjongViewSchema);
 export const mahjongReadyContract = contract('ready', 'write:mahjong').input(objectInput({ roomId: uuid })).output(mahjongViewSchema);

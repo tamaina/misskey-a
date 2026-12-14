@@ -257,11 +257,19 @@ async function pick(slot: number) {
 	if (current === generation && user && !invitees.value.some((candidate, index) => index !== slot && candidate?.id === user.id)) invitees.value[slot] = user;
 }
 
+let createAttempt: { payload: string; requestId: string } | undefined;
+
 function create() {
-	void perform(signal => misskeyApi('mahjong/create', {
-		timeControl: timeControl.value,
-		invitees: invitees.value.filter((user): user is entities.UserLite => user !== null).map(user => user.id),
-	}, undefined, signal), room => router.push('/mahjong/:roomId', { params: { roomId: room.id } }));
+	void perform(signal => {
+		const timing = timeControl.value;
+		const invited = invitees.value.filter((user): user is entities.UserLite => user !== null).map(user => user.id);
+		const payload = JSON.stringify([timing, invited]);
+		if (createAttempt?.payload !== payload) createAttempt = { payload, requestId: crypto.randomUUID() };
+		return misskeyApi('mahjong/create', { timeControl: timing, invitees: invited, requestId: createAttempt.requestId }, undefined, signal);
+	}, room => {
+		createAttempt = undefined;
+		router.push('/mahjong/:roomId', { params: { roomId: room.id } });
+	});
 }
 
 function ready() { void perform(signal => misskeyApi('mahjong/ready', { roomId: props.roomId! }, undefined, signal)); }
