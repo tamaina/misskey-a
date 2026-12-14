@@ -428,3 +428,34 @@ test.each([{ count: 61, moved: 0 }, { count: 91, moved: 0 }, { count: 61, moved:
 		vi.useRealTimers();
 	}
 });
+
+test('each page gets its own deadline when adding invitations', async () => {
+	const rooms = Array.from({ length: 61 }, (_, i) => ({ id: `room-${i}`, users: [`player-${i}`], status: 'waiting' }));
+	let delay = 0;
+	mocks.api.mockImplementation(async (endpoint, input, _token, signal?: AbortSignal) => {
+		if (endpoint !== 'mahjong/rooms') return { username: input.userId };
+		if (delay) await new Promise<void>((resolve, reject) => {
+			const timer = window.setTimeout(resolve, delay);
+			signal?.addEventListener('abort', () => { window.clearTimeout(timer); reject(signal.reason); }, { once: true });
+		});
+		const offset = input?.offset ?? 0;
+		return rooms.slice(offset, offset + 30);
+	});
+	const intl = createInternationalization({ initialLocale: 'ja-JP' });
+	await intl.ready;
+	vi.useFakeTimers();
+	const wrapper = render(Page, { global: { plugins: [intl], stubs: { ...folderStubs, PageWithHeader: { template: '<main><slot /></main>' }, MkA: { props: ['to'], template: '<a :href="to"><slot /></a>' } } } });
+	try {
+		await vi.advanceTimersByTimeAsync(0);
+		await fireEvent.click(wrapper.getByRole('button', { name: 'さらに表示' }));
+		await vi.advanceTimersByTimeAsync(0);
+		expect(wrapper.getByText('準備中 · @player-59')).toBeTruthy();
+		delay = 2600;
+		await fireEvent.click(wrapper.getByRole('button', { name: 'さらに表示' }));
+		await vi.advanceTimersByTimeAsync(5200);
+		expect(wrapper.getByText('準備中 · @player-60')).toBeTruthy();
+	} finally {
+		wrapper.unmount();
+		vi.useRealTimers();
+	}
+});

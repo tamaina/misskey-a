@@ -157,16 +157,27 @@ async function refresh(roomOffset = 0) {
 	const request = new AbortController();
 	refreshRequest = request;
 	refreshing.value = true;
-	const timeout = window.setTimeout(() => request.abort(), refreshTimeoutMs);
+
+	async function fetchWithinDeadline<T>(fetch: () => Promise<T>): Promise<T> {
+		const timeout = window.setTimeout(() => request.abort(), refreshTimeoutMs);
+		try {
+			return await fetch();
+		} finally {
+			window.clearTimeout(timeout);
+		}
+	}
+
 	const current = generation;
 	try {
 		if (props.roomId) {
-			const next = await misskeyApi('mahjong/show', { roomId: props.roomId }, undefined, request.signal);
-			if (current === generation) { accept(next); void resolveNames(next.users); }
+			const roomId = props.roomId;
+			const next = await fetchWithinDeadline(() => misskeyApi('mahjong/show', { roomId }, undefined, request.signal));
+			if (current === generation && !request.signal.aborted) { accept(next); void resolveNames(next.users); }
 		} else {
 			let pageOffset: number | null = roomOffset;
 			while (pageOffset !== null) {
-				const next: RoomList = await misskeyApi('mahjong/rooms', pageOffset ? { offset: pageOffset } : undefined, undefined, request.signal);
+				const input = pageOffset ? { offset: pageOffset } : undefined;
+				const next: RoomList = await fetchWithinDeadline(() => misskeyApi('mahjong/rooms', input, undefined, request.signal));
 				if (current !== generation || request.signal.aborted) return;
 				void resolveNames(next.flatMap(room => room.users));
 				if (pageOffset === 0 && expandedLobby && next.length === roomListPageSize) {
@@ -190,7 +201,6 @@ async function refresh(roomOffset = 0) {
 	} catch {
 		if (current === generation) error.value = $locale.value.sfc.connectionError;
 	} finally {
-		window.clearTimeout(timeout);
 		if (refreshRequest === request) {
 			refreshRequest = undefined;
 			refreshing.value = false;
