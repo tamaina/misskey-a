@@ -1,5 +1,6 @@
 {
 	"baseline": "23de9f6a1e23d1b14b75a81b2821d52c3420f2ae",
+	"postBaselineKeys": ["_permissions.read:mahjong", "_permissions.write:mahjong"],
 	"promoted": [
 		"_cw.hide",
 		"_cw.show",

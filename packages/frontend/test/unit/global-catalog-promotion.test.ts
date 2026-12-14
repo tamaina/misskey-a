@@ -64,7 +64,11 @@ test.each(globalCatalogPilotOwners)('preserves all 28 translations and removes p
 		for (const key of owner.keys) {
 			const value = valueAt(locales[language], paths[key] ?? key);
 			const order = 'groupOrders' in owner ? (owner.groupOrders as Record<string, readonly string[]>)[key] : undefined;
-			const historical = order ? Object.fromEntries(order.map(part => [part, Reflect.get(value as object, part)])) : value;
+			const postBaseline = new Set(history.postBaselineKeys
+				.filter(path => path.startsWith(`${paths[key] ?? key}.`))
+				.map(path => path.slice((paths[key] ?? key).length + 1)));
+			const historical = order ? Object.fromEntries(order.map(part => [part, Reflect.get(value as object, part)]))
+				: postBaseline.size ? Object.fromEntries(Object.entries(value as Record<string, unknown>).filter(([part]) => !postBaseline.has(part))) : value;
 			expect(historical, `${owner.file}:${language}:${key}`).toEqual(before.get(language)?.[key]);
 			if (localKeys.includes(key)) {
 				expect(after.get(language), `${owner.file}:${language}:${key}`).toHaveProperty(key);
@@ -80,7 +84,7 @@ test('keeps all current permission kinds, including MCP and administrator kinds'
 	const { permissions } = await import('../../../misskey-js/src/consts.js');
 	for (const language of languages) {
 		expect(Object.keys(locales[language]._permissions)).toEqual(expect.arrayContaining([...permissions]));
-		expect(Object.keys(locales[language]._permissions)).toHaveLength(88);
+		expect(Object.keys(locales[language]._permissions)).toHaveLength(90);
 		expect(locales[language]._permissions['read:admin:stream']).toBeTruthy();
 	}
 });
