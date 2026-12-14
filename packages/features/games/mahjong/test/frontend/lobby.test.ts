@@ -4,7 +4,7 @@
  */
 
 import { fireEvent, render, waitFor } from '@testing-library/vue';
-import { nextTick } from 'vue';
+import { h, KeepAlive, nextTick, ref } from 'vue';
 import { beforeEach, expect, test, vi } from 'vitest';
 import { createInternationalization } from 'virtual:vite-vue-internationalization';
 import { Nirax } from '@features/navigation/frontend/lib/nirax.js';
@@ -132,7 +132,7 @@ test.each(['manual reconnect', 'polling'])('a stalled room refresh recovers thro
 	}
 });
 
-test.each(['unmount', 'room change'])('late create does not navigate after %s', async navigation => {
+test.each(['unmount', 'room change', 'deactivation'])('late create does not navigate after %s', async navigation => {
 	const roomId = 'created-room';
 	let complete: (value: { id: string }) => void = () => {};
 	mocks.api.mockImplementation((endpoint, input) => {
@@ -144,7 +144,12 @@ test.each(['unmount', 'room change'])('late create does not navigate after %s', 
 	const intl = createInternationalization({ initialLocale: 'ja-JP' });
 	await intl.ready;
 	const push = vi.spyOn(router, 'push');
-	const wrapper = render(Page, { global: { plugins: [intl], stubs: { ...folderStubs, PageWithHeader: { template: '<main><slot /></main>' }, MkA: true } } });
+	const active = ref(true);
+	const currentRoom = ref<string>();
+	const otherPage = { template: '<main>Another page</main>' };
+	const wrapper = render({
+		setup: () => () => h(KeepAlive, { max: 3 }, () => active.value ? h(Page, { roomId: currentRoom.value }) : h(otherPage)),
+	}, { global: { plugins: [intl], stubs: { ...folderStubs, PageWithHeader: { template: '<main><slot /></main>' }, MkA: true } } });
 	let unmounted = false;
 	try {
 		for (const button of wrapper.getAllByRole('button', { name: '参加者を選ぶ' })) await fireEvent.click(button);
@@ -153,13 +158,24 @@ test.each(['unmount', 'room change'])('late create does not navigate after %s', 
 		if (navigation === 'unmount') {
 			wrapper.unmount();
 			unmounted = true;
+		} else if (navigation === 'room change') {
+			currentRoom.value = 'other-room';
+			await nextTick();
 		} else {
-			await wrapper.rerender({ roomId: 'other-room' });
+			active.value = false;
+			await nextTick();
+			expect(wrapper.getByText('Another page')).toBeTruthy();
 		}
 		complete({ id: roomId });
 		await nextTick();
 		await nextTick();
 		expect(push).not.toHaveBeenCalled();
+		if (navigation === 'deactivation') {
+			active.value = true;
+			await nextTick();
+			expect(mocks.api.mock.calls.filter(([name]) => name === 'mahjong/rooms')).toHaveLength(2);
+			expect((wrapper.getByRole('button', { name: '部屋を作る' }) as HTMLButtonElement).disabled).toBe(false);
+		}
 	} finally {
 		if (!unmounted) wrapper.unmount();
 		push.mockRestore();
@@ -303,4 +319,52 @@ test('more rooms reveals older invitations without dropping or duplicating liste
 		expect(wrapper.getAllByText('準備中 · @bob')).toHaveLength(30);
 		expect(wrapper.queryByRole('button', { name: 'さらに表示' })).toBeNull();
 	} finally { wrapper.unmount(); }
+});
+
+test('the room limit stays visible after a successful list refresh until dismissed', async () => {
+	mocks.api.mockImplementation(endpoint => endpoint === 'mahjong/create' ? Promise.reject({ code: 'ROOM_LIMIT' }) : Promise.resolve([]));
+	for (const id of ['bob', 'carol', 'dave']) mocks.selectUser.mockResolvedValueOnce({ id, username: id });
+	const intl = createInternationalization({ initialLocale: 'ja-JP' });
+	await intl.ready;
+	const wrapper = render(Page, { global: { plugins: [intl], stubs: { ...folderStubs, PageWithHeader: { template: '<main><slot /></main>' }, MkA: true } } });
+	try {
+		for (const button of wrapper.getAllByRole('button', { name: '参加者を選ぶ' })) await fireEvent.click(button);
+		await fireEvent.click(wrapper.getByRole('button', { name: '部屋を作る' }));
+		await nextTick();
+		await nextTick();
+		expect(mocks.api.mock.calls.map(([name]) => name)).toEqual(['mahjong/rooms', 'mahjong/create', 'mahjong/rooms']);
+		expect(wrapper.getByRole('alert').textContent).toContain('3部屋まで');
+		expect(wrapper.getByRole('alert').textContent).toContain('既存の部屋を閉じて');
+		await fireEvent.click(wrapper.getByRole('button', { name: '閉じる' }));
+		expect(wrapper.queryByRole('alert')).toBeNull();
+	} finally { wrapper.unmount(); }
+});
+
+test('expanded room lists keep polling for new invitations and status changes without losing history', async () => {
+	const first = Array.from({ length: 30 }, (_, i) => ({ id: String(i), users: ['bob'], status: 'waiting' }));
+	mocks.api.mockImplementation(async (endpoint, input) => endpoint === 'mahjong/rooms'
+		? (input?.offset ? [{ id: 'older', users: ['carol'], status: 'waiting' }] : first.slice(0, 30))
+		: { username: input.userId });
+	const intl = createInternationalization({ initialLocale: 'ja-JP' });
+	await intl.ready;
+	vi.useFakeTimers();
+	const wrapper = render(Page, { global: { plugins: [intl], stubs: { ...folderStubs, PageWithHeader: { template: '<main><slot /></main>' }, MkA: { template: '<a><slot /></a>' } } } });
+	try {
+		await vi.advanceTimersByTimeAsync(0);
+		await fireEvent.click(wrapper.getByRole('button', { name: 'さらに表示' }));
+		await vi.advanceTimersByTimeAsync(0);
+		expect(wrapper.getByText('準備中 · @carol')).toBeTruthy();
+		first[0] = { ...first[0], status: 'playing' };
+		first.unshift({ id: 'new', users: ['dave'], status: 'waiting' });
+		await vi.advanceTimersByTimeAsync(4000);
+		expect(wrapper.getByText('準備中 · @dave')).toBeTruthy();
+		expect(wrapper.getByText('対局中 · @bob')).toBeTruthy();
+		expect(wrapper.getAllByText('準備中 · @bob')).toHaveLength(29);
+		expect(wrapper.getByText('準備中 · @carol')).toBeTruthy();
+		expect(wrapper.queryByRole('button', { name: 'さらに表示' })).toBeNull();
+		expect(mocks.api.mock.calls.filter(([name, input]) => name === 'mahjong/rooms' && input?.offset)).toHaveLength(1);
+	} finally {
+		wrapper.unmount();
+		vi.useRealTimers();
+	}
 });

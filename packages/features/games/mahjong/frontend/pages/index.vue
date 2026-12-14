@@ -8,6 +8,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 		<div class="_gaps">
 			<header v-if="!roomId"><h1>{{ $locale.sfc.title }}</h1><p>{{ $locale.sfc.description }}</p></header>
 			<p v-if="error" role="alert" :class="$style.error">{{ error }} <button type="button" class="_textButton" @click="refresh()">{{ $locale.sfc.retry }}</button></p>
+			<p v-if="actionError" role="alert" :class="$style.error">{{ actionError }} <button type="button" class="_textButton" @click="actionError = ''">{{ $locale.sfc.dismiss }}</button></p>
 			<nav v-if="roomId" :class="$style.roomNav">
 				<MkA to="/mahjong"><i class="ti ti-arrow-left" aria-hidden="true"></i> {{ $locale.sfc.roomList }}</MkA>
 				<a v-if="isZen" :href="roomPath">{{ $locale.sfc.normalView }}</a>
@@ -63,7 +64,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 </PageWithHeader>
 </template>
 <script setup lang="ts">
-import { computed, ref, watch, onBeforeUnmount } from 'vue';
+import { computed, ref, watch, onActivated, onBeforeUnmount, onDeactivated } from 'vue';
 import { $i } from '@features/auth/frontend/i.js';
 import { misskeyApi } from '@features/api/frontend/utility/misskey-api.js';
 import { useInterval } from '@features/ui/frontend/shared/use-interval.js';
@@ -93,6 +94,7 @@ const refreshing = ref(false);
 const nextRoomOffset = ref<number | null>(null);
 let expandedLobby = false;
 const error = ref('');
+const actionError = ref('');
 const clock = ref(Date.now());
 const offset = ref(0);
 const timeControl = ref<TimeControl>(defaultTimeControl);
@@ -127,7 +129,7 @@ const mutationTimeoutMs = 5000;
 let mutationRequest: AbortController | undefined;
 let refreshRequest: AbortController | undefined;
 let generation = 0;
-let disposed = false;
+let inactive = false;
 
 function accept(next: MahjongView) {
 	if (next.id !== props.roomId || (view.value && next.revision < view.value.revision)) return;
@@ -150,7 +152,7 @@ function stopRefresh() {
 }
 
 async function refresh(roomOffset = 0) {
-	if (refreshRequest || busy.value || disposed) return;
+	if (refreshRequest || busy.value || inactive) return;
 	const request = new AbortController();
 	refreshRequest = request;
 	refreshing.value = true;
@@ -163,10 +165,16 @@ async function refresh(roomOffset = 0) {
 		} else {
 			const next = await misskeyApi('mahjong/rooms', roomOffset ? { offset: roomOffset } : undefined, undefined, request.signal);
 			if (current === generation) {
-				const previous = roomOffset ? rooms.value : [];
-				rooms.value = [...new Map([...previous, ...next].map(room => [room.id, room])).values()];
-				nextRoomOffset.value = next.length === roomListPageSize ? roomOffset + roomListPageSize : null;
-				expandedLobby = roomOffset > 0;
+				if (roomOffset === 0 && expandedLobby && next.length === roomListPageSize) {
+					// Poll only the head, keeping displaced rows, loaded history and its pagination cursor.
+					const updated = new Set(next.map(room => room.id));
+					rooms.value = [...next, ...rooms.value.filter(room => !updated.has(room.id))];
+				} else {
+					const previous = roomOffset ? rooms.value : [];
+					rooms.value = [...new Map([...previous, ...next].map(room => [room.id, room])).values()];
+					nextRoomOffset.value = next.length === roomListPageSize ? roomOffset + roomListPageSize : null;
+					expandedLobby = roomOffset > 0;
+				}
 				void resolveNames(next.flatMap(room => room.users));
 			}
 		}
@@ -193,7 +201,7 @@ function stopMutation() {
 }
 
 async function perform(fn: (signal: AbortSignal) => Promise<MahjongView>, onSuccess = accept) {
-	if (busy.value || disposed) return;
+	if (busy.value || inactive) return;
 	const current = generation;
 	const request = new AbortController();
 	stopRefresh();
@@ -203,11 +211,15 @@ async function perform(fn: (signal: AbortSignal) => Promise<MahjongView>, onSucc
 	try {
 		const next = await fn(request.signal);
 		if (current === generation && !request.signal.aborted) {
+			actionError.value = '';
 			onSuccess(next);
-			error.value = '';
 		}
-	} catch {
-		if (current === generation) error.value = $locale.value.sfc.actionError;
+	} catch (err) {
+		if (current === generation) {
+			actionError.value = typeof err === 'object' && err !== null && 'code' in err && err.code === 'ROOM_LIMIT'
+				? $locale.value.sfc.roomLimit
+				: $locale.value.sfc.actionError;
+		}
 	} finally {
 		window.clearTimeout(timeout);
 		if (mutationRequest === request) {
@@ -220,8 +232,9 @@ async function perform(fn: (signal: AbortSignal) => Promise<MahjongView>, onSucc
 }
 
 async function pick(slot: number) {
+	const current = generation;
 	const user = await os.selectUser({ includeSelf: false, localOnly: true });
-	if (user && !invitees.value.some((candidate, index) => index !== slot && candidate?.id === user.id)) invitees.value[slot] = user;
+	if (current === generation && user && !invitees.value.some((candidate, index) => index !== slot && candidate?.id === user.id)) invitees.value[slot] = user;
 }
 
 function create() {
@@ -238,7 +251,7 @@ function cancel() {
 }
 
 async function abort() {
-	if (busy.value || confirmingAbort.value || disposed) return;
+	if (busy.value || confirmingAbort.value || inactive) return;
 	const roomId = props.roomId;
 	const current = generation;
 	confirmingAbort.value = true;
@@ -248,7 +261,7 @@ async function abort() {
 			void perform(signal => misskeyApi('mahjong/cancel', { roomId, expectedStatus: 'playing' }, undefined, signal));
 		}
 	} finally {
-		confirmingAbort.value = false;
+		if (current === generation) confirmingAbort.value = false;
 	}
 }
 
@@ -259,24 +272,41 @@ function submit(actionId: string) {
 	void perform(signal => misskeyApi('mahjong/submit', { roomId: props.roomId!, phaseId, actionId, requestId }, undefined, signal));
 }
 
-watch(() => props.roomId, () => {
+function invalidateRequests() {
 	generation++;
 	stopRefresh();
 	stopMutation();
+	confirmingAbort.value = false;
+}
+
+function deactivate() {
+	inactive = true;
+	invalidateRequests();
+}
+
+watch(() => props.roomId, () => {
+	invalidateRequests();
 	view.value = null;
 	rooms.value = [];
 	nextRoomOffset.value = null;
 	expandedLobby = false;
 	error.value = '';
+	actionError.value = '';
 	void refresh();
 }, { immediate: true });
-onBeforeUnmount(() => { disposed = true; generation++; stopRefresh(); stopMutation(); });
-useInterval(() => { if (props.roomId || !expandedLobby) void refresh(); }, 2000, { immediate: false, afterMounted: true });
+onBeforeUnmount(deactivate);
+onDeactivated(deactivate);
+onActivated(() => {
+	if (!inactive) return;
+	inactive = false;
+	void refresh();
+});
+useInterval(() => { void refresh(); }, 2000, { immediate: false, afterMounted: true });
 useInterval(() => { clock.value = Date.now(); }, 250, { immediate: true, afterMounted: true });
 definePage(() => ({ title: $locale.value.sfc.title, icon: 'ti ti-cards' }));
 </script>
 <locale locale="ja-JP" lang="json">
-{"title":"麻雀","roomList":"部屋一覧","popOut":"別ウィンドウで開く","normalView":"通常表示に戻る","description":"同じサーバーの4人で遊ぶ招待制の東南戦。観戦・牌譜の公開はありません。","rulesTitle":"対局ルールを確認","timeouts":"時間切れはツモ切り（不可なら最後の合法牌）、反応は見送り、局結果は自動で次へ進みます。全員切断時は次の接続で処理します。","timeControl":"持ち時間","fast":"速め","standard":"標準","relaxed":"ゆっくり","unlimited":"制限なし","discardTime":"打牌","reactionTime":"反応","resultTime":"局結果","seconds":"秒","points":"25,000点持ち・30,000点返し、ウマ20/10/-10/-20。同点は起家に近い順。ランキングへの反映はありません。","invite":"3人を招待","select":"参加者を選ぶ","create":"部屋を作る","rooms":"参加中・招待された部屋","noRooms":"招待された部屋はまだありません。","loadMoreRooms":"さらに表示","waiting":"準備中","playing":"対局中","ended":"終了","cancelled":"取り消し・中断","consent":"上のルールと時間切れ方針を確認して、全員が準備完了すると開始します。","ready":"準備完了","notReady":"確認待ち","agree":"確認して準備完了","decline":"辞退して部屋を閉じる","loading":"読み込み中…","retry":"再接続","connectionError":"部屋を取得できません。招待と接続状態を確認してください。","actionError":"操作の結果を確認できませんでした。最新の状態を取得します。","abort":"対局を中断する","abortPolicy":"参加者は誰でも対局全体を中断できます。中断すると全員の操作が終了し、再開や勝敗の確定は行いません。","abortConfirm":"他の3人も含めてこの対局を終了します。元の対局は再開できません。勝敗は付かず、新しい部屋を作れます。中断しますか？","cancelledNotice":"この部屋は参加者により取り消し・中断されました。再開はできません。新しい部屋で対局してください。"}
+{"title":"麻雀","roomList":"部屋一覧","popOut":"別ウィンドウで開く","normalView":"通常表示に戻る","description":"同じサーバーの4人で遊ぶ招待制の東南戦。観戦・牌譜の公開はありません。","rulesTitle":"対局ルールを確認","timeouts":"時間切れはツモ切り（不可なら最後の合法牌）、反応は見送り、局結果は自動で次へ進みます。全員切断時は次の接続で処理します。","timeControl":"持ち時間","fast":"速め","standard":"標準","relaxed":"ゆっくり","unlimited":"制限なし","discardTime":"打牌","reactionTime":"反応","resultTime":"局結果","seconds":"秒","points":"25,000点持ち・30,000点返し、ウマ20/10/-10/-20。同点は起家に近い順。ランキングへの反映はありません。","invite":"3人を招待","select":"参加者を選ぶ","create":"部屋を作る","rooms":"参加中・招待された部屋","noRooms":"招待された部屋はまだありません。","loadMoreRooms":"さらに表示","waiting":"準備中","playing":"対局中","ended":"終了","cancelled":"取り消し・中断","consent":"上のルールと時間切れ方針を確認して、全員が準備完了すると開始します。","ready":"準備完了","notReady":"確認待ち","agree":"確認して準備完了","decline":"辞退して部屋を閉じる","loading":"読み込み中…","retry":"再接続","connectionError":"部屋を取得できません。招待と接続状態を確認してください。","dismiss":"閉じる","roomLimit":"同時に作成できるのは3部屋までです。既存の部屋を閉じてから、もう一度お試しください。","actionError":"操作の結果を確認できませんでした。最新の状態を確認してください。","abort":"対局を中断する","abortPolicy":"参加者は誰でも対局全体を中断できます。中断すると全員の操作が終了し、再開や勝敗の確定は行いません。","abortConfirm":"他の3人も含めてこの対局を終了します。元の対局は再開できません。勝敗は付かず、新しい部屋を作れます。中断しますか？","cancelledNotice":"この部屋は参加者により取り消し・中断されました。再開はできません。新しい部屋で対局してください。"}
 </locale>
 <style module>
 .roomNav { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 4px 12px; font-size: .9em; }
