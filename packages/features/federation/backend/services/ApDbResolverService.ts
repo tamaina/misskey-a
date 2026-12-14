@@ -41,7 +41,7 @@ export type UriParseResult = {
 
 @Injectable()
 export class ApDbResolverService implements OnApplicationShutdown {
-	private publicKeyByUserIdCache: MemoryKVCache<MiUserPublickey[] | null>;
+	private publicKeyByUserIdCache: MemoryKVCache<MiUserPublickey[]>;
 	private logger: Logger;
 
 	constructor(
@@ -65,7 +65,8 @@ export class ApDbResolverService implements OnApplicationShutdown {
 		private apLoggerService: ApLoggerService,
 		private utilityService: UtilityService,
 	) {
-		this.publicKeyByUserIdCache = new MemoryKVCache<MiUserPublickey[] | null>(1000 * 60 * 60 * 12); // 12h
+		// 存在しない鍵はキャッシュしない
+		this.publicKeyByUserIdCache = new MemoryKVCache<MiUserPublickey[]>(1000 * 60 * 60 * 12); // 12h
 		this.logger = this.apLoggerService.logger.createSubLogger('db-resolver');
 		this.redisForSub.on('message', this.onMessage);
 	}
@@ -301,11 +302,13 @@ export class ApDbResolverService implements OnApplicationShutdown {
 
 	@bindThis
 	public async getPublicKeyByUserId(userId: MiUser['id']): Promise<MiUserPublickey[] | null> {
-		return await this.publicKeyByUserIdCache.fetch(
+		return (await this.publicKeyByUserIdCache.fetchMaybe(
 			userId,
-			() => this.userPublickeysRepository.find({ where: { userId } }),
-			v => v != null,
-		);
+			async () => {
+				const keys = await this.userPublickeysRepository.find({ where: { userId } });
+				return keys.length > 0 ? keys : undefined;
+			},
+		)) ?? null;
 	}
 
 	@bindThis

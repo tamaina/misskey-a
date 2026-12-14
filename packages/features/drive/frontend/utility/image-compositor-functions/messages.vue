@@ -765,6 +765,9 @@ SPDX-License-Identifier: AGPL-3.0-only
 			"seed": "シード値",
 			"size": "サイズ",
 			"strength": "強さ",
+			"radius": "半径",
+			"threshold": "閾値",
+			"additiveBlend": "加算合成",
 			"zoomLinesMaskSize": "中心径",
 			"zoomLinesOutlineThickness": "線の影の太さ"
 		},
@@ -780,6 +783,8 @@ SPDX-License-Identifier: AGPL-3.0-only
 			"fill": "塗りつぶし",
 			"glitch": "グリッチ",
 			"grayscale": "白黒",
+			"vignette": "ビネット",
+			"bloom": "ブルーム",
 			"invert": "色の反転",
 			"mirror": "ミラー",
 			"pixelate": "モザイク",

@@ -179,6 +179,7 @@ import * as os from '@features/ui/frontend/os.js';
 import { ensureSignin } from '@features/auth/frontend/i.js';
 import { langmap } from '@features/web/frontend/utility/langmap.js';
 import { definePage } from '@features/navigation/frontend/page.js';
+import { canSaveProfileFields, normalizeProfileFields } from '@features/users/shared/profile-fields.js';
 import { claimAchievement } from '@features/users/frontend/utility/achievements.js';
 import { store } from '@features/preferences/frontend/store.js';
 import MkInfo from '@features/ui/frontend/components/MkInfo.vue';
@@ -233,10 +234,14 @@ function deleteField(itemId: string) {
 	fields.value = fields.value.filter(f => f.id !== itemId);
 }
 
-function saveFields() {
-	os.apiWithDialog('i/update', {
-		fields: fields.value.filter(field => field.name !== '' && field.value !== '').map(field => ({ name: field.name, value: field.value })),
-	});
+async function saveFields() {
+	const profileFields = normalizeProfileFields(fields.value);
+	if (!canSaveProfileFields(profileFields, $i.fields)) {
+		await os.alert({ type: 'warning', text: $locale.value.sfc.metadataFieldLength });
+		return;
+	}
+	const updated = await os.apiWithDialog('i/update', { fields: profileFields });
+	updateCurrentAccountPartial({ fields: updated.fields });
 }
 
 function save() {
@@ -939,7 +944,9 @@ definePage(() => ({
 	"flagAsCatDescription": "Miaoo mia miao mi miao?",
 	"flagAsBot": "Io sono un robot",
 	"flagAsBotDescription": "Attiva questo campo se il profilo esegue principalmente operazioni automatiche. L'attivazione segnala agli altri sviluppatori come comportarsi per evitare catene d’interazione infinite con altri bot. I sistemi interni di Misskey si adegueranno al fine di trattare questo profilo come bot.",
-	"qr": "QR Code"
+	"qr": "QR Code",
+	"cannotSelectSensitiveMedia": "Impossibile selezionare il media esplicito",
+	"cannotSelectSensitiveMediaDescription": "Se si ottiene questo errore senza aver contrassegnato il contenuto come sensibile, il file potrebbe essere stato automaticamente classificato come tale.\nConsiderando il regolamento del server, valutare se rimuovere l'attributo \"contenuto esplicito\" e riprovare."
 }
 </locale>
 
@@ -968,6 +975,7 @@ definePage(() => ({
 	"metadataLabel": "ラベル",
 	"metadataContent": "内容",
 	"metadataDescription": "プロフィールに表として追加情報を表示することができます。",
+	"metadataFieldLength": "追加・変更する項目は、ラベルを256文字以内、内容を1500文字以内にしてください。",
 	"followedMessage": "フォローされた時のメッセージ",
 	"followedMessageDescription": "フォローされた時に相手に表示する短いメッセージを設定できます。",
 	"followedMessageDescriptionForLockedAccount": "フォローを承認制にしている場合、フォローリクエストを許可した時に表示されます。",

@@ -109,6 +109,8 @@ globalThis.addEventListener('fetch', ev => {
 	}
 
 	//#region others
+	if (ev.request.method !== 'GET') return;
+
 	let isHTMLRequest = false;
 	if (ev.request.headers.get('sec-fetch-dest') === 'document') {
 		isHTMLRequest = true;

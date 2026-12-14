@@ -292,7 +292,7 @@ tests remain package integration tests. Single-owner tests can move separately
 using that same central runner and type resolution.
 
 This completes the approved backend implementation placement, not the whole
-architecture migration. Remaining VVI work and legacy i18n/frontend-builder
+architecture migration. Remaining VVI work and legacy i18n
 retirement are still separate work, as is the fallback asset defect above.
 
 ### Proposed test placement by behavior owner

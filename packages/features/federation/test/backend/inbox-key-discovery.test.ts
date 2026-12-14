@@ -21,7 +21,7 @@ import type { MiUserPublickey } from '../../backend/models/UserPublickey.js';
 import type { MiRemoteUser } from '@features/users/backend/models/User.js';
 
 const uri = 'https://sender.example/users/alice';
-const logger = { debug: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn() };
+const logger = { isLevelEnabled: vi.fn(() => false), debug: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn() };
 
 function resolverFixture(age: number, keyPresentAfterFetch = true, discoveredKeyPem = 'ed') {
 	const user = mock<MiRemoteUser>({ id: 'alice', uri, host: 'sender.example', isDeleted: false, lastFetchedAt: new Date(Date.now() - age) });
@@ -36,7 +36,7 @@ function resolverFixture(age: number, keyPresentAfterFetch = true, discoveredKey
 		utilityService: { punyHost: (value: string) => new URL(value).hostname },
 		apPersonService: { resolvePerson: resolve, fetchPersonWithRenewal: renew },
 		userPublickeysRepository: { find: async () => keys },
-		publicKeyByUserIdCache: { fetch: async () => keys, getRaw: () => ({ date: Date.now() }), delete: vi.fn() },
+		publicKeyByUserIdCache: { fetchMaybe: async () => keys, getRaw: () => ({ date: Date.now() }), delete: vi.fn() },
 	}) as ApDbResolverService;
 	return { service, renew, resolve, user };
 }

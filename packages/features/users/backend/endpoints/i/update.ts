@@ -6,8 +6,10 @@
 import { createApiProcedure } from '@features/api/backend/transport/api-procedure.js';
 import RE2 from 're2';
 import * as mfm from 'mfm-js';
-import * as htmlParser from 'node-html-parser';
-import { extractCustomEmojisFromMfm } from '@features/emojis/backend/utility/extract-custom-emojis-from-mfm.js';
+import { parseUntrustedHtml } from '@features/markup/backend/utility/parse-untrusted-html.js';
+import { extractCustomEmojisFromMfm, extractCustomEmojisFromProfileFields } from '@features/emojis/backend/utility/extract-custom-emojis-from-mfm.js';
+import { MAX_USER_EMOJIS } from '../../user-validation.schema.js';
+import { canSaveProfileFields, normalizeProfileFields } from '../../../shared/profile-fields.js';
 import { extractHashtags } from '@features/discovery/backend/utility/extract-hashtags.js';
 import * as Acct from '@features/federation/backend/utility/acct.js';
 import { normalizeTag } from '@features/discovery/backend/utility/normalize-tag.js';
@@ -267,11 +269,15 @@ export function createIUpdateProcedure(deps: IUpdateDependencies) {
 		}
 
 		if (ps.fields) {
-			profileUpdates.fields = ps.fields
-				.filter(x => typeof x.name === 'string' && x.name.trim() !== '' && typeof x.value === 'string' && x.value.trim() !== '')
-				.map(x => {
-					return { name: x.name.trim(), value: x.value.trim() };
+			const fields = normalizeProfileFields(ps.fields);
+			if (!canSaveProfileFields(fields, profile.fields)) {
+				throw apiError({
+					code: 'INVALID_PARAM',
+					message: 'New or changed profile fields must have a name of at most 256 characters and a value of at most 1500 characters.',
+					id: '3d81ceae-475f-4600-b2a8-2bc116157532',
 				});
+			}
+			profileUpdates.fields = fields;
 		}
 
 		if (ps.alsoKnownAs) {
@@ -335,21 +341,14 @@ export function createIUpdateProcedure(deps: IUpdateDependencies) {
 			tags = extractHashtags(tokens).map(tag => normalizeTag(tag)).splice(0, 32);
 		}
 
-		for (const field of newFields) {
-			const nameTokens = mfm.parseSimple(field.name);
-			const valueTokens = mfm.parseSimple(field.value);
-			emojis = emojis.concat([
-				...extractCustomEmojisFromMfm(nameTokens),
-				...extractCustomEmojisFromMfm(valueTokens),
-			]);
-		}
+		emojis = emojis.concat(extractCustomEmojisFromProfileFields(newFields));
 
 		if (newFollowedMessage != null) {
 			const tokens = mfm.parse(newFollowedMessage);
 			emojis = emojis.concat(extractCustomEmojisFromMfm(tokens));
 		}
 
-		updates.emojis = emojis;
+		updates.emojis = [...new Set(emojis)].slice(0, MAX_USER_EMOJIS);
 		updates.tags = tags;
 
 		// ハッシュタグ更新
@@ -399,7 +398,7 @@ export function createIUpdateProcedure(deps: IUpdateDependencies) {
 		try {
 			const html = await deps.httpRequestService.getHtml(url);
 
-			const doc = htmlParser.parse(html);
+			const doc = parseUntrustedHtml(html);
 
 			const myLink = `${deps.config.url}/@${user.username}`;
 

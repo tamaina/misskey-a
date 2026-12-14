@@ -157,6 +157,7 @@ import { deviceKind } from '@features/ui/frontend/utility/device-kind.js';
 import MkPagingButtons from '@features/ui/frontend/components/MkPagingButtons.vue';
 import MkSortOrderEditor from '@features/preferences/frontend/components/MkSortOrderEditor.vue';
 import { useLoading } from '@features/ui/frontend/composables/use-loading.js';
+import { getProxiedImageUrl } from '@features/drive/frontend/utility/media-proxy.js';
 import type { SortOrder } from '@features/preferences/frontend/components/MkSortOrderEditor.define.js';
 import type { GridSetting } from '@features/ui/frontend/components/grid/grid.js';
 import type { GridCellValueChangeEvent, GridEvent } from '@features/ui/frontend/components/grid/grid-event.js';
@@ -383,7 +384,9 @@ async function refreshCustomEmojis() {
 	gridItems.value = customEmojis.value.map(it => ({
 		checked: false,
 		id: it.id,
-		url: it.publicUrl,
+		// リモートのURLを管理者のブラウザから直接読み込ませないよう、メディアプロキシを経由する
+		// (生のURLは publicUrl 列で確認できる)
+		url: getProxiedImageUrl(it.publicUrl, 'emoji'),
 		name: it.name,
 		license: it.license,
 		host: it.host!,

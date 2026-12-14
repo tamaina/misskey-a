@@ -8,7 +8,7 @@ import { URL } from 'node:url';
 import { Inject, Injectable } from '@nestjs/common';
 import tinycolor from 'tinycolor2';
 import * as Redis from 'ioredis';
-import * as htmlParser from 'node-html-parser';
+import type * as htmlParser from 'node-html-parser';
 import type { MiInstance } from '../models/Instance.js';
 import type { Logger } from '@features/runtime/backend/logging/logger.js';
 import { DI } from '@/di-symbols.js';
@@ -16,6 +16,7 @@ import { LoggerService } from '@features/runtime/backend/services/LoggerService.
 import { HttpRequestService } from '@features/runtime/backend/services/HttpRequestService.js';
 import { bindThis } from '@features/runtime/backend/decorators.js';
 import { FederatedInstanceService } from './FederatedInstanceService.js';
+import { parseUntrustedHtml } from '@features/markup/backend/utility/parse-untrusted-html.js';
 
 type NodeInfo = {
 	openRegistrations?: unknown;
@@ -190,7 +191,7 @@ export class FetchInstanceMetadataService {
 
 		const html = await this.httpRequestService.getHtml(url);
 
-		const doc = htmlParser.parse(html);
+		const doc = parseUntrustedHtml(html);
 
 		return doc;
 	}

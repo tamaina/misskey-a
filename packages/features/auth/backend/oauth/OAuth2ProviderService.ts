@@ -14,7 +14,7 @@ import type { CredentialIssuanceAuthorization } from '../credential-issuance.js'
 import type { SudoIdentity } from '../sudo.js';
 import dns from 'node:dns/promises';
 import { Inject, Injectable, OnApplicationShutdown } from '@nestjs/common';
-import * as htmlParser from 'node-html-parser';
+import type * as htmlParser from 'node-html-parser';
 import httpLinkHeader from 'http-link-header';
 import ipaddr from 'ipaddr.js';
 import fastifyCors from '@fastify/cors';
@@ -29,6 +29,7 @@ import { RoleService } from '@features/roles/backend/services/RoleService.js';
 import { LoggerService } from '@features/runtime/backend/services/LoggerService.js';
 import { Logger } from '@features/runtime/backend/logging/logger.js';
 import { StatusError } from '@features/runtime/backend/http/status-error.js';
+import { parseUntrustedHtml, UNTRUSTED_HTML_MAX_LENGTH } from '@features/markup/backend/utility/parse-untrusted-html.js';
 import { HtmlTemplateService } from '@features/web/backend/http/HtmlTemplateService.js';
 import { OAuthPage } from '@features/auth/backend/templates/oauth.js';
 import { DI } from '@/di-symbols.js';
@@ -215,7 +216,9 @@ function parseMicroformats(doc: htmlParser.HTMLElement, baseUrl: string, id: str
 
 async function discoverClientInformation(logger: Logger, httpRequestService: HttpRequestService, id: string, metadataFetcher?: typeof fetchOAuthClientMetadata, requireCimd = false): Promise<ClientInformation> {
 	try {
-		const res = await (metadataFetcher ? metadataFetcher(id) : httpRequestService.send(id));
+		const res = await (metadataFetcher ? metadataFetcher(id) : httpRequestService.send(id, {
+			size: UNTRUSTED_HTML_MAX_LENGTH,
+		}));
 
 		const redirectUris: string[] = [];
 		let name = id;
@@ -316,7 +319,7 @@ async function discoverClientInformation(logger: Logger, httpRequestService: Htt
 			// and if there is an [h-app] with a url property matching the client_id URL,
 			// then it should use the name and icon and display them on the authorization prompt."
 			const text = await res.text();
-			const doc = htmlParser.parse(`<div>${text}</div>`);
+			const doc = parseUntrustedHtml(`<div>${text}</div>`);
 
 			redirectUris.push(...[...doc.querySelectorAll('link[rel=redirect_uri][href]')].map(el => el.attributes.href));
 

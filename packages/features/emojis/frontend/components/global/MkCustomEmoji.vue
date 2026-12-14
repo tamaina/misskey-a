@@ -39,7 +39,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 <script lang="ts" setup>
 import { useLocale } from 'virtual:vite-vue-internationalization';
 import { computed, defineAsyncComponent, inject, ref, watch } from 'vue';
-import { normalizeCustomEmojiName, isLocalCustomEmojiName, getCustomEmojiImagePath } from '@features/emojis/frontend/shared/emoji-name.js';
+import { normalizeCustomEmojiName, isLocalCustomEmojiName, getCustomEmojiImagePath, isCustomEmojiImagePath } from '@features/emojis/frontend/shared/emoji-name.js';
 import { getProxiedImageUrl, getStaticImageUrl } from '@features/drive/frontend/utility/media-proxy.js';
 import { customEmojisMap } from '@features/emojis/frontend/custom-emojis.js';
 import * as os from '@features/ui/frontend/os.js';
@@ -92,7 +92,7 @@ const url = computed(() => {
 	if (rawUrl.value == null) return undefined;
 
 	const proxied =
-		(rawUrl.value.startsWith('/emoji/') || (props.useOriginalSize && isLocal.value))
+		(isCustomEmojiImagePath(rawUrl.value) || (props.useOriginalSize && isLocal.value))
 			? rawUrl.value
 			: getProxiedImageUrl(
 				rawUrl.value,

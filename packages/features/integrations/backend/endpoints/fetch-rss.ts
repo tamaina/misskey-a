@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 import Parser from 'rss-parser';
-import { HttpRequestService } from '../../../runtime/backend/services/HttpRequestService.js';
+import { discardResponseBody, HttpRequestService } from '../../../runtime/backend/services/HttpRequestService.js';
 import { apiError } from '../../../api/backend/transport/orpc-error.js';
 import type { MiLocalUser } from '../../../users/backend/models/User.js';
 import * as v from 'valibot';
@@ -52,6 +52,7 @@ export function createFetchRssProcedure(deps: FetchRssDependencies) {
 		});
 		const finalUrl = new URL(res.url);
 		if (finalUrl.protocol !== 'http:' && finalUrl.protocol !== 'https:') {
+			discardResponseBody(res);
 			throw new Error('Invalid final URL protocol');
 		}
 		const text = await res.text();

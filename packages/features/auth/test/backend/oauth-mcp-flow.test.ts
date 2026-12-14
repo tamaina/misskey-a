@@ -337,7 +337,7 @@ describe.skipIf(!socket)('synthetic OAuth discovery through native MCP (isolated
 		s.httpServices[0].send.mockResolvedValue(new MetadataResponse(JSON.stringify({ client_id: legacyClient, client_uri: legacyClient, client_name: 'Legacy root client', redirect_uris: [redirectUri], ...authFields }), { url: legacyClient, headers: { 'content-type': 'application/json' } } as ResponseInit & { url: string }));
 		const flow = await s.grant({ client_id: legacyClient, resource: '', scope: 'read:account' });
 		expect(s.providers[0].fetchClientMetadata).not.toHaveBeenCalled();
-		expect(s.httpServices[0].send).toHaveBeenCalledWith(legacyClient);
+		expect(s.httpServices[0].send).toHaveBeenCalledWith(legacyClient, { size: 1024 * 1024 });
 		const response = await s.app.inject({ method: 'POST', url: '/oauth/token', payload: { grant_type: 'authorization_code', client_id: legacyClient, client_secret: '', redirect_uri: redirectUri, code: flow.code, code_verifier: flow.codeVerifier } });
 		expect(response.statusCode).toBe(200); expect(response.json().scope).toBe('read:account');
 	});

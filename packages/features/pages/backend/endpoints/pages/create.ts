@@ -55,6 +55,12 @@ export function createPagesCreateProcedure(deps: PagesCreateDependencies) {
 				if (err instanceof IdentifiableError && err.id === '1a79e38e-3d83-4423-845b-a9d83ff93b61') {
 					throw apiError(pagesCreateErrors.nameAlreadyExists);
 				}
+				if (err instanceof IdentifiableError && err.id === '95fdfd37-1495-4d58-818b-eccec274f999') {
+					throw apiError(pagesCreateErrors.tooManyBlocks);
+				}
+				if (err instanceof IdentifiableError && err.id === 'd5d17424-9781-4cdc-976e-0768d78d1c96') {
+					throw apiError(pagesCreateErrors.invalidContent);
+				}
 				throw err;
 			}
 		});

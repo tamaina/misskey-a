@@ -101,6 +101,7 @@ function fixture(length: number) {
 		noteCreateService: { checkProhibitedWordsContain: () => false, create: created },
 	}) as ApNoteService;
 	const inbox = Object.assign(Object.create(ApInboxService.prototype), {
+		staleActorRefreshes: new Set<string>(),
 		logger, utilityService: utility, apResolverService: factory, apNoteService: note,
 		userEntityService: { isSuspendedEither: () => false },
 	}) as ApInboxService;

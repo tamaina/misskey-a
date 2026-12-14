@@ -4,7 +4,17 @@ SPDX-License-Identifier: AGPL-3.0-only
 -->
 
 <template>
-<div :class="[hide ? $style.hidden : $style.visible, (image.isSensitive && prefer.s.highlightSensitiveMedia) && $style.sensitive]" @click="onClick" @contextmenu.stop="onContextmenu">
+<div
+	ref="rootEl"
+	tabindex="-1"
+	:class="[hide ? $style.hidden : $style.visible, (image.isSensitive && prefer.s.highlightSensitiveMedia) && $style.sensitive]"
+	@click="onClick"
+	@contextmenu.stop="onContextmenu"
+	@pointerdown="autoHide.onPointerDown"
+	@pointerenter="autoHide.onPointerEnter"
+	@pointerleave="autoHide.onPointerLeave"
+	@keydown="autoHide.onKeyDown"
+>
 	<component
 		:is="disableImageLink ? 'div' : 'a'"
 		v-bind="disableImageLink ? {
@@ -22,13 +32,21 @@ SPDX-License-Identifier: AGPL-3.0-only
 			:hash="image.blurhash"
 			:src="(prefer.s.dataSaver.media && hide) ? null : url"
 			:forceBlurhash="hide"
-			:cover="hide || cover"
+			:cover="cover"
+			:coverBlurhash="image.isSensitive || hide"
 			:alt="image.comment || image.name"
 			:title="image.comment || image.name"
 			:width="image.properties.width"
 			:height="image.properties.height"
 			:style="hide ? 'filter: brightness(0.7);' : null"
-			:class="$style.image"
+			:transition="autoHide.shouldAnimateSensitiveTransition.value ? {
+				duration: 300,
+				enterActiveClass: $style.sensitiveFadeEnterActive,
+				leaveActiveClass: $style.sensitiveFadeLeaveActive,
+				enterFromClass: $style.sensitiveFadeEnterFrom,
+				leaveToClass: $style.sensitiveFadeLeaveTo,
+			} : null"
+			:class="[$style.image, autoHide.shouldAnimateSensitiveTransition.value && $style.animateSensitive]"
 			:marker="marker"
 		/>
 		<div
@@ -46,16 +64,34 @@ SPDX-License-Identifier: AGPL-3.0-only
 			:data-marker="marker"
 		/>
 	</component>
-	<template v-if="hide">
-		<div :class="$style.hiddenText">
+	<Transition
+		:css="autoHide.shouldAnimateSensitiveTransition.value"
+		:enterActiveClass="autoHide.shouldAnimateSensitiveTransition.value ? $style.hiddenOverlayEnterActive : ''"
+		:leaveActiveClass="autoHide.shouldAnimateSensitiveTransition.value ? $style.hiddenOverlayLeaveActive : ''"
+		:enterFromClass="autoHide.shouldAnimateSensitiveTransition.value ? $style.hiddenOverlayEnterFrom : ''"
+		:leaveToClass="autoHide.shouldAnimateSensitiveTransition.value ? $style.hiddenOverlayLeaveTo : ''"
+	>
+		<button
+			v-if="hide && controls"
+			ref="revealButtonEl"
+			type="button"
+			:class="$style.hiddenText"
+			@click.stop="onRevealClick"
+		>
 			<div :class="$style.hiddenTextWrapper">
 				<b v-if="image.isSensitive" style="display: block;"><i class="ti ti-eye-exclamation"></i> {{ globalLocale.env.sensitive }}{{ prefer.s.dataSaver.media ? ` (${$locale.sfc.image}${image.size ? ' ' + bytes(image.size) : ''})` : '' }}</b>
 				<b v-else style="display: block;"><i class="ti ti-photo"></i> {{ prefer.s.dataSaver.media && image.size ? bytes(image.size) : $locale.sfc.image }}</b>
-				<span v-if="controls" style="display: block;">{{ $locale.sfc.clickToShow }}</span>
+				<span style="display: block;">{{ $locale.sfc.clickToShow }}</span>
+			</div>
+		</button>
+		<div v-else-if="hide" :class="$style.hiddenText">
+			<div :class="$style.hiddenTextWrapper">
+				<b v-if="image.isSensitive" style="display: block;"><i class="ti ti-eye-exclamation"></i> {{ globalLocale.env.sensitive }}{{ prefer.s.dataSaver.media ? ` (${$locale.sfc.image}${image.size ? ' ' + bytes(image.size) : ''})` : '' }}</b>
+				<b v-else style="display: block;"><i class="ti ti-photo"></i> {{ prefer.s.dataSaver.media && image.size ? bytes(image.size) : $locale.sfc.image }}</b>
 			</div>
 		</div>
-	</template>
-	<template v-else-if="controls">
+	</Transition>
+	<template v-if="!hide && controls">
 		<div :class="$style.indicators">
 			<div v-if="['image/gif', 'image/apng'].includes(image.type)" :class="$style.indicator">GIF</div>
 			<div v-if="image.comment" :class="$style.indicator">ALT</div>
@@ -69,7 +105,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 
 <script lang="ts" setup>
 import { useLocale } from 'virtual:vite-vue-internationalization';
-import { watch, ref, computed } from 'vue';
+import { watch, ref, computed, useTemplateRef } from 'vue';
 import * as Misskey from 'misskey-js';
 import { getStaticImageUrl } from '@features/drive/frontend/utility/media-proxy.js';
 import bytes from '@features/ui/frontend/filters/bytes.js';
@@ -77,6 +113,7 @@ import MkImgWithBlurhash from '@features/drive/frontend/components/MkImgWithBlur
 import * as os from '@features/ui/frontend/os.js';
 import { prefer } from '@features/preferences/frontend/preferences.js';
 import { shouldHideFileByDefault, canRevealFile } from '@features/drive/frontend/utility/sensitive-file.js';
+import { useSensitiveMediaAutoHide } from '@features/drive/frontend/composables/use-sensitive-media-auto-hide.js';
 import { getFileMenu } from '@features/drive/frontend/utility/get-file-menu.js';
 import type { MediaComponentExposes } from '@features/drive/frontend/types/media-component.js';
 import type { Locale } from 'i18n';
@@ -90,17 +127,30 @@ const props = withDefaults(defineProps<{
 	disableImageLink?: boolean;
 	controls?: boolean;
 	marker?: string;
+	autoHideSensitiveMedia?: boolean;
 }>(), {
 	cover: false,
 	disableImageLink: false,
 	controls: true,
+	autoHideSensitiveMedia: false,
 });
 
 const emit = defineEmits<{
 	(event: 'mediaClick', ev: PointerEvent): void;
 }>();
 
+const rootEl = useTemplateRef('rootEl');
+const revealButtonEl = useTemplateRef('revealButtonEl');
 const hide = ref(true);
+
+const autoHide = useSensitiveMediaAutoHide({
+	file: () => props.image,
+	enabled: () => props.autoHideSensitiveMedia,
+	hide,
+	getRootEl: () => rootEl.value,
+	getRevealFocusEl: () => revealButtonEl.value,
+	getRevealedFocusEl: () => rootEl.value,
+});
 
 const url = computed(() => (props.raw || prefer.s.loadRawImages)
 	? props.image.url
@@ -108,6 +158,14 @@ const url = computed(() => (props.raw || prefer.s.loadRawImages)
 		? getStaticImageUrl(props.image.url)
 		: props.image.thumbnailUrl!,
 );
+
+async function onRevealClick(ev: Event) {
+	if (!props.controls || !hide.value) {
+		return;
+	}
+
+	await autoHide.reveal(ev, () => canRevealFile(props.image));
+}
 
 async function onClick(ev: PointerEvent) {
 	if (!props.controls) {
@@ -117,11 +175,7 @@ async function onClick(ev: PointerEvent) {
 
 	if (hide.value) {
 		ev.stopPropagation();
-		if (!(await canRevealFile(props.image))) {
-			return;
-		}
-
-		hide.value = false;
+		await onRevealClick(ev);
 	} else {
 		emit('mediaClick', ev);
 	}
@@ -129,6 +183,7 @@ async function onClick(ev: PointerEvent) {
 
 // Plugin:register_note_view_interruptor を使って書き換えられる可能性があるためwatchする
 watch(() => props.image, (newImage) => {
+	autoHide.reset();
 	hide.value = shouldHideFileByDefault(newImage);
 }, {
 	deep: true,
@@ -151,6 +206,10 @@ defineExpose<MediaComponentExposes>({
 <style lang="scss" module>
 .hidden {
 	position: relative;
+
+	&:focus:not(:focus-visible) {
+		outline: none;
+	}
 }
 
 .sensitive {
@@ -180,6 +239,14 @@ defineExpose<MediaComponentExposes>({
 	justify-content: center;
 	align-items: center;
 	cursor: pointer;
+	border: none;
+	background: transparent;
+	padding: 0;
+	margin: 0;
+	font: inherit;
+	appearance: none;
+	touch-action: manipulation;
+	-webkit-tap-highlight-color: transparent;
 }
 
 .hiddenTextWrapper {
@@ -194,6 +261,10 @@ defineExpose<MediaComponentExposes>({
 	//box-shadow: 0 0 0 1px var(--MI_THEME-divider) inset;
 	background: var(--MI_THEME-bg);
 	background-size: 16px 16px;
+
+	&:focus:not(:focus-visible) {
+		outline: none;
+	}
 }
 
 html[data-color-scheme=dark] .visible {
@@ -268,6 +339,40 @@ html[data-color-scheme=light] .visible {
 	height: 100%;
 	object-fit: contain;
 	object-position: center;
+}
+
+.animateSensitive {
+	transition: filter 300ms ease;
+}
+
+.sensitiveFadeEnterActive,
+.sensitiveFadeLeaveActive,
+.hiddenOverlayEnterActive,
+.hiddenOverlayLeaveActive {
+	transition: opacity 300ms ease;
+}
+
+.sensitiveFadeLeaveActive {
+	position: absolute;
+	top: 0;
+	left: 0;
+}
+
+.sensitiveFadeEnterFrom,
+.sensitiveFadeLeaveTo,
+.hiddenOverlayEnterFrom,
+.hiddenOverlayLeaveTo {
+	opacity: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.animateSensitive,
+	.sensitiveFadeEnterActive,
+	.sensitiveFadeLeaveActive,
+	.hiddenOverlayEnterActive,
+	.hiddenOverlayLeaveActive {
+		transition: none;
+	}
 }
 </style>
 
