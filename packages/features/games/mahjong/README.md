@@ -1,7 +1,9 @@
 # Mahjong — #316
 
 Invite-only four-player mahjong for local authenticated users. Presentation uses upstream
-PR #13112; rules/progression use **@kobalab/majiang-core 1.4.1**, pinned as a production dependency.
+PR #13112; rules/progression use the `/four-player` export of **@aqz/fever-majiang-core 1.0.0**.
+This entry point forwards **@kobalab/majiang-core 1.4.1**, preserving the existing rules and
+replay format. The package root is for three players and is not interchangeable.
 
 ## Initial product policy
 
@@ -79,6 +81,7 @@ are composed through the games API host; SDK routing is generated from portable 
 
 ## Upstream sources and licenses
 
+- Four-player entry: [@aqz/fever-majiang-core 1.0.0](https://www.npmjs.com/package/@aqz/fever-majiang-core/v/1.0.0), MIT.
 - Engine: [kobalab/majiang-core 1.4.1](https://github.com/kobalab/majiang-core/tree/7e964296dd8eb5ff5a32f8182acdc6a0c2a81cbb), MIT, Satoshi Kobayashi.
 - Display: [Misskey PR #13112](https://github.com/misskey-dev/misskey/pull/13112), pinned
   `03971bf98681c986991e13a8b5c11c5475bbeff3`, AGPL-3.0-only, syuilo and misskey-project.

@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 
-import core from '@kobalab/majiang-core';
+import core from '@aqz/fever-majiang-core/four-player';
 import { rules } from '../shared/rules.js';
 import { generateWall } from './random.js';
 

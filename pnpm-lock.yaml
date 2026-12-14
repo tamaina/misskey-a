@@ -330,9 +330,9 @@ importers:
 
   packages/backend:
     dependencies:
-      '@kobalab/majiang-core':
-        specifier: 1.4.1
-        version: 1.4.1
+      '@aqz/fever-majiang-core':
+        specifier: 1.0.0
+        version: 1.0.0
       '@aws-sdk/client-s3':
         specifier: 3.1161.0
         version: 3.1161.0
@@ -1613,6 +1613,9 @@ packages:
 
   '@analytics/type-utils@0.6.4':
     resolution: {integrity: sha512-Ou1gQxFakOWLcPnbFVsrPb8g1wLLUZYYJXDPjHkG07+5mustGs5yqACx42UAu4A6NszNN6Z5gGxhyH45zPWRxw==}
+
+  '@aqz/fever-majiang-core@1.0.0':
+    resolution: {integrity: sha512-J4Q9fywW4iUZ6chkgsiJkQ/REaoQOb6BvIMr8020JkRPVNOAIb8kJ84uirpO/s37uCVRshxXSgOJimzugNZuTg==}
 
   '@apidevtools/json-schema-ref-parser@15.5.1':
     resolution: {integrity: sha512-69KDKWQvk5jfDQfSTzAUHkI731X7CaJLwQxlS87AXyFHoJzsd/Pufrqsz7PqXMgrtAA99D9Y6NujkEkzli6kVA==}
@@ -9188,6 +9191,10 @@ snapshots:
       '@analytics/type-utils': 0.6.4
 
   '@analytics/type-utils@0.6.4': {}
+
+  '@aqz/fever-majiang-core@1.0.0':
+    dependencies:
+      '@kobalab/majiang-core': 1.4.1
 
   '@apidevtools/json-schema-ref-parser@15.5.1(@types/json-schema@7.0.15)':
     dependencies:

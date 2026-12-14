@@ -4,7 +4,7 @@
  */
 
 import { afterEach, expect, test, vi } from 'vitest';
-import Majiang from '@kobalab/majiang-core';
+import Majiang from '@aqz/fever-majiang-core/four-player';
 import { createSeatSnapshot } from '../../backend/seat-snapshot.js';
 import { MahjongReplyGate } from '../../backend/reply-gate.js';
 import type { Four, SeatRequest } from '../../backend/reply-gate.js';

@@ -3,8 +3,8 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 
-// Private, pinned 1.4.1 surface. Never use this model as an API response.
-declare module '@kobalab/majiang-core' {
+// The four-player export forwards core 1.4.1. Its public types omit the private replay surface. Never use this model as an API response.
+declare module '@aqz/fever-majiang-core/four-player' {
 	import type { CoreSnapshotSource } from '@features/games/mahjong/backend/seat-snapshot.js';
 	class Shoupai { static fromString(value: string): Shoupai; toString(): string; _fulou: string[]; }
 	class Shan {

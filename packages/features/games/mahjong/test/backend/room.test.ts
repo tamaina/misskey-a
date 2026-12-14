@@ -4,7 +4,7 @@
  */
 
 import { describe, expect, test, vi } from 'vitest';
-import core from '@kobalab/majiang-core';
+import core from '@aqz/fever-majiang-core/four-player';
 import { createRoom, readyRoom, projectRoom, submitRoom, expireRoom, cancelRoom } from '../../backend/room.js';
 import { MahjongEngine } from '../../backend/engine.js';
 import { generateWall } from '../../backend/random.js';
