@@ -361,8 +361,65 @@ test('expanded room lists keep polling for new invitations and status changes wi
 		expect(wrapper.getByText('対局中 · @bob')).toBeTruthy();
 		expect(wrapper.getAllByText('準備中 · @bob')).toHaveLength(29);
 		expect(wrapper.getByText('準備中 · @carol')).toBeTruthy();
-		expect(wrapper.queryByRole('button', { name: 'さらに表示' })).toBeNull();
 		expect(mocks.api.mock.calls.filter(([name, input]) => name === 'mahjong/rooms' && input?.offset)).toHaveLength(1);
+		await fireEvent.click(wrapper.getByRole('button', { name: 'さらに表示' }));
+		await vi.advanceTimersByTimeAsync(0);
+		expect(wrapper.getByText('準備中 · @carol')).toBeTruthy();
+		expect(wrapper.queryByRole('button', { name: 'さらに表示' })).toBeNull();
+	} finally {
+		wrapper.unmount();
+		vi.useRealTimers();
+	}
+});
+
+test.each([61, 91])('paging through %i rooms after the head changes reaches invitations shifted before the old offset', async count => {
+	const rooms = Array.from({ length: count }, (_, i) => ({ id: `room-${i}`, users: [`player-${i}`], status: 'waiting' }));
+	const roomOffsets: number[] = [];
+	mocks.api.mockImplementation(async (endpoint, input) => {
+		if (endpoint !== 'mahjong/rooms') return { username: input.userId };
+		const offset = input?.offset ?? 0;
+		roomOffsets.push(offset);
+		return rooms.slice(offset, offset + 30);
+	});
+	const intl = createInternationalization({ initialLocale: 'ja-JP' });
+	await intl.ready;
+	vi.useFakeTimers();
+	const wrapper = render(Page, { global: { plugins: [intl], stubs: { ...folderStubs, PageWithHeader: { template: '<main><slot /></main>' }, MkA: { props: ['to'], template: '<a :href="to"><slot /></a>' } } } });
+	try {
+		await vi.advanceTimersByTimeAsync(0);
+		await fireEvent.change(wrapper.getByRole('combobox'), { target: { value: 'relaxed' } });
+		const loadedOffsets = count === 61 ? [30] : [30, 60];
+		for (const offset of loadedOffsets) {
+			await fireEvent.click(wrapper.getByRole('button', { name: 'さらに表示' }));
+			await vi.advanceTimersByTimeAsync(0);
+			expect(roomOffsets.at(-1)).toBe(offset);
+		}
+		const lastLoaded = `準備中 · @player-${count - 2}`;
+		const unseen = `準備中 · @player-${count - 1}`;
+		expect(wrapper.getByText(lastLoaded)).toBeTruthy();
+		expect(wrapper.queryByText(unseen)).toBeNull();
+
+		// Cancelled rooms move behind pending invitations in the real API order.
+		const [cancelled] = rooms.splice(0, 1);
+		rooms.push({ ...cancelled, status: 'cancelled' });
+		await vi.advanceTimersByTimeAsync(2000);
+		expect(roomOffsets).toEqual([0, ...loadedOffsets, 0]);
+		expect(wrapper.getByText(lastLoaded)).toBeTruthy();
+		expect(wrapper.queryByText(unseen)).toBeNull();
+		expect((wrapper.getByRole('combobox') as HTMLSelectElement).value).toBe('relaxed');
+
+		await fireEvent.click(wrapper.getByRole('button', { name: 'さらに表示' }));
+		await vi.advanceTimersByTimeAsync(0);
+		expect(wrapper.getByText(unseen)).toBeTruthy();
+		expect(wrapper.getByText(lastLoaded)).toBeTruthy();
+		expect(roomOffsets).toEqual([0, ...loadedOffsets, 0, ...loadedOffsets]);
+		await fireEvent.click(wrapper.getByRole('button', { name: 'さらに表示' }));
+		await vi.advanceTimersByTimeAsync(0);
+		expect(wrapper.getByText('取り消し・中断 · @player-0')).toBeTruthy();
+		const hrefs = wrapper.getAllByRole('link').map(link => link.getAttribute('href'));
+		expect(hrefs).toHaveLength(count);
+		expect(new Set(hrefs).size).toBe(count);
+		expect(wrapper.queryByRole('button', { name: 'さらに表示' })).toBeNull();
 	} finally {
 		wrapper.unmount();
 		vi.useRealTimers();

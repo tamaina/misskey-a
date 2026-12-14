@@ -78,14 +78,15 @@ import { roomListPageSize, timeControlNames } from '../../shared/view.schema.js'
 import type { TimeControl } from '../../shared/view.schema.js';
 import Table from '../components/Table.vue';
 import type { MahjongView } from '../../shared/view.schema.js';
-import type { entities } from 'misskey-js';
+import type { Endpoints, entities } from 'misskey-js';
 
 const props = defineProps<{ roomId?: string }>();
 const router = useRouter();
 const isZen = new URLSearchParams(window.location.search).has('zen');
 const roomPath = computed(() => '/mahjong/' + encodeURIComponent(props.roomId ?? ''));
 const view = ref<MahjongView | null>(null);
-const rooms = ref<{ id: string; users: string[]; status: MahjongView['status']; createdAt: string }[]>([]);
+type RoomList = Endpoints['mahjong/rooms']['res'];
+const rooms = ref<RoomList>([]);
 const names = ref<Record<string, string>>({});
 const invitees = ref<(entities.UserLite | null)[]>([null, null, null]);
 const busy = ref(false);
@@ -163,19 +164,27 @@ async function refresh(roomOffset = 0) {
 			const next = await misskeyApi('mahjong/show', { roomId: props.roomId }, undefined, request.signal);
 			if (current === generation) { accept(next); void resolveNames(next.users); }
 		} else {
-			const next = await misskeyApi('mahjong/rooms', roomOffset ? { offset: roomOffset } : undefined, undefined, request.signal);
-			if (current === generation) {
-				if (roomOffset === 0 && expandedLobby && next.length === roomListPageSize) {
-					// Poll only the head, keeping displaced rows, loaded history and its pagination cursor.
+			let pageOffset: number | null = roomOffset;
+			while (pageOffset !== null) {
+				const next: RoomList = await misskeyApi('mahjong/rooms', pageOffset ? { offset: pageOffset } : undefined, undefined, request.signal);
+				if (current !== generation || request.signal.aborted) return;
+				void resolveNames(next.flatMap(room => room.users));
+				if (pageOffset === 0 && expandedLobby && next.length === roomListPageSize) {
+					// A room moving out of the first page can shift an unseen invitation before our offset.
+					// Keep what's displayed, but check the tail from the first page boundary next time.
+					if (next.some((room, index) => room.id !== rooms.value[index]?.id)) nextRoomOffset.value = roomListPageSize;
 					const updated = new Set(next.map(room => room.id));
 					rooms.value = [...next, ...rooms.value.filter(room => !updated.has(room.id))];
-				} else {
-					const previous = roomOffset ? rooms.value : [];
-					rooms.value = [...new Map([...previous, ...next].map(room => [room.id, room])).values()];
-					nextRoomOffset.value = next.length === roomListPageSize ? roomOffset + roomListPageSize : null;
-					expandedLobby = roomOffset > 0;
+					break;
 				}
-				void resolveNames(next.flatMap(room => room.users));
+
+				const previous: RoomList = pageOffset ? rooms.value : [];
+				const merged = new Map<string, RoomList[number]>([...previous, ...next].map(room => [room.id, room]));
+				nextRoomOffset.value = next.length === roomListPageSize ? pageOffset + roomListPageSize : null;
+				expandedLobby = pageOffset > 0;
+				rooms.value = [...merged.values()];
+				// Recovering the offset may cross fully loaded pages; don't make users click for each.
+				pageOffset = pageOffset > 0 && merged.size === previous.length ? nextRoomOffset.value : null;
 			}
 		}
 		if (current === generation) error.value = '';
