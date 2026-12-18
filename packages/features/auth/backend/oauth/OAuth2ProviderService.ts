@@ -32,6 +32,7 @@ import { StatusError } from '@features/runtime/backend/http/status-error.js';
 import { parseUntrustedHtml, UNTRUSTED_HTML_MAX_LENGTH } from '@features/markup/backend/utility/parse-untrusted-html.js';
 import { HtmlTemplateService } from '@features/web/backend/http/HtmlTemplateService.js';
 import { OAuthPage } from '@features/auth/backend/templates/oauth.js';
+import { mcpResource, mcpScopes } from '@features/mcp/backend/discovery.js';
 import { DI } from '@/di-symbols.js';
 import type { Config } from '@/config.js';
 import { secureRndstr } from '../utility/secure-rndstr.js';
@@ -519,7 +520,7 @@ export class OAuth2ProviderService implements OnApplicationShutdown {
 		const requestedScope = normalizeScope(params.scope);
 		const resource = firstValue(params.resource);
 		const customizePermissions = parsePermissionCustomization(params.misskey_customize_permissions)
-			|| resource === new URL('/mcp', this.config.url).href;
+			|| resource === mcpResource(this.config.url);
 		this.#validateResource(resource, requestedScope);
 
 		this.#logger.info('Validating authorization parameters');
@@ -569,7 +570,12 @@ export class OAuth2ProviderService implements OnApplicationShutdown {
 	}
 
 	#finalizeAuthorizationRequest(seed: AuthorizationRequestSeed): AuthorizationRequest {
-		const scopes = [...new Set(seed.requestedScope)].filter(scope => (<readonly string[]>kinds).includes(scope));
+		const defaultMcpScope = seed.requestedScope.length === 0
+			&& this.config.enableMcp === true
+			&& seed.resource === mcpResource(this.config.url);
+		const scopes = defaultMcpScope
+			? [...mcpScopes]
+			: [...new Set(seed.requestedScope)].filter(scope => (<readonly string[]>kinds).includes(scope));
 		if (!scopes.length && (seed.requestedScope.length > 0 || !seed.customizePermissions)) {
 			throw new InvalidScopeError('`scope` parameter has no known scope', seed.requestedScope.join(' '));
 		}
@@ -610,7 +616,7 @@ export class OAuth2ProviderService implements OnApplicationShutdown {
 	}
 
 	#validateResource(resource: string | undefined, scopes: string[]): void {
-		const canonical = new URL('/mcp', this.config.url).href;
+		const canonical = mcpResource(this.config.url);
 		if ((resource !== undefined && resource !== canonical) || (scopes.includes('access:mcp') && resource !== canonical)) {
 			throw new InvalidRequestError('Invalid or missing resource');
 		}
@@ -722,7 +728,7 @@ export class OAuth2ProviderService implements OnApplicationShutdown {
 				const { user, identity } = await this.#findUserByLoginToken(loginToken);
 				const decisionParameters = request.body !== null && typeof request.body === 'object' ? request.body : body;
 				if ('misskey_customize_permissions' in decisionParameters || 'customizePermissions' in decisionParameters) throw new InvalidRequestError('Customization mode is fixed by the authorization request');
-				const allowAdditions = transaction.request.resource === new URL('/mcp', this.config.url).href
+				const allowAdditions = transaction.request.resource === mcpResource(this.config.url)
 					|| transaction.request.customizePermissions === true;
 				if (!allowAdditions && transaction.request.scopes.length === 0) throw new InvalidScopeError('An explicit scope or permission customization is required');
 				const scopes = selectedOAuthScopes(transaction.request.scopes, body.selected_scope,
