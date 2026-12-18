@@ -9,6 +9,7 @@ import type { EntityManager } from 'typeorm';
 import { MiUser, MiUserProfile } from '@features/persistence/backend/repositories/models.js';
 import { afterEach, expect, test, vi } from 'vitest';
 import { mock, mockDeep } from 'vitest-mock-extended';
+import { mockSetIfAbsent } from './fixtures/redis-set-if-absent.js';
 import type { MiLocalUser } from '@features/users/backend/models/User.js';
 import { createIUpdateEmailProcedure } from '../../backend/endpoints/i/update-email.js';
 import type { IUpdateEmailDependencies } from '../../backend/endpoints/i/update-email.js';
@@ -81,7 +82,7 @@ test('real legacy TOTP is checked before the locked single email update', async 
 	expect(f.resets.delete.mock.invocationCallOrder[0]).toBeLessThan(f.emailService.sendEmail.mock.invocationCallOrder[0]);
 	expect(f.authenticate.mock.invocationCallOrder[0]).toBeLessThan(f.db.transaction.mock.invocationCallOrder[0]); expect(f.emailService.sendEmail).toHaveBeenCalledOnce();
 });
-test('a consumed TOTP cannot authorize email changes', async () => { const f = fixture(); f.redis.set.mockResolvedValue(null); await expect(f.invoke(totp.generate({ timestamp: now }))).rejects.toThrow(); f.noChange(); });
+test('a consumed TOTP cannot authorize email changes', async () => { const f = fixture(); mockSetIfAbsent(f.redis.set).mockResolvedValue(null); await expect(f.invoke(totp.generate({ timestamp: now }))).rejects.toThrow(); f.noChange(); });
 test('real recovery code consume precedes the email transaction and is not restored', async () => {
 	const f = fixture(); await f.invoke(backup); expect(f.resets.delete).toHaveBeenCalledExactlyOnceWith({ userId: f.me.id }); expect(f.profiles.update).toHaveBeenCalledTimes(2);
 	expect(f.profiles.update.mock.invocationCallOrder[0]).toBeLessThan(f.db.transaction.mock.invocationCallOrder[0]); expect(f.emailService.sendEmail).toHaveBeenCalledOnce();

@@ -9,6 +9,7 @@ import { Test } from '@nestjs/testing';
 import * as OTPAuth from 'otpauth';
 import { afterEach, expect, test, vi } from 'vitest';
 import { mockDeep } from 'vitest-mock-extended';
+import { mockSetIfAbsent } from './fixtures/redis-set-if-absent.js';
 import { TotpService } from '../../backend/services/TotpService.js';
 import { UserAuthService } from '../../backend/services/UserAuthService.js';
 import { authSecurityServices } from '../../backend/services.js';
@@ -66,7 +67,7 @@ test('real Nest resolution shares one instance across both class tokens and the 
 for (const [label, ctor] of [['canonical', TotpService], ['legacy', UserAuthService]] as const) {
 	test(`${label} verifies normalized TOTP and retains fingerprinted replay rejection`, async () => {
 		const h = fixture(ctor);
-		h.redis.set.mockResolvedValueOnce('OK').mockResolvedValueOnce(null);
+		mockSetIfAbsent(h.redis.set).mockResolvedValueOnce('OK').mockResolvedValueOnce(null);
 		const token = totp.generate({ timestamp });
 		await expect(h.service.twoFactorAuthenticate(h.profile, ` ${token} `)).resolves.toBeUndefined();
 		await expect(h.service.twoFactorAuthenticate(h.profile, token)).rejects.toThrow('authentication failed');

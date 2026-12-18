@@ -11,6 +11,7 @@ import * as OTPAuth from 'otpauth';
 import { generateAuthenticationOptions, generateRegistrationOptions, verifyAuthenticationResponse, verifyRegistrationResponse } from '@simplewebauthn/server';
 import { afterEach, describe, expect, test, vi } from 'vitest';
 import { mockDeep } from 'vitest-mock-extended';
+import { mockSetIfAbsent } from '@features/auth/test/backend/fixtures/redis-set-if-absent.js';
 import { DI } from '@/di-symbols.js';
 import type { MiUser, MiUserProfile } from '@features/persistence/backend/repositories/models.js';
 import { authSecurityServices } from '@features/auth/backend/services.js';
@@ -135,7 +136,7 @@ describe('auth and search declaration boundaries', () => {
 		vi.stubEnv('NODE_ENV', 'test');
 		vi.stubEnv('MISSKEY_TEST_CHECK_DUPLICATED_TOTP', '1');
 		const inputs = securityInputs();
-		inputs.redisClient.set.mockResolvedValueOnce('OK').mockResolvedValueOnce(null);
+		mockSetIfAbsent(inputs.redisClient.set).mockResolvedValueOnce('OK').mockResolvedValueOnce(null);
 		const service = authSecurityServices.create(inputs).UserAuthService;
 		const totp = new OTPAuth.TOTP({ secret: OTPAuth.Secret.fromBase32(secret), digits: 6, period: 30 });
 		const token = totp.generate({ timestamp });
@@ -170,7 +171,7 @@ describe('auth and search declaration boundaries', () => {
 		expect(inputs.userProfilesRepository.update).toHaveBeenCalledWith(expect.objectContaining({ userId: 'user' }), { twoFactorBackupSecret: expect.any(Function) });
 		expect(remaining).toEqual(['keep']);
 		expect(inputs.redisClient.set).not.toHaveBeenCalled();
-		inputs.redisClient.set.mockResolvedValue(null);
+		mockSetIfAbsent(inputs.redisClient.set).mockResolvedValue(null);
 		const token = new OTPAuth.TOTP({ secret: OTPAuth.Secret.fromBase32(secret), digits: 6, period: 30 }).generate({ timestamp });
 		await expect(authenticate(mockDeep<MiUserProfile>({ userId: 'user', twoFactorSecret: secret, twoFactorBackupSecret: [] }), token)).rejects.toThrow('authentication failed');
 	});
