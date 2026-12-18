@@ -291,17 +291,19 @@ describe('ApDeliverManagerService', () => {
 			}).toThrow('actor.host must be null');
 		});
 
-		it('should throw error when follower has null inbox', async () => {
-			const mockFollowings = [
-				{
-					followerSharedInbox: null,
-					followerInbox: null, // null inbox
-				},
-			];
+		it('should skip a follower with no inbox and still deliver to other followers', async () => {
+			followingsRepository.find.mockResolvedValue([
+				{ followerSharedInbox: null, followerInbox: null },
+				{ followerSharedInbox: mockRemoteUser1.sharedInbox, followerInbox: mockRemoteUser1.inbox },
+				{ followerSharedInbox: null, followerInbox: mockRemoteUser2.inbox },
+			] as any);
 
-			followingsRepository.find.mockResolvedValue(mockFollowings as any);
+			await service.deliverToFollowers(mockLocalUser, mockActivity);
 
-			await expect(service.deliverToFollowers(mockLocalUser, mockActivity)).rejects.toThrow('inbox is null');
+			expect(queueService.deliverMany).toHaveBeenCalledExactlyOnceWith({ id: mockLocalUser.id }, mockActivity, new Map([
+				[mockRemoteUser1.sharedInbox, true],
+				[mockRemoteUser2.inbox, false],
+			]), false);
 		});
 	});
 
