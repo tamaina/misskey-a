@@ -151,6 +151,8 @@ export class DriveService {
 		const alts = await this.generateAlts(path, type, !file.uri);
 
 		if (this.meta.useObjectStorage) {
+			// Upload and rollback must share one destination even when settings reload.
+			const storageMeta = { ...this.meta };
 		//#region ObjectStorage params
 			let [ext] = (name.match(/\.([a-zA-Z0-9_-]+)$/) ?? ['']);
 
@@ -169,11 +171,11 @@ export class DriveService {
 				ext = '';
 			}
 
-			const baseUrl = this.meta.objectStorageBaseUrl
-				?? `${ this.meta.objectStorageUseSSL ? 'https' : 'http' }://${ this.meta.objectStorageEndpoint }${ this.meta.objectStoragePort ? `:${this.meta.objectStoragePort}` : '' }/${ this.meta.objectStorageBucket }`;
+			const baseUrl = storageMeta.objectStorageBaseUrl
+				?? `${ storageMeta.objectStorageUseSSL ? 'https' : 'http' }://${ storageMeta.objectStorageEndpoint }${ storageMeta.objectStoragePort ? `:${storageMeta.objectStoragePort}` : '' }/${ storageMeta.objectStorageBucket }`;
 
 			// for original
-			const prefix = this.meta.objectStoragePrefix ? `${this.meta.objectStoragePrefix}/` : '';
+			const prefix = storageMeta.objectStoragePrefix ? `${storageMeta.objectStoragePrefix}/` : '';
 			const key = `${prefix}${randomUUID()}${ext}`;
 			const url = `${ baseUrl }/${ key }`;
 
@@ -187,7 +189,7 @@ export class DriveService {
 			//#region Uploads
 			this.registerLogger.info(`uploading original: ${key}`);
 			const uploads = [
-				this.upload(key, { path, size }, type, null, name),
+				this.upload(storageMeta, key, { path, size }, type, null, name),
 			];
 
 			if (alts.webpublic) {
@@ -195,7 +197,7 @@ export class DriveService {
 				webpublicUrl = `${ baseUrl }/${ webpublicKey }`;
 
 				this.registerLogger.info(`uploading webpublic: ${webpublicKey}`);
-				uploads.push(this.upload(webpublicKey, alts.webpublic.data, alts.webpublic.type, alts.webpublic.ext, name));
+				uploads.push(this.upload(storageMeta, webpublicKey, alts.webpublic.data, alts.webpublic.type, alts.webpublic.ext, name));
 			}
 
 			if (alts.thumbnail) {
@@ -203,19 +205,20 @@ export class DriveService {
 				thumbnailUrl = `${ baseUrl }/${ thumbnailKey }`;
 
 				this.registerLogger.info(`uploading thumbnail: ${thumbnailKey}`);
-				uploads.push(this.upload(thumbnailKey, alts.thumbnail.data, alts.thumbnail.type, alts.thumbnail.ext, `${name}.thumbnail`));
+				uploads.push(this.upload(storageMeta, thumbnailKey, alts.thumbnail.data, alts.thumbnail.type, alts.thumbnail.ext, `${name}.thumbnail`));
 			}
 
 			// Wait for sibling uploads before the caller releases the shared temporary file.
 			const results = await Promise.allSettled(uploads);
 			const failure = results.find(result => result.status === 'rejected');
 			if (failure) {
-				await Promise.all(results.map(async result => {
-					if (result.status !== 'fulfilled') return;
+				// A request can reject after the server has already stored the object.
+				const attemptedKeys = [key, webpublicKey, thumbnailKey].filter(k => k !== null);
+				await Promise.all(attemptedKeys.map(async attemptedKey => {
 					try {
-						await this.deleteObjectStorageFile(result.value);
+						await this.deleteObjectStorageFile(attemptedKey, storageMeta);
 					} catch (err) {
-						this.deleteLogger.warn({ message: `Failed to clean up ${result.value}`, error: err });
+						this.deleteLogger.warn({ message: `Failed to clean up ${attemptedKey}`, error: err });
 					}
 				}));
 				throw failure.reason;
@@ -385,12 +388,12 @@ export class DriveService {
 	 * Upload to ObjectStorage
 	 */
 	@bindThis
-	private async upload(key: string, source: S3UploadSource, type: string, ext?: string | null, filename?: string) {
+	private async upload(storageMeta: MiMeta, key: string, source: S3UploadSource, type: string, ext?: string | null, filename?: string) {
 		if (type === 'image/apng') type = 'image/png';
 		if (!FILE_TYPE_BROWSERSAFE.includes(type)) type = 'application/octet-stream';
 
 		const params: Omit<PutObjectCommandInput, 'Body'> = {
-			Bucket: this.meta.objectStorageBucket ?? undefined,
+			Bucket: storageMeta.objectStorageBucket ?? undefined,
 			Key: key,
 			ContentType: type,
 			CacheControl: 'max-age=31536000, immutable',
@@ -402,11 +405,10 @@ export class DriveService {
 			// 許可されているファイル形式でしか拡張子をつけない
 			ext ? correctFilename(filename, ext) : filename,
 		);
-		if (this.meta.objectStorageSetPublicRead) params.ACL = 'public-read';
+		if (storageMeta.objectStorageSetPublicRead) params.ACL = 'public-read';
 
-		await this.s3Service.upload(this.meta, params, source);
+		await this.s3Service.upload(storageMeta, params, source);
 		this.registerLogger.debug(`Uploaded: ${params.Bucket}/${key}`);
-		return key;
 	}
 
 	// Expire oldest file (without avatar or banner) of remote user
@@ -848,14 +850,14 @@ export class DriveService {
 	}
 
 	@bindThis
-	public async deleteObjectStorageFile(key: string) {
+	public async deleteObjectStorageFile(key: string, storageMeta: MiMeta = this.meta) {
 		try {
 			const param = {
-				Bucket: this.meta.objectStorageBucket,
+				Bucket: storageMeta.objectStorageBucket,
 				Key: key,
 			} as DeleteObjectCommandInput;
 
-			await this.s3Service.delete(this.meta, param);
+			await this.s3Service.delete(storageMeta, param);
 		} catch (err: any) {
 			if (err.name === 'NoSuchKey') {
 				this.deleteLogger.warn(`The object storage had no such key to delete: ${key}. Skipping this.`, err as Error);
