@@ -7,6 +7,7 @@ import type { Plugin, ExternalOption, InputOptions } from 'rolldown';
 import { backendDevServerPlugin } from './lib/backend-dev-server.ts';
 import { bullmqEsmPlugin } from './lib/bullmq-esm.ts';
 import { esmShimPlugin } from './lib/esm-shim.ts';
+import { thirdPartyNoticesPlugin } from './lib/third-party-notices.ts';
 
 export default defineConfig((args) => {
 	const isWatchMode = args.watch != null && args.watch !== 'false';
@@ -113,6 +114,7 @@ export default defineConfig((args) => {
 				esmShimPlugin(),
 				(isWatchMode ? backendDevServerPlugin() : undefined),
 				(isWatchMode ? undefined : bullmqEsmPlugin()),
+				(isWatchMode ? undefined : thirdPartyNoticesPlugin()),
 			],
 			transform: {
 				define,
@@ -120,6 +122,8 @@ export default defineConfig((args) => {
 			output: {
 				keepNames: true,
 				minify: !isWatchMode,
+				// Ship license comments in the generated THIRD-PARTY-NOTICES.txt.
+				comments: isWatchMode,
 				sourcemap: isWatchMode,
 				// メモリ使用量削減に貢献するが、関数や正規表現のソース文字列がエスケープ表記になる
 				// それらに依存する処理が入った場合はここを疑うと良い
