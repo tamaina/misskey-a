@@ -86,9 +86,6 @@ export default defineConfig((args) => {
 				cleanDir: true,
 				format: 'esm',
 			},
-			experimental: {
-				nativeMagicString: true,
-			},
 			// node_modulesまでバンドルしてしまうとカバレッジの収集に時間がかかるので全部外す
 			external: allExternalModulesRegex,
 		};
@@ -137,7 +134,6 @@ export default defineConfig((args) => {
 				include: ['src/**/*.{ts,mts,js,mjs,cjs,tsx,json}', '../features/*/{backend,contract,shared}/**/*.{ts,mts,js,mjs,cjs,tsx,json}', '../features/games/*/{backend,contract,shared}/**/*.{ts,mts,js,mjs,cjs,tsx,json}'],
 				clearScreen: false,
 			},
-			experimental: { nativeMagicString: true },
 			// ビルドの高速化のために、watchモードのときは外部モジュールは全てバンドルしないようにする
 			external: isWatchMode ? allExternalModulesRegex : externalModules,
 		};
