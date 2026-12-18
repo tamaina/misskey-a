@@ -55,11 +55,12 @@ const queueProviders: Provider[] = Object.values(QUEUE).map(queueName => {
 	const dedicated = queueName === QUEUE.DELIVER || queueName === QUEUE.INBOX || queueName === QUEUE.MCP_STREAM_DELIVER;
 	return {
 		provide: `queue:${queueName}`,
-		useFactory: (config: Config, redis?: Redis) => new Bull.Queue(
-			queueName,
-			baseQueueOptions(config, queueName, redis),
-			queueName === QUEUE.MCP_STREAM_DELIVER ? streamQueueBackendFactory : undefined,
-		),
+		useFactory: (config: Config, redis?: Redis) => {
+			const options = baseQueueOptions(config, queueName, redis);
+			return queueName === QUEUE.MCP_STREAM_DELIVER
+				? new Bull.Queue<McpStreamDeliverJobData>(queueName, options, streamQueueBackendFactory)
+				: new Bull.Queue(queueName, options);
+		},
 		inject: dedicated ? [DI.config] : [DI.config, DI.redisForQueueProducers],
 	};
 });
