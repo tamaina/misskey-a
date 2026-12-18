@@ -17,14 +17,14 @@ function setup() {
 	const resolver = vi.fn(async () => ({ id: 'resolved-from-host' }));
 	return {
 		resolver,
-		run: (source: string, importer: string | undefined) => handler.call({ resolve: resolver } as never, source, importer, { attributes: {}, isEntry: false }),
+		run: (source: string, importer: string | undefined) => handler.call({ resolve: resolver } as never, source, importer, { attributes: {}, isEntry: false, importerRawId: undefined, importerAttributes: {} }),
 	};
 }
 
 test('feature bare dependencies resolve from the host and retain request attributes', async () => {
 	const { run, resolver } = setup();
 	expect(await run('@syuilo/aiscript/interpreter/value.js', `${features}/play/frontend/pages/flash.vue?vue&type=script`)).toEqual({ id: 'resolved-from-host' });
-	expect(resolver).toHaveBeenCalledWith('@syuilo/aiscript/interpreter/value.js', resolve(root, 'package.json'), { attributes: {}, isEntry: false, skipSelf: true });
+	expect(resolver).toHaveBeenCalledWith('@syuilo/aiscript/interpreter/value.js', resolve(root, 'package.json'), { attributes: {}, isEntry: false, importerRawId: undefined, importerAttributes: {}, skipSelf: true });
 });
 
 test('does not force host versions on transitive package imports', async () => {

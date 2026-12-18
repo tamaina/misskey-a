@@ -110,15 +110,15 @@ export class ImageFrameRenderer {
 				case '0hour': return meta_date.split(' ')[1].split(':')[0];
 				case '0minute': return meta_date.split(' ')[1].split(':')[1];
 				case '0second': return meta_date.split(' ')[1].split(':')[2];
-				case 'camera_model': return Model ?? '?';
-				case 'camera_lens_model': return LensModel ?? '?';
+				case 'camera_model': return String(Model ?? '?');
+				case 'camera_lens_model': return String(LensModel ?? '?');
 				case 'camera_mm': return FocalLength?.replace(' mm', '').replace('mm', '') ?? '?';
 				case 'camera_mm_35': return FocalLengthIn35mmFilm?.replace(' mm', '').replace('mm', '') ?? '?';
 				case 'camera_f': return FNumber?.replace('f/', '') ?? '?';
-				case 'camera_s': return ExposureTime ?? '?';
-				case 'camera_iso': return ISOSpeedRatings ?? '?';
-				case 'gps_lat': return GPSLatitude ?? '?';
-				case 'gps_long': return GPSLongitude ?? '?';
+				case 'camera_s': return String(ExposureTime ?? '?');
+				case 'camera_iso': return String(ISOSpeedRatings ?? '?');
+				case 'gps_lat': return String(GPSLatitude ?? '?');
+				case 'gps_long': return String(GPSLongitude ?? '?');
 				default: return '?';
 			}
 		});
