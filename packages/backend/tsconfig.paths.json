@@ -66,7 +66,7 @@
 			"node-fetch": ["./node_modules/node-fetch"],
 			"node-html-parser": ["./node_modules/node-html-parser"],
 			"otpauth": ["./node_modules/otpauth"],
-			"probe-image-size": ["./node_modules/probe-image-size"],
+			"probe-image-size/stream.js": ["./node_modules/probe-image-size/stream.js"],
 			"promise-limit": ["./node_modules/promise-limit"],
 			"sharp": ["./node_modules/sharp"],
 			"slacc": ["./node_modules/slacc"],
