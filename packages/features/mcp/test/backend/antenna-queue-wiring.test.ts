@@ -13,6 +13,7 @@ import type { QueueLoggerService } from '@features/runtime/backend/queue/QueueLo
 import type { UserWebhookDeliverProcessorService } from '@features/integrations/backend/jobs/UserWebhookDeliverProcessorService.js';
 import type { Provider, FactoryProvider } from '@nestjs/common';
 import type { Config } from '@/config.js';
+import { DI } from '@/di-symbols.js';
 const mocks = vi.hoisted(() => ({ workers: [] as { name: string; process: (job: unknown) => unknown; options: Record<string, unknown>; run: ReturnType<typeof vi.fn>; close: ReturnType<typeof vi.fn>; waitUntilReady: ReturnType<typeof vi.fn> }[] }));
 vi.mock('@features/mcp/backend/stream-queue-admission.js', async () => ({ ...await vi.importActual<typeof import('@features/mcp/backend/stream-queue-admission.js')>('@features/mcp/backend/stream-queue-admission.js'), reconcileStreamJobs: vi.fn(async () => {}), releaseStreamJob: vi.fn(async () => {}) }));
 vi.mock('bullmq', async () => {
@@ -47,10 +48,13 @@ it('wires the isolated antenna worker to existing delivery and includes it in re
 	const queue = (registrations[0] as FactoryProvider).useFactory(config);
 	expect(queue.name).toBe(worker.name); expect(queue.opts.prefix).toBe(worker.options.prefix);
 	const queues = Array.from({ length: Reflect.getMetadata('design:paramtypes', QueueModule).length }, () => ({ close: vi.fn(async () => {}) }));
-	const injectionTokens = Reflect.getMetadata('self:paramtypes', QueueModule) as { index: number; param: string }[];
+	const injectionTokens = Reflect.getMetadata('self:paramtypes', QueueModule) as { index: number; param: string | symbol }[];
 	const index = injectionTokens.find(entry => entry.param === 'queue:mcpAntennaDeliver')!.index; queues[index] = queue;
+	const redisIndex = injectionTokens.find(entry => entry.param === DI.redisForQueueProducers)!.index;
+	const shared = { close: vi.fn(), status: 'reconnecting', disconnect: vi.fn() };
+	queues[redisIndex] = shared;
 	const module = new QueueModule(...queues as unknown as ConstructorParameters<typeof QueueModule>);
-	await module.dispose(); expect(queue.close).toHaveBeenCalledOnce();
+	await module.dispose(); expect(queue.close).toHaveBeenCalledOnce(); expect(shared.disconnect).toHaveBeenCalledOnce();
 	const exports = Reflect.getMetadata('exports', QueueModule) as Provider[];
 	expect(exports.filter(provider => typeof provider === 'object' && 'provide' in provider && provider.provide === 'queue:mcpAntennaDeliver')).toHaveLength(1);
 });
