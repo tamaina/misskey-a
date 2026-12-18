@@ -6,7 +6,7 @@
 import * as fs from 'node:fs';
 import { Inject, Injectable } from '@nestjs/common';
 import { IsNull } from 'typeorm';
-import { format as dateFormat } from 'date-fns';
+import { formatDateTimeForFilename } from '@/misc/format-date.js';
 import mime from 'mime-types';
 import { DI } from '@/di-symbols.js';
 import type { EmojisRepository, UsersRepository } from '@features/persistence/backend/repositories/models.js';
@@ -157,7 +157,7 @@ export class ExportCustomEmojisProcessorService {
 
 			this.logger.succ(`Exported to: ${archivePath}`);
 
-			const fileName = 'custom-emojis-' + dateFormat(new Date(), 'yyyy-MM-dd-HH-mm-ss') + '.zip';
+			const fileName = 'custom-emojis-' + formatDateTimeForFilename(new Date()) + '.zip';
 			const driveFile = await this.driveService.addFile({ user, path: archivePath, name: fileName, force: true });
 
 			this.logger.succ(`Exported to: ${driveFile.id}`);
