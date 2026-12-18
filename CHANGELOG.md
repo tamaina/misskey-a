@@ -1,5 +1,10 @@
 ## 9000.0.0
 
+### beta.28
+- 本家 develop（`d3febd0758`）のAPI基盤以外の変更に追従。Node.js の最低動作バージョンは 24.24.0 / 26.15.1 です。 (#398)
+- デッキの通知音とウィジェットの状態、テンキー Enter、簡易 MFM、ライトボックスと動画の全画面表示、承認済みフォローリクエストの通知を修正。 (#398)
+- S3の遅延読み込み・分割ストリーミング、キューのRedis接続共有、連合の受信処理、メール生成、依存関係を軽量化・更新。 (#398)
+
 ### Note
 - Node.js v22 のサポートを終了し、最低動作バージョンを 24.22.3 / 26.13.1 に変更しました ([upstream #18100](https://github.com/misskey-dev/misskey/pull/18100))。
 - `node scripts/start.mjs`（migration後の起動は `--migrate`）でpnpmの常駐プロセスを減らせます。`pnpm start` / `pnpm migrateandstart` も引き続き利用でき、forkの compile-config は維持しています。Docker・Procfileは新しい起動方式に変更しました ([upstream #18103](https://github.com/misskey-dev/misskey/pull/18103))。

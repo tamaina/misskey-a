@@ -177,9 +177,6 @@ export function getConfig(): UserConfig {
 			],
 			manifest: 'manifest.json',
 			rolldownOptions: {
-				experimental: {
-					nativeMagicString: true,
-				},
 				input: {
 					i18n: '../features/runtime/frontend/i18n.ts',
 					entry: './src/_boot_.ts',

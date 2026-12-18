@@ -1043,6 +1043,7 @@ onBeforeUnmount(() => {
 
 <locale locale="ca-ES" lang="json">
 {
+	"driveFileSelectionLimitReached": "Podeu seleccionar fins a {max} fitxers alhora.",
 	"unableToProcess": "L'operació no pot ser completada ",
 	"circularReferenceFolder": "La carpeta destinatària és una subcarpeta de la carpeta a la qual la desitges moure",
 	"uploadFromUrl": "Carrega des d'un enllaç",
@@ -1209,6 +1210,7 @@ onBeforeUnmount(() => {
 
 <locale locale="es-ES" lang="json">
 {
+	"driveFileSelectionLimitReached": "Solo se pueden seleccionar hasta {max} archivos a la vez.",
 	"unableToProcess": "La operación no se puede llevar a cabo",
 	"circularReferenceFolder": "La carpeta de destino es una sub-carpeta de la carpeta que quieres mover.",
 	"uploadFromUrl": "Subir desde una URL",
@@ -1308,6 +1310,7 @@ onBeforeUnmount(() => {
 
 <locale locale="it-IT" lang="json">
 {
+	"driveFileSelectionLimitReached": "Puoi scegliere fino a {max} file alla volta",
 	"unableToProcess": "Impossibile compiere l'operazione",
 	"circularReferenceFolder": "La cartella di destinazione è una sottocartella della cartella che vuoi spostare.",
 	"uploadFromUrl": "Incolla URL immagine",
@@ -1476,6 +1479,7 @@ onBeforeUnmount(() => {
 
 <locale locale="ko-KR" lang="json">
 {
+	"driveFileSelectionLimitReached": "한 번에 선택 가능한 파일은 {max}개까지입니다",
 	"unableToProcess": "작업을 완료할 수 없습니다",
 	"circularReferenceFolder": "지정한 폴더가 이동할 폴더의 하위 폴더입니다.",
 	"uploadFromUrl": "URL 업로드",
@@ -1873,6 +1877,7 @@ onBeforeUnmount(() => {
 
 <locale locale="zh-CN" lang="json">
 {
+	"driveFileSelectionLimitReached": "一次最多可以选择 {max} 个文件",
 	"unableToProcess": "操作无法完成",
 	"circularReferenceFolder": "目标文件夹是要移动的文件夹的子文件夹。",
 	"uploadFromUrl": "从网址上传",
@@ -1906,6 +1911,7 @@ onBeforeUnmount(() => {
 
 <locale locale="zh-TW" lang="json">
 {
+	"driveFileSelectionLimitReached": "一次最多可以選擇{max}個檔案",
 	"unableToProcess": "操作無法完成",
 	"circularReferenceFolder": "目標文件夾是您要移動的文件夾的子文件夾。",
 	"uploadFromUrl": "從 URL 上傳",

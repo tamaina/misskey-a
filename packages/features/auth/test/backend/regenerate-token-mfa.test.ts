@@ -10,6 +10,7 @@ import { MiUser, MiBrowserSession, MiUserProfile } from '@features/persistence/b
 import { afterEach, expect, test, vi } from 'vitest';
 import * as v from 'valibot';
 import { mockDeep } from 'vitest-mock-extended';
+import { mockSetIfAbsent } from './fixtures/redis-set-if-absent.js';
 import type { MiLocalUser } from '@features/users/backend/models/User.js';
 import { createIRegenerateTokenProcedure } from '../../backend/endpoints/i/regenerate-token.js';
 import type { IRegenerateTokenDependencies } from '../../backend/endpoints/i/regenerate-token.js';
@@ -106,7 +107,7 @@ test('real TOTP verification precedes rotation and publishes its new token', asy
 
 test('already-used TOTP cannot rotate the token', async () => {
 	const h = fixture();
-	h.redis.set.mockResolvedValue(null);
+	mockSetIfAbsent(h.redis.set).mockResolvedValue(null);
 	await expect(h.invoke(totp.generate({ timestamp: now }))).rejects.toThrow('authentication failed');
 	h.noRotation();
 });

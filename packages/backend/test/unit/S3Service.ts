@@ -5,42 +5,36 @@
 
 process.env.NODE_ENV = 'test';
 
-import { afterAll, beforeAll, beforeEach, describe, test, expect } from 'vitest';
-import { Test } from '@nestjs/testing';
+import { afterAll, beforeEach, describe, test, expect } from 'vitest';
 import {
 	CompleteMultipartUploadCommand,
 	CreateMultipartUploadCommand,
+	DeleteObjectCommand,
 	PutObjectCommand,
 	S3Client,
 	UploadPartCommand,
 } from '@aws-sdk/client-s3';
 import { mockClient } from 'aws-sdk-client-mock';
-import { GlobalModule } from '@features/boot/backend/assembly/GlobalModule.js';
-import { CoreModule } from '@features/boot/backend/assembly/CoreModule.js';
+import { mockDeep } from 'vitest-mock-extended';
+import type { HttpRequestService } from '@features/runtime/backend/services/HttpRequestService.js';
 import { S3Service } from '@features/runtime/backend/services/S3Service.js';
 import { MiMeta } from '@features/persistence/backend/repositories/models.js';
-import type { TestingModule } from '@nestjs/testing';
 
 describe('S3Service', () => {
-	let app: TestingModule;
-	let s3Service: S3Service;
+	const s3Service = new S3Service(mockDeep<HttpRequestService>());
 	const s3Mock = mockClient(S3Client);
-
-	beforeAll(async () => {
-		app = await Test.createTestingModule({
-			imports: [GlobalModule, CoreModule],
-			providers: [S3Service],
-		}).compile();
-		app.enableShutdownHooks();
-		s3Service = app.get<S3Service>(S3Service);
-	});
 
 	beforeEach(async () => {
 		s3Mock.reset();
 	});
 
-	afterAll(async () => {
-		await app.close();
+	afterAll(() => { s3Mock.restore(); });
+
+	test('deletes using the supplied bucket and key', async () => {
+		s3Mock.on(DeleteObjectCommand).resolves({});
+		const input = { Bucket: 'fake', Key: 'delete-me' };
+		await s3Service.delete({ objectStorageRegion: 'us-east-1' } as MiMeta, input);
+		expect(s3Mock.commandCalls(DeleteObjectCommand, input)).toHaveLength(1);
 	});
 
 	describe('upload', () => {
@@ -50,8 +44,7 @@ describe('S3Service', () => {
 			await s3Service.upload({ objectStorageRegion: 'us-east-1' } as MiMeta, {
 				Bucket: 'fake',
 				Key: 'fake',
-				Body: 'x',
-			});
+			}, Buffer.from('x'));
 		});
 
 		test('upload a large file', async () => {
@@ -62,8 +55,7 @@ describe('S3Service', () => {
 			await s3Service.upload({} as MiMeta, {
 				Bucket: 'fake',
 				Key: 'fake',
-				Body: 'x'.repeat(8 * 1024 * 1024 + 1), // デフォルトpartSizeにしている 8 * 1024 * 1024 を越えるサイズ
-			});
+			}, Buffer.from('x'.repeat(8 * 1024 * 1024 + 1)));
 		});
 
 		test('upload a file error', async () => {
@@ -72,8 +64,7 @@ describe('S3Service', () => {
 			await expect(s3Service.upload({ objectStorageRegion: 'us-east-1' } as MiMeta, {
 				Bucket: 'fake',
 				Key: 'fake',
-				Body: 'x',
-			})).rejects.toThrow(Error);
+			}, Buffer.from('x'))).rejects.toThrow(Error);
 		});
 
 		test('upload a large file error', async () => {
@@ -82,8 +73,7 @@ describe('S3Service', () => {
 			await expect(s3Service.upload({} as MiMeta, {
 				Bucket: 'fake',
 				Key: 'fake',
-				Body: 'x'.repeat(8 * 1024 * 1024 + 1), // デフォルトpartSizeにしている 8 * 1024 * 1024 を越えるサイズ
-			})).rejects.toThrow(Error);
+			}, Buffer.from('x'.repeat(8 * 1024 * 1024 + 1)))).rejects.toThrow(Error);
 		});
 	});
 });

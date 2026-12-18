@@ -3,6 +3,7 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 
+import { fileURLToPath } from 'node:url';
 import type { Plugin } from 'rolldown';
 
 /**
@@ -21,9 +22,10 @@ export function bullmqEsmPlugin(): Plugin {
 		buildStart() {
 			postgresStubbed = false;
 		},
-		async resolveId(source, importer, options) {
+		resolveId(source) {
 			if (source !== 'bullmq') return null;
-			return this.resolve('bullmq/dist/esm/index.js', importer, { ...options, skipSelf: true });
+			// Feature files live outside backend/node_modules; resolve from this plugin instead.
+			return fileURLToPath(import.meta.resolve('bullmq/dist/esm/index.js'));
 		},
 		load(id) {
 			if (!postgresEntryRegex.test(id)) return null;

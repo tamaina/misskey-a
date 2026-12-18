@@ -6,9 +6,10 @@
 import { streamQueueBackendFactory } from '@features/mcp/backend/stream-queue-backend.js';
 import { Inject, Module, OnApplicationShutdown } from '@nestjs/common';
 import * as Bull from 'bullmq';
+import { Redis } from 'ioredis';
 import { DI } from '@/di-symbols.js';
 import type { Config } from '@/config.js';
-import { baseQueueOptions, QUEUE } from '@features/runtime/backend/queue/const.js';
+import { baseQueueOptions, QUEUE, queueRedisOptions } from '@features/runtime/backend/queue/const.js';
 import { allSettled } from '@features/runtime/backend/async/promise-tracker.js';
 import {
 	DeliverJobData,
@@ -36,117 +37,42 @@ export type McpAntennaDeliverQueue = Bull.Queue<McpWebhookDeliverJobData>;
 export type UserWebhookDeliverQueue = Bull.Queue<UserWebhookDeliverJobData>;
 export type SystemWebhookDeliverQueue = Bull.Queue<SystemWebhookDeliverJobData>;
 
-function createQueue<T extends object>(queueName: string, config: Config): Bull.Queue<T> {
-	return new Bull.Queue<T>(queueName, baseQueueOptions(config, queueName));
-}
-
-const $system: Provider = {
-	provide: 'queue:system',
-	useFactory: (config: Config) => createQueue<Record<string, unknown>>(QUEUE.SYSTEM, config),
+const redisForQueueProducers: Provider = {
+	provide: DI.redisForQueueProducers,
+	useFactory: (config: Config) => {
+		const { url, ...redisOptions } = queueRedisOptions(config);
+		const options = {
+			retryStrategy: (times: number) => Math.max(1000, Math.min(Math.exp(times), 20000)),
+			...redisOptions,
+		};
+		return url ? new Redis(url, options) : new Redis(options);
+	},
 	inject: [DI.config],
 };
 
-const $endedPollNotification: Provider = {
-	provide: 'queue:endedPollNotification',
-	useFactory: (config: Config) => createQueue<EndedPollNotificationJobData>(QUEUE.ENDED_POLL_NOTIFICATION, config),
-	inject: [DI.config],
-};
-
-const $postScheduledNote: Provider = {
-	provide: 'queue:postScheduledNote',
-	useFactory: (config: Config) => createQueue<PostScheduledNoteJobData>(QUEUE.POST_SCHEDULED_NOTE, config),
-	inject: [DI.config],
-};
-
-const $deliver: Provider = {
-	provide: 'queue:deliver',
-	useFactory: (config: Config) => createQueue<DeliverJobData>(QUEUE.DELIVER, config),
-	inject: [DI.config],
-};
-
-const $inbox: Provider = {
-	provide: 'queue:inbox',
-	useFactory: (config: Config) => createQueue<InboxJobData>(QUEUE.INBOX, config),
-	inject: [DI.config],
-};
-
-const $db: Provider = {
-	provide: 'queue:db',
-	useFactory: (config: Config) => createQueue<Record<string, unknown>>(QUEUE.DB, config),
-	inject: [DI.config],
-};
-
-const $relationship: Provider = {
-	provide: 'queue:relationship',
-	useFactory: (config: Config) => createQueue<RelationshipJobData>(QUEUE.RELATIONSHIP, config),
-	inject: [DI.config],
-};
-
-const $objectStorage: Provider = {
-	provide: 'queue:objectStorage',
-	useFactory: (config: Config) => createQueue<Record<string, unknown>>(QUEUE.OBJECT_STORAGE, config),
-	inject: [DI.config],
-};
-
-const $userWebhookDeliver: Provider = {
-	provide: 'queue:userWebhookDeliver',
-	useFactory: (config: Config) => createQueue<UserWebhookDeliverJobData>(QUEUE.USER_WEBHOOK_DELIVER, config),
-	inject: [DI.config],
-};
-
-const $mcpStreamDeliver: Provider = {
-	provide: 'queue:mcpStreamDeliver',
-	useFactory: (config: Config) => new Bull.Queue<McpStreamDeliverJobData>(QUEUE.MCP_STREAM_DELIVER, baseQueueOptions(config, QUEUE.MCP_STREAM_DELIVER), streamQueueBackendFactory),
-	inject: [DI.config],
-};
-
-const $mcpAntennaDeliver: Provider = {
-	provide: 'queue:mcpAntennaDeliver',
-	useFactory: (config: Config) => createQueue<McpWebhookDeliverJobData>(QUEUE.MCP_ANTENNA_DELIVER, config),
-	inject: [DI.config],
-};
-
-const $systemWebhookDeliver: Provider = {
-	provide: 'queue:systemWebhookDeliver',
-	useFactory: (config: Config) => createQueue<SystemWebhookDeliverJobData>(QUEUE.SYSTEM_WEBHOOK_DELIVER, config),
-	inject: [DI.config],
-};
+const queueProviders: Provider[] = Object.values(QUEUE).map(queueName => {
+	// Keep federation hot paths and the 9k-specific stream backend independent.
+	const dedicated = queueName === QUEUE.DELIVER || queueName === QUEUE.INBOX || queueName === QUEUE.MCP_STREAM_DELIVER;
+	return {
+		provide: `queue:${queueName}`,
+		useFactory: (config: Config, redis?: Redis) => {
+			const options = baseQueueOptions(config, queueName, redis);
+			return queueName === QUEUE.MCP_STREAM_DELIVER
+				? new Bull.Queue<McpStreamDeliverJobData>(queueName, options, streamQueueBackendFactory)
+				: new Bull.Queue(queueName, options);
+		},
+		inject: dedicated ? [DI.config] : [DI.config, DI.redisForQueueProducers],
+	};
+});
 
 @Module({
-	imports: [
-	],
-	providers: [
-		$system,
-		$endedPollNotification,
-		$postScheduledNote,
-		$deliver,
-		$inbox,
-		$db,
-		$relationship,
-		$objectStorage,
-		$userWebhookDeliver,
-		$mcpAntennaDeliver,
-		$mcpStreamDeliver,
-		$systemWebhookDeliver,
-	],
-	exports: [
-		$system,
-		$endedPollNotification,
-		$postScheduledNote,
-		$deliver,
-		$inbox,
-		$db,
-		$relationship,
-		$objectStorage,
-		$userWebhookDeliver,
-		$mcpAntennaDeliver,
-		$mcpStreamDeliver,
-		$systemWebhookDeliver,
-	],
+	providers: [redisForQueueProducers, ...queueProviders],
+	exports: queueProviders,
 })
 export class QueueModule implements OnApplicationShutdown {
 	private disposing: Promise<void> | undefined;
 	constructor(
+		@Inject(DI.redisForQueueProducers) private readonly sharedConnection: Redis,
 		@Inject('queue:system') public systemQueue: SystemQueue,
 		@Inject('queue:endedPollNotification') public endedPollNotificationQueue: EndedPollNotificationQueue,
 		@Inject('queue:postScheduledNote') public postScheduledNoteQueue: PostScheduledNoteQueue,
@@ -166,7 +92,7 @@ export class QueueModule implements OnApplicationShutdown {
 			// Wait for all potential queue jobs
 			await allSettled();
 			// And then close all queues
-			await Promise.all([
+			const results = await Promise.allSettled([
 				this.systemQueue.close(),
 				this.endedPollNotificationQueue.close(),
 				this.postScheduledNoteQueue.close(),
@@ -180,6 +106,14 @@ export class QueueModule implements OnApplicationShutdown {
 				this.mcpStreamDeliverQueue.close(),
 				this.systemWebhookDeliverQueue.close(),
 			]);
+			// BullMQ doesn't close externally supplied connections.
+			if (this.sharedConnection.status === 'ready') {
+				await this.sharedConnection.quit();
+			} else {
+				this.sharedConnection.disconnect();
+			}
+			const failure = results.find(result => result.status === 'rejected');
+			if (failure) throw failure.reason;
 		})();
 	}
 

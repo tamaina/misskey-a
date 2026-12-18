@@ -518,6 +518,7 @@ function getRgb(hex: string | number): [number, number, number] | null {
 
 <locale locale="ca-ES" lang="json">
 {
+	"borderRadius": "Rondat",
 	"quitWithoutSaveConfirm": "Sortir sense desar?",
 	"failedToLoadImage": "Error en carregar la imatge",
 	"title": "Edició de fotogrames ",
@@ -729,6 +730,7 @@ function getRgb(hex: string | number): [number, number, number] | null {
 
 <locale locale="es-ES" lang="json">
 {
+	"borderRadius": "Esquinas redondeadas",
 	"quitWithoutSaveConfirm": "¿Descartar cambios no guardados?",
 	"failedToLoadImage": "Error al cargar la imagen",
 	"title": "Edición de Fotos",
@@ -1066,6 +1068,7 @@ function getRgb(hex: string | number): [number, number, number] | null {
 
 <locale locale="ko-KR" lang="json">
 {
+	"borderRadius": "모서리 둥글게",
 	"quitWithoutSaveConfirm": "보존하지 않고 종료하시겠습니까?",
 	"failedToLoadImage": "이미지 로드에 실패했습니다.",
 	"title": "프레임 편집",
@@ -1570,6 +1573,7 @@ function getRgb(hex: string | number): [number, number, number] | null {
 
 <locale locale="zh-CN" lang="json">
 {
+	"borderRadius": "圆角",
 	"quitWithoutSaveConfirm": "放弃未保存的更改？",
 	"failedToLoadImage": "图片加载失败",
 	"title": "编辑边框",
@@ -1612,6 +1616,7 @@ function getRgb(hex: string | number): [number, number, number] | null {
 
 <locale locale="zh-TW" lang="json">
 {
+	"borderRadius": "圓角半徑\n",
 	"quitWithoutSaveConfirm": "不儲存就退出嗎？",
 	"failedToLoadImage": "圖片載入失敗",
 	"title": "編輯邊框",

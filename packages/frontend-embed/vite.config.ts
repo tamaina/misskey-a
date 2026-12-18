@@ -148,9 +148,6 @@ export function getConfig(): UserConfig {
 			],
 			manifest: 'manifest.json',
 			rolldownOptions: {
-				experimental: {
-					nativeMagicString: true,
-				},
 				input: {
 					entry: './src/boot.ts',
 				},

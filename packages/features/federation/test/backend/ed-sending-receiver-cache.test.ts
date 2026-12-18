@@ -6,7 +6,6 @@
 import { generateKeyPairSync, randomUUID } from 'node:crypto';
 import * as Bull from 'bullmq';
 import Fastify from 'fastify';
-import fastifyRawBody from 'fastify-raw-body';
 import { Response } from 'node-fetch';
 import { expect, test, vi } from 'vitest';
 import { mock } from 'vitest-mock-extended';
@@ -93,7 +92,6 @@ test('Ed sender receives 202 before a recent RSA-only receiver cache delays and 
 	};
 	try {
 		await queue.waitUntilReady();
-		await fastify.register(fastifyRawBody, { global: false, encoding: null, runFirst: true });
 		ingress.createServer(fastify, {}, () => {});
 		await fastify.ready();
 		user.lastFetchedAt = new Date(Date.now() - 299000);

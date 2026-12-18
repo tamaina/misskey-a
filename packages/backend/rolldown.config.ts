@@ -7,6 +7,7 @@ import type { Plugin, ExternalOption, InputOptions } from 'rolldown';
 import { backendDevServerPlugin } from './lib/backend-dev-server.ts';
 import { bullmqEsmPlugin } from './lib/bullmq-esm.ts';
 import { esmShimPlugin } from './lib/esm-shim.ts';
+import { thirdPartyNoticesPlugin } from './lib/third-party-notices.ts';
 
 export default defineConfig((args) => {
 	const isWatchMode = args.watch != null && args.watch !== 'false';
@@ -33,6 +34,8 @@ export default defineConfig((args) => {
 		/^@nestjs\/(?:microservices|websockets|platform-express)(?:\/.*)?$/,
 		'mock-aws-s3',
 		'aws-sdk',
+		'@aws-sdk/client-s3',
+		/^@smithy\/core(?:\/.*)?$/,
 		'nock',
 		'sharp',
 		'jsdom',
@@ -83,9 +86,6 @@ export default defineConfig((args) => {
 				cleanDir: true,
 				format: 'esm',
 			},
-			experimental: {
-				nativeMagicString: true,
-			},
 			// node_modulesまでバンドルしてしまうとカバレッジの収集に時間がかかるので全部外す
 			external: allExternalModulesRegex,
 		};
@@ -111,6 +111,7 @@ export default defineConfig((args) => {
 				esmShimPlugin(),
 				(isWatchMode ? backendDevServerPlugin() : undefined),
 				(isWatchMode ? undefined : bullmqEsmPlugin()),
+				(isWatchMode ? undefined : thirdPartyNoticesPlugin()),
 			],
 			transform: {
 				define,
@@ -118,6 +119,8 @@ export default defineConfig((args) => {
 			output: {
 				keepNames: true,
 				minify: !isWatchMode,
+				// Ship license comments in the generated THIRD-PARTY-NOTICES.txt.
+				comments: isWatchMode,
 				sourcemap: isWatchMode,
 				// メモリ使用量削減に貢献するが、関数や正規表現のソース文字列がエスケープ表記になる
 				// それらに依存する処理が入った場合はここを疑うと良い
@@ -131,7 +134,6 @@ export default defineConfig((args) => {
 				include: ['src/**/*.{ts,mts,js,mjs,cjs,tsx,json}', '../features/*/{backend,contract,shared}/**/*.{ts,mts,js,mjs,cjs,tsx,json}', '../features/games/*/{backend,contract,shared}/**/*.{ts,mts,js,mjs,cjs,tsx,json}'],
 				clearScreen: false,
 			},
-			experimental: { nativeMagicString: true },
 			// ビルドの高速化のために、watchモードのときは外部モジュールは全てバンドルしないようにする
 			external: isWatchMode ? allExternalModulesRegex : externalModules,
 		};
