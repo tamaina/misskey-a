@@ -51,7 +51,6 @@
 			"bcryptjs": ["./node_modules/bcryptjs"],
 			"blurhash": ["./node_modules/blurhash"],
 			"chokidar": ["./node_modules/chokidar"],
-			"color-convert": ["./node_modules/color-convert"],
 			"content-disposition": ["./node_modules/content-disposition"],
 			"hpagent": ["./node_modules/hpagent"],
 			"i18n": ["./node_modules/i18n"],
