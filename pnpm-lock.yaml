@@ -466,9 +466,6 @@ importers:
       fastify:
         specifier: 5.12.8
         version: 5.12.8
-      fastify-raw-body:
-        specifier: 6.0.3
-        version: 6.0.3
       feed:
         specifier: 6.0.0
         version: 6.0.0
@@ -5672,10 +5669,6 @@ packages:
 
   fastify-plugin@6.0.0:
     resolution: {integrity: sha512-fZOty7z3O7vOliF6d8bHE3wiEh1KcNnKEQensSgTk9C1DvN6nRLS++XVd86v33Hw/8u9Un8A1zDrQ8ujcQDHEg==}
-
-  fastify-raw-body@6.0.3:
-    resolution: {integrity: sha512-HyLUYrZRcQIgojodOToWElAukDLVc8tKNV2qpSFP2nugLXWZdq+cbXbn9EjhoQ0XpVbZ+ltTPHXcVn3kgoU1pw==}
-    engines: {node: '>= 10'}
 
   fastify@5.12.8:
     resolution: {integrity: sha512-moP8exb2sCHLUbJkwp+I6C0padhy4D8lp0SdmzY7HhSdZuqm7O/u3o2aq7u8okaQ//33QDzj3G/u+FsSdB8Qzw==}
@@ -13925,12 +13918,6 @@ snapshots:
   fastify-plugin@5.1.0: {}
 
   fastify-plugin@6.0.0: {}
-
-  fastify-raw-body@6.0.3:
-    dependencies:
-      fastify-plugin: 6.0.0
-      raw-body: 3.0.2
-      secure-json-parse: 4.1.1
 
   fastify@5.12.8:
     dependencies:

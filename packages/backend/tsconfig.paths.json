@@ -74,7 +74,6 @@
 			"juice": ["./node_modules/juice"],
 			"deep-email-validator": ["./node_modules/deep-email-validator/dist/index.d.ts"],
 			"@fastify/cors": ["./node_modules/@fastify/cors"],
-			"fastify-raw-body": ["./node_modules/fastify-raw-body/plugin.d.ts"],
 			"fastify": ["./node_modules/fastify/fastify.d.ts"],
 			"http-link-header": ["./node_modules/@types/http-link-header/index.d.ts"],
 			"ip-cidr": ["./node_modules/ip-cidr"],

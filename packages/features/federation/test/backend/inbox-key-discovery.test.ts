@@ -108,7 +108,7 @@ describe('inbox Actor key discovery', () => {
 		Object.defineProperty(request, 'raw', { value: { method: 'POST', url: '/inbox', headers, rawHeaders: Object.entries(headers).flat() } });
 		request.headers = headers;
 		request.body = body;
-		request.rawBody = Buffer.from(JSON.stringify(body));
+		request.getDecorator = (() => Buffer.from(JSON.stringify(body))) as typeof request.getDecorator;
 		const queuedAdd = vi.fn();
 		const queue: QueueService = Object.assign(Object.create(QueueService.prototype), { config: {}, inboxQueue: { add: queuedAdd } });
 		const ingress: ActivityPubServerService = Object.assign(Object.create(ActivityPubServerService.prototype), { meta: { federation: 'all' }, config: { host: headers.host }, queueService: queue });

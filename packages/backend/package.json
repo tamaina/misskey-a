@@ -88,7 +88,6 @@
 		"content-disposition": "3.0.0",
 		"deep-email-validator": "0.1.27",
 		"fastify": "5.12.8",
-		"fastify-raw-body": "6.0.3",
 		"feed": "6.0.0",
 		"file-type": "22.3.0",
 		"fluent-ffmpeg": "2.1.3",

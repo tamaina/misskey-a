@@ -57,7 +57,7 @@ function inbox(raw: IncomingMessage, rawBody = body, requestBody: unknown = acti
 	const request: FastifyRequest = mockDeep<FastifyRequest>();
 	request.raw = raw;
 	request.headers = raw.headers;
-	request.rawBody = Buffer.from(rawBody);
+	request.getDecorator = (() => Buffer.from(rawBody)) as typeof request.getDecorator;
 	request.body = requestBody;
 	const reply = mockDeep<FastifyReply>();
 	service['inbox'](request, reply);
