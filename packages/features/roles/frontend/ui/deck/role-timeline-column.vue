@@ -10,7 +10,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 	</template>
 
 	<MkStreamingNotesTimeline
-		if="column.roleId"
+		v-if="column.roleId"
 		ref="timeline"
 		src="role"
 		:role="column.roleId"

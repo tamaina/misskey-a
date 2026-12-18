@@ -10,7 +10,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 	</template>
 
 	<MkStreamingNotesTimeline
-		if="column.antennaId"
+		v-if="column.antennaId"
 		ref="timeline"
 		src="antenna"
 		:antenna="column.antennaId"
