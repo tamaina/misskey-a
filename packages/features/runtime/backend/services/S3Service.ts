@@ -23,10 +23,7 @@ export class S3Service {
 	@bindThis
 	private async getS3Client(meta: MiMeta): Promise<S3Client> {
 		// オブジェクトストレージを使わないプロセスでは SDK を読み込まない。
-		const [{ S3Client }, { NodeHttpHandler }] = await Promise.all([
-			import('@aws-sdk/client-s3'),
-			import('@smithy/node-http-handler'),
-		]);
+		const { S3Client, NodeHttpHandler } = await import('@/s3-runtime.js');
 
 		const u = meta.objectStorageEndpoint
 			? `${meta.objectStorageUseSSL ? 'https' : 'http'}://${meta.objectStorageEndpoint}`
@@ -57,7 +54,7 @@ export class S3Service {
 
 	@bindThis
 	public async upload(meta: MiMeta, input: PutObjectCommandInput) {
-		const [client, { Upload }] = await Promise.all([this.getS3Client(meta), import('@aws-sdk/lib-storage')]);
+		const [client, { Upload }] = await Promise.all([this.getS3Client(meta), import('@/s3-multipart-runtime.js')]);
 		return new Upload({
 			client,
 			params: input,
@@ -69,7 +66,7 @@ export class S3Service {
 
 	@bindThis
 	public async delete(meta: MiMeta, input: DeleteObjectCommandInput) {
-		const [client, { DeleteObjectCommand }] = await Promise.all([this.getS3Client(meta), import('@aws-sdk/client-s3')]);
+		const [client, { DeleteObjectCommand }] = await Promise.all([this.getS3Client(meta), import('@/s3-runtime.js')]);
 		return client.send(new DeleteObjectCommand(input));
 	}
 }
