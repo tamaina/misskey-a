@@ -20,7 +20,6 @@
 			"vitest-mock-extended": ["./node_modules/vitest-mock-extended/lib/esm/index.d.ts"],
 			"@nestjs/core": ["./node_modules/@nestjs/core"],
 			"pg": ["./node_modules/@types/pg/index.d.ts"],
-			"chalk-template": ["./node_modules/chalk-template/index.d.ts"],
 			"reflect-metadata": ["./node_modules/reflect-metadata"],
 			"typeorm": ["./node_modules/typeorm/index.d.ts"],
 			"typeorm/*": ["./node_modules/typeorm/*"],
