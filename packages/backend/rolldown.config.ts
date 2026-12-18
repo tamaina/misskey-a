@@ -33,6 +33,8 @@ export default defineConfig((args) => {
 		/^@nestjs\/(?:microservices|websockets|platform-express)(?:\/.*)?$/,
 		'mock-aws-s3',
 		'aws-sdk',
+		'@aws-sdk/client-s3',
+		'@aws-sdk/lib-storage',
 		'nock',
 		'sharp',
 		'jsdom',
