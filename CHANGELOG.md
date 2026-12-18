@@ -1,19 +1,21 @@
 ## 9000.0.0
 
+Misskey 9000（9k）の最初の正式版です。公開済みの beta.28 をもとにしています。麻雀など、未マージの機能は含みません。
+
 ### beta.28
-- 本家 develop（`d3febd0758`）のAPI基盤以外の変更に追従。Node.js の最低動作バージョンは 24.24.0 / 26.15.1 です。 (#398)
+- 本家 develop（`d3febd0758`）のAPI基盤以外の変更に追従。Node.js の (#398)
 - デッキの通知音とウィジェットの状態、テンキー Enter、簡易 MFM、ライトボックスと動画の全画面表示、承認済みフォローリクエストの通知を修正。 (#398)
 - S3の遅延読み込み・分割ストリーミング、キューのRedis接続共有、連合の受信処理、メール生成、依存関係を軽量化・更新。 (#398)
 
 ### Note
-- Node.js v22 のサポートを終了し、最低動作バージョンを 24.22.3 / 26.13.1 に変更しました ([upstream #18100](https://github.com/misskey-dev/misskey/pull/18100))。
+- Node.js v22 のサポートを終了しました。正式版の最低動作バージョンは各系列で 24.24.0 / 26.15.1 です。 (#398)
 - `node scripts/start.mjs`（migration後の起動は `--migrate`）でpnpmの常駐プロセスを減らせます。`pnpm start` / `pnpm migrateandstart` も引き続き利用でき、forkの compile-config は維持しています。Docker・Procfileは新しい起動方式に変更しました ([upstream #18103](https://github.com/misskey-dev/misskey/pull/18103))。
 - 二要素認証登録APIのレスポンスから `qr` を削除しました。QRコードは `url` を使ってクライアント側で生成します ([upstream #18100](https://github.com/misskey-dev/misskey/pull/18100))。
 - 本家の正式 [2026.10.0 タグ](https://github.com/misskey-dev/misskey/tree/de89118a225fbe0833e42ab94e8d5af1e5211208) から develop `d47261417b167c566a4f3caf2cfbb360d43c414e` までの変更を記載しています。
-- 開発環境の指定は Node.js 26.13.1 / pnpm 12.17.0、Docker のベースイメージは Node.js 26.13.1-trixie です。更新前にデータベース・設定・アップロードファイルをバックアップし、検証環境でビルド・migration・起動を確認してください。 (#153, #202, #210, #225, #226, #238, #249)
+- 開発環境の指定は Node.js 26.15.1 / pnpm 12.28.0、Docker のベースイメージは Node.js 26.15.1-trixie です。更新前にデータベース・設定・アップロードファイルをバックアップし、検証環境でビルド・migration・起動を確認してください。 (#153, #202, #210, #225, #226, #238, #249)
 - Sentry SDK を v11 に更新しています。`sentryForBackend.options.sendDefaultPii` / `sentryForFrontend.options.sendDefaultPii` は無視されるため（バックエンドでは起動時に警告）、同じ収集範囲を維持するには `dataCollection: {}` に書き換えてください。`dataCollection` 未指定時は利用者の情報を送らない絞った既定を適用し、`dataCollection` を明示するとこの既定を丸ごと置き換えます。`sentryForBackend.options.profilesSampleRate` も無視され、プロファイリングは引き続き `sentryForBackend.enableNodeProfiling` で有効化します。詳細は [Sentry の移行ガイド](https://docs.sentry.io/platforms/javascript/migration/v10-to-v11/) を参照してください。 (#212)
-- 上流由来の migration 名・履歴を復元しています。過去の実験版で異なる migration 名を適用したデータベースは、更新前に履歴の個別確認が必要です。 (#35)
-- MCP は既定で無効です。有効化には `enableMcp: true`、HTTPS と正しい Host を維持するプロキシ、`access:mcp` と対象操作の権限が必要です。 (#36, #43)
+- 上流由来の migration 名・履歴を復元しています。旧 main（2026.10.0 表記）や過去の実験版で、たとえば `FollowingIsFollowerSuspended1791310067731` を適用済みの場合は、そのまま更新しないでください。復元した名前の migration が既存の列を再作成しようとします。更新前にバックアップを取り、適用済み migration と実際のスキーマを検証環境で照合してください。 (#35)
+- MCP は既定で無効です。有効化には `enableMcp: true`、HTTPS と正しい Host を維持するプロキシ、`access:mcp` と対象操作の権限が必要です。MCP 連携が最初に要求するのは `access:mcp` のみで、個別の操作権限は別に選びます。 (#36, #43, #401)
 - OIDC によるログインは未接続の基盤段階です。Conditional Mediation も既存のログイン画面を置き換えない、既定無効の試験部品です。課金やチャンネル連合の未マージ機能は含みません。 (#99, #109, #121, #131, #135)
 - commit ごとの収録先・除外理由は [差分棚卸し記録](https://github.com/tamaina/misskey-a/blob/develop/docs/release/9000.0.0-audit.json) を参照してください。
 
