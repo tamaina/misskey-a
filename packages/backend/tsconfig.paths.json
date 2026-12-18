@@ -1,6 +1,7 @@
 {
 	"compilerOptions": {
 		"paths": {
+			"@aqz/fever-majiang-core/four-player": ["./node_modules/@aqz/fever-majiang-core/dist/four-player.d.ts"],
 			"@modelcontextprotocol/sdk/server/index.js": ["./node_modules/@modelcontextprotocol/sdk/dist/esm/server/index.d.ts"],
 			"@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js": ["./node_modules/@modelcontextprotocol/sdk/dist/esm/server/webStandardStreamableHttp.d.ts"],
 			"@modelcontextprotocol/sdk/client/index.js": ["./node_modules/@modelcontextprotocol/sdk/dist/esm/client/index.d.ts"],

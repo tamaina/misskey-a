@@ -59,6 +59,8 @@ export const permissions = [
 	'write:favorites',
 	'read:following',
 	'write:following',
+	'read:mahjong',
+	'write:mahjong',
 	'read:messaging', // deprecated
 	'write:messaging', // deprecated
 	'read:mutes',

@@ -51,7 +51,7 @@ test('keeps all current permission kinds, including MCP and administrator kinds'
 	const { permissions } = await import('../../../misskey-js/src/consts.js');
 	for (const language of languages) {
 		expect(Object.keys(locales[language]._permissions)).toEqual(expect.arrayContaining([...permissions]));
-		expect(Object.keys(locales[language]._permissions)).toHaveLength(88);
+		expect(Object.keys(locales[language]._permissions)).toHaveLength(90);
 		expect(locales[language]._permissions['read:admin:stream']).toBeTruthy();
 	}
 });

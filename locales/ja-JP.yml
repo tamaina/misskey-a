@@ -370,6 +370,8 @@ _permissions:
   "write:favorites": 'お気に入りを操作する'
   "read:following": 'フォローの情報を見る'
   "write:following": 'フォロー・フォロー解除する'
+  "read:mahjong": '麻雀の招待と対局状況を見る'
+  "write:mahjong": '麻雀の部屋を作成し、対局を操作する'
   "read:messaging": 'ダイレクトメッセージを見る'
   "write:messaging": 'ダイレクトメッセージを操作する'
   "read:mutes": 'ミュートを見る'
