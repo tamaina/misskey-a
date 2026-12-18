@@ -3,11 +3,12 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 
+import { parseHttpSignatureImplementationLevel } from '../protocol/misc/http-signature-capabilities.js';
 import { URL } from 'node:url';
 import { Inject, Injectable } from '@nestjs/common';
 import tinycolor from 'tinycolor2';
 import * as Redis from 'ioredis';
-import * as htmlParser from 'node-html-parser';
+import type * as htmlParser from 'node-html-parser';
 import type { MiInstance } from '../models/Instance.js';
 import type { Logger } from '@features/runtime/backend/logging/logger.js';
 import { DI } from '@/di-symbols.js';
@@ -15,6 +16,7 @@ import { LoggerService } from '@features/runtime/backend/services/LoggerService.
 import { HttpRequestService } from '@features/runtime/backend/services/HttpRequestService.js';
 import { bindThis } from '@features/runtime/backend/decorators.js';
 import { FederatedInstanceService } from './FederatedInstanceService.js';
+import { parseUntrustedHtml } from '@features/markup/backend/utility/parse-untrusted-html.js';
 
 type NodeInfo = {
 	openRegistrations?: unknown;
@@ -23,6 +25,7 @@ type NodeInfo = {
 		version?: unknown;
 	};
 	metadata?: {
+		httpMessageSignaturesImplementationLevel?: unknown;
 		name?: unknown;
 		nodeName?: unknown;
 		nodeDescription?: unknown;
@@ -112,6 +115,7 @@ export class FetchInstanceMetadataService {
 			} as Record<string, any>;
 
 			if (info) {
+				updates.httpMessageSignaturesImplementationLevel = parseHttpSignatureImplementationLevel(info.metadata?.httpMessageSignaturesImplementationLevel);
 				updates.softwareName = typeof info.software?.name === 'string' ? info.software.name.toLowerCase() : '?';
 				updates.softwareVersion = info.software?.version;
 				updates.openRegistrations = info.openRegistrations;
@@ -187,7 +191,7 @@ export class FetchInstanceMetadataService {
 
 		const html = await this.httpRequestService.getHtml(url);
 
-		const doc = htmlParser.parse(html);
+		const doc = parseUntrustedHtml(html);
 
 		return doc;
 	}

@@ -4,11 +4,24 @@ name: Dockle
 on:
   push:
     branches:
-      - master
+      - main
       - develop
   pull_request:
     branches-ignore:
-      - master
+      - main
+    paths-ignore:
+      - 'docs/**/*.md'
+      - '**/AGENTS.md'
+      - '**/CLAUDE.md'
+      - 'README.md'
+      - 'CONTRIBUTING.md'
+      - 'CHANGELOG.md'
+      - 'locales/README.md'
+      - '.claude/**'
+      - '.agents/**'
+      - '.devcontainer/**'
+      - '.vscode/**'
+      - 'packages/*/.vscode/**'
 
 jobs:
   dockle:

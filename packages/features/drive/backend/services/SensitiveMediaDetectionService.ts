@@ -6,7 +6,7 @@
 import { bindThis } from '@features/runtime/backend/decorators.js';
 import type { MiMeta } from '@features/persistence/backend/repositories/models.js';
 import type { Logger } from '@features/runtime/backend/logging/logger.js';
-import type { HttpRequestService } from '@features/runtime/backend/services/HttpRequestService.js';
+import { discardResponseBody, type HttpRequestService } from '@features/runtime/backend/services/HttpRequestService.js';
 import type { LoggerService } from '@features/runtime/backend/services/LoggerService.js';
 
 /**
@@ -150,6 +150,7 @@ export class SensitiveMediaDetectionService {
 			});
 
 			if (!res.ok) {
+				discardResponseBody(res);
 				this.logger.warn(`sensitive detection request failed: ${res.status} ${res.statusText}`);
 				return chunk.map(() => null);
 			}
