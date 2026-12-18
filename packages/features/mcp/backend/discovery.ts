@@ -14,5 +14,7 @@ export function mcpChallenge(resource: string, error?: 'invalid_token' | 'insuff
 	return `Bearer realm="Misskey MCP", resource_metadata="${mcpMetadataUrl(resource)}"`
 		+ (error ? `, error="${error}"` : '')
 		+ (error === 'invalid_token' ? ', error_description="Authentication required."' : '')
-		+ (error === 'insufficient_scope' ? `, error_description="MCP and native endpoint permissions required.", scope="${scopes.join(' ')}"` : '');
+		+ (error === 'insufficient_scope' ? ', error_description="MCP and native endpoint permissions required."' : '')
+		// Initial authentication and reconnects advertise the same least-privilege scope as resource metadata.
+		+ `, scope="${(error === 'insufficient_scope' ? scopes : mcpScopes).join(' ')}"`;
 }

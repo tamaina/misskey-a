@@ -90,11 +90,12 @@ remain separate from optional native API permissions. Optional permissions start
 OFF and exclude the requested scopes and `access:mcp`; accepting without additions
 retains exactly the requested grant. The server derives this mode from the stored
 consent transaction, rechecks the consenting user's current administrator status,
-and stores/returns exactly the requested scopes plus approved additions. Empty
-scope requests still require an explicit nonempty selection, with no automatic
-MCP permission. Explicit non-MCP requests do not permit additions. Discovery
-continues to advertise only `access:mcp`; this consent behavior does not request
-all native permissions on the client's behalf or update existing tokens.
+and stores/returns exactly the requested scopes plus approved additions. With MCP
+enabled, an omitted or empty scope for the canonical MCP resource defaults to
+`access:mcp`, still subject to consent. For MCP-only consent, optional API
+permissions start collapsed. Initial authentication challenges and protected
+resource metadata advertise only `access:mcp`. Explicit scopes, native OAuth
+requests and existing tokens are unchanged.
 
 **MCP requires a scoped token with `access:mcp`.** Master/session credentials and
 existing tokens without this permission are denied. The connection gate reads

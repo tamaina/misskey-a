@@ -5,6 +5,8 @@
 ## OAuth権限カスタマイズ
 
 canonical `/mcp` resourceの認可要求は、scopeの有無にかかわらずカスタマイズを有効にする。
+MCP有効時、canonical resourceのscopeが未指定・空の場合の既定値は `access:mcp` のみで、
+他のAPI権限は利用者が追加で許可したときだけ付与する。
 通常OAuthは認可URLに `misskey_customize_permissions=true` がある場合だけ有効にする。
 `false`、空値、未指定は通常OAuthで無効。不正値・重複値は `invalid_request`。
 このフラグはMCP resourceの一括設定を無効にしない。

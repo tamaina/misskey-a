@@ -61,7 +61,7 @@ it.each(['initialize', 'tools/list'])('requires bearer auth for %s and advertise
 	const { authorization: _credential, ...anonymousHeaders } = headers;
 	const response = await app.inject({ method: 'POST', url: '/mcp', headers: anonymousHeaders, payload: message(method) });
 	expect(response.statusCode).toBe(401);
-	expect(response.headers['www-authenticate']).toBe('Bearer realm="Misskey MCP", resource_metadata="https://instance.invalid/.well-known/oauth-protected-resource/mcp"');
+	expect(response.headers['www-authenticate']).toBe('Bearer realm="Misskey MCP", resource_metadata="https://instance.invalid/.well-known/oauth-protected-resource/mcp", scope="access:mcp"');
 	expect(response.body).not.toContain('list_my_notes');
 });
 
@@ -71,6 +71,7 @@ it('declares OAuth access:mcp on the tool and challenges invalid or insufficient
 	const invalid = await invoke(message(), { authorization: 'Bearer SYNTHETIC_INVALID' });
 	expect(invalid.statusCode).toBe(401);
 	expect(invalid.headers['www-authenticate']).toContain('error="invalid_token"');
+	expect(invalid.headers['www-authenticate']).toContain('scope="access:mcp"');
 	f.grant.permission = [];
 	const denied = await invoke();
 	expect(denied.statusCode).toBe(403);

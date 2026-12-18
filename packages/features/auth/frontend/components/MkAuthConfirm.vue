@@ -62,11 +62,15 @@ SPDX-License-Identifier: AGPL-3.0-only
 					</ul>
 				</div>
 			</div>
-			<div v-if="selectablePermissionsLabel && selectablePermissions" :class="$style.accountSelectorLabel">{{ selectablePermissionsLabel }}</div>
-			<MkPermissionSelect
-				v-if="selectablePermissions" v-model="selectedPermissions" :permissions="selectablePermissions"
-				:administrator="selectedAdministrator"
-			/>
+			<MkFolder v-if="selectablePermissions && selectablePermissionsLabel && mcpOnly" :canPage="false">
+				<template #label>{{ selectablePermissionsLabel }}</template>
+				<template v-if="selectedPermissions.length > 0" #suffix>{{ selectedPermissions.length }}</template>
+				<MkPermissionSelect v-model="selectedPermissions" :permissions="selectablePermissions" :administrator="selectedAdministrator"/>
+			</MkFolder>
+			<template v-else-if="selectablePermissions">
+				<div v-if="selectablePermissionsLabel" :class="$style.accountSelectorLabel">{{ selectablePermissionsLabel }}</div>
+				<MkPermissionSelect v-model="selectedPermissions" :permissions="selectablePermissions" :administrator="selectedAdministrator"/>
+			</template>
 			<MkTokenExpiry v-model="expiry" :disabled="waiting"/>
 			<p v-if="!canAuthorize">{{ $locale.sfc.currentAccountRequired }}</p>
 			<slot name="consentAdditionalInfo"></slot>
@@ -126,6 +130,7 @@ import { useLocale } from 'virtual:vite-vue-internationalization';
 import { ref, computed } from 'vue';
 import * as Misskey from 'misskey-js';
 import MkButton from '@features/ui/frontend/components/MkButton.vue';
+import MkFolder from '@features/ui/frontend/components/MkFolder.vue';
 import { $i } from '@features/auth/frontend/i.js';
 import { getAccounts, getAccountWithSigninDialog, getAccountWithSignupDialog, login } from '@features/auth/frontend/accounts.js';
 import { interpolateLocaleParameters } from '@features/runtime/frontend/interpolate-locale-parameters.js';
@@ -164,6 +169,7 @@ const _waiting = computed(() => waiting.value || props.manualWaiting);
 const phase = ref<'accountSelect' | 'consent' | 'success' | 'denied' | 'failed'>('accountSelect');
 
 const selectedPermissions = ref<string[]>([]);
+const mcpOnly = computed(() => props.permissions?.length === 1 && props.permissions[0] === 'access:mcp');
 const selectedAdministrator = computed(() => {
 	const user = selectedUser.value ? users.value.get(selectedUser.value) : undefined;
 	return user !== undefined && 'isAdmin' in user && user.isAdmin === true;

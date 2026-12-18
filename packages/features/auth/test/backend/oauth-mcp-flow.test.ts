@@ -438,19 +438,24 @@ describe.skipIf(!socket)('synthetic OAuth discovery through native MCP (isolated
 });
 
 // All credentials and rows below belong solely to the synthetic fixture.
-describe.skipIf(!socket)('user selection for an empty OAuth scope', () => {
-	it.each(['omitted', 'empty'])('selects only explicitly approved permissions for %s scope and returns them to the SDK', async mode => {
+describe.skipIf(!socket)('MCP-only default and explicit ordinary OAuth selection', () => {
+	it.each(['omitted', 'empty'].flatMap(mode => [undefined, 'read:account read:account'].map(selected => ({ mode, selected }))))('defaults $mode MCP scope to access:mcp with optional additions $selected', async ({ mode, selected }) => {
 		const s = await setup();
 		const flow = await s.begin({ scope: '' }, mode === 'empty');
 		expect(flow.page.statusCode).toBe(200);
-		expect(flow.page.body).toContain('misskey:oauth:selectable-permissions');
+		expect(flow.page.body).toContain('name="misskey:oauth:scope" content="access:mcp"');
+		const selectable = flow.page.body.match(/name="misskey:oauth:selectable-permissions" content="([^"]*)"/)?.[1]?.split(' ');
+		expect(selectable).toContain('read:account');
+		expect(selectable).not.toContain('access:mcp');
+		expect(s.f.tokens.insert).not.toHaveBeenCalled();
 		const transaction = flow.page.body.match(/name="misskey:oauth:transaction-id" content="([^"]+)"/)?.[1];
-		const decision = await s.app.inject({ method: 'POST', url: '/oauth/decision', headers: { origin: issuer }, payload: { transaction_id: transaction, login_token: `bs_${'a'.repeat(43)}`, selected_scope: 'read:account access:mcp read:account' } });
+		const decision = await s.app.inject({ method: 'POST', url: '/oauth/decision', headers: { origin: issuer }, payload: { transaction_id: transaction, login_token: `bs_${'a'.repeat(43)}`, ...(selected === undefined ? {} : { selected_scope: selected }) } });
 		expect(decision.statusCode).toBe(302);
 		const code = new URL(decision.headers.location!).searchParams.get('code')!;
 		const token = await s.exchange({ ...flow, code });
-		expect(token.scope).toBe('read:account access:mcp');
-		expect([...s.f.rows.values()].find(row => row.token === token.access_token)?.permission).toEqual(['read:account', 'access:mcp']);
+		const expected = selected === undefined ? ['access:mcp'] : ['access:mcp', 'read:account'];
+		expect(token.scope).toBe(expected.join(' '));
+		expect([...s.f.rows.values()].find(row => row.token === token.access_token)?.permission).toEqual(expected);
 	});
 	it.each([false, true])('grants only the selected no-resource permissions for administrator=%s', async administrator => {
 		const s = await setup();
@@ -466,7 +471,7 @@ describe.skipIf(!socket)('user selection for an empty OAuth scope', () => {
 		expect([...s.f.rows.values()].find(row => row.token === token.access_token)?.permission).toEqual(selected.split(' '));
 	});
 	it.each(['', 'bogus', 'write:admin:meta', ['read:account']])('rejects empty or ineligible/tampered selection %j without a new token row', async selected => {
-		const s = await setup(); const flow = await s.begin({ scope: '' });
+		const s = await setup(); const flow = await s.begin({ scope: '', resource: '', misskey_customize_permissions: 'true' });
 		const transaction = flow.page.body.match(/name="misskey:oauth:transaction-id" content="([^"]+)"/)?.[1];
 		const decision = await s.app.inject({ method: 'POST', url: '/oauth/decision', headers: { origin: issuer }, payload: { transaction_id: transaction, login_token: `bs_${'a'.repeat(43)}`, selected_scope: selected } });
 		expect(decision.statusCode).toBe(400); expect(decision.json().error).toBe('invalid_scope');
@@ -480,10 +485,10 @@ describe.skipIf(!socket)('user selection for an empty OAuth scope', () => {
 		const decision = await s.app.inject({ method: 'POST', url: '/oauth/decision', headers: { origin: issuer }, payload: { transaction_id: transaction, login_token: `bs_${'a'.repeat(43)}`, selected_scope: 'access:mcp write:notes' } });
 		expect(decision.statusCode).toBe(400); expect(s.f.rows.size).toBe(2);
 	});
-	it('does not add access:mcp and preserves resource binding at code exchange', async () => {
-		const s = await setup(); const flow = await s.begin({ scope: '' });
+	it('does not add access:mcp to explicit scopes and preserves resource binding at code exchange', async () => {
+		const s = await setup(); const flow = await s.begin({ scope: 'read:account' });
 		const transaction = flow.page.body.match(/name="misskey:oauth:transaction-id" content="([^"]+)"/)?.[1];
-		const decision = await s.app.inject({ method: 'POST', url: '/oauth/decision', headers: { origin: issuer }, payload: { transaction_id: transaction, login_token: `bs_${'a'.repeat(43)}`, selected_scope: 'read:account' } });
+		const decision = await s.app.inject({ method: 'POST', url: '/oauth/decision', headers: { origin: issuer }, payload: { transaction_id: transaction, login_token: `bs_${'a'.repeat(43)}`, selected_scope: '' } });
 		const code = new URL(decision.headers.location!).searchParams.get('code')!;
 		const denied = await s.app.inject({ method: 'POST', url: '/oauth/token', payload: { grant_type: 'authorization_code', client_id: clientId, redirect_uri: redirectUri, code_verifier: flow.codeVerifier, code, resource: 'https://other.invalid/mcp' } });
 		expect(denied.statusCode).toBe(400); expect(denied.json().error).toBe('invalid_grant');
@@ -552,11 +557,12 @@ describe.skipIf(!socket)('optional native API permissions for explicit MCP conse
 
 describe.skipIf(!socket)('authorization-bound customization mode', () => {
 	const matrix = [false, true].flatMap(mcp => [undefined, '', 'false', 'true'].flatMap(flag => ['explicit', 'omitted', 'empty'].map(scopeMode => ({ mcp, flag, scopeMode }))));
-	it.each(matrix)('handles resource MCP=$mcp, flag=$flag, scope=$scopeMode without implicit grants', async ({ mcp, flag, scopeMode }) => {
+	it.each(matrix)('handles resource MCP=$mcp, flag=$flag, scope=$scopeMode with only the resource-specific default', async ({ mcp, flag, scopeMode }) => {
 		const s = await setup();
 		const requested = scopeMode === 'explicit' ? (mcp ? 'access:mcp' : 'read:account') : '';
 		const flow = await s.begin({ scope: requested, ...(mcp ? {} : { resource: '' }) }, scopeMode === 'empty', flag === undefined ? [] : [['misskey_customize_permissions', flag]]);
 		const custom = mcp || flag === 'true';
+		const effective = requested || (mcp ? 'access:mcp' : '');
 		if (!custom && scopeMode !== 'explicit') {
 			expect(flow.page.statusCode).toBe(302);
 			expect(new URL(flow.page.headers.location!).searchParams.get('error')).toBe('invalid_scope');
@@ -568,16 +574,16 @@ describe.skipIf(!socket)('authorization-bound customization mode', () => {
 		expect(selectable !== undefined).toBe(custom);
 		if (custom) {
 			expect(selectable).toContain('write:notes');
-			if (requested) expect(selectable).not.toContain(requested);
-			if (!mcp || requested) expect(selectable).not.toContain('access:mcp');
+			if (effective) expect(selectable).not.toContain(effective);
+			expect(selectable).not.toContain('access:mcp');
 		}
 		const transaction = flow.page.body.match(/name="misskey:oauth:transaction-id" content="([^"]+)"/)?.[1];
-		const selected = !custom ? undefined : requested ? 'write:notes' : mcp ? 'read:account access:mcp' : 'read:account';
+		const selected = !custom ? undefined : effective ? 'write:notes' : 'read:account';
 		const decision = await s.app.inject({ method: 'POST', url: '/oauth/decision', headers: { origin: issuer }, payload: { transaction_id: transaction, login_token: `bs_${'a'.repeat(43)}`, ...(selected === undefined ? {} : { selected_scope: selected }) } });
 		expect(decision.statusCode).toBe(302);
 		const code = new URL(decision.headers.location!).searchParams.get('code')!;
 		const token = await exchangeAuthorization(issuer, { metadata: s.discovery.authorizationServerMetadata, clientInformation: { client_id: clientId }, authorizationCode: code, codeVerifier: flow.codeVerifier, redirectUri, ...(mcp ? { resource } : {}), fetchFn: s.fetchFixture });
-		const expected = [requested, selected].filter(Boolean).join(' ');
+		const expected = [effective, selected].filter(Boolean).join(' ');
 		expect(token.scope).toBe(expected);
 		expect([...s.f.rows.values()].find(row => row.token === token.access_token)?.permission).toEqual(expected.split(' '));
 		const replay = await s.app.inject({ method: 'POST', url: '/oauth/decision', headers: { origin: issuer }, payload: { transaction_id: transaction, login_token: `bs_${'a'.repeat(43)}` } });
