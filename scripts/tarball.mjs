@@ -25,5 +25,5 @@ export async function buildTarball() {
 	const patterns = await walk({ path: cwd, ignoreFiles: ['.gitignore'] });
 	const entries = await Array.fromAsync(glob(patterns, { cwd, ignore, dot: true }));
 
-	await create({ cwd, gzip: true, file: resolve(directory, `misskey-${meta.version}.tar.gz`) }, entries);
+	await create({ cwd, gzip: true, file: resolve(directory, `misskey-${meta.version}.tar.gz`) }, entries.map(entry => entry.startsWith('@') ? `./${entry}` : entry));
 }
