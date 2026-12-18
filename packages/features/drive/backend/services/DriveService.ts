@@ -4,7 +4,6 @@
  */
 
 import { randomUUID } from 'node:crypto';
-import * as fs from 'node:fs';
 import { Inject, Injectable } from '@nestjs/common';
 import sharp from 'sharp';
 import { sharpBmp } from '@misskey-dev/sharp-read-bmp';
@@ -25,7 +24,7 @@ import { DriveChart } from '@features/statistics/backend/charts/drive.js';
 import { PerUserDriveChart } from '@features/statistics/backend/charts/per-user-drive.js';
 import { InstanceChart } from '@features/statistics/backend/charts/instance.js';
 import { DownloadService } from '@features/runtime/backend/services/DownloadService.js';
-import { S3Service } from '@features/runtime/backend/services/S3Service.js';
+import { S3Service, type S3UploadSource } from '@features/runtime/backend/services/S3Service.js';
 import { InternalStorageService } from '@features/runtime/backend/services/InternalStorageService.js';
 import { UserEntityService } from '@features/users/backend/serializers/UserEntityService.js';
 import { FileInfoService } from '@features/drive/backend/services/FileInfoService.js';
@@ -188,7 +187,7 @@ export class DriveService {
 			//#region Uploads
 			this.registerLogger.info(`uploading original: ${key}`);
 			const uploads = [
-				this.upload(key, fs.createReadStream(path), type, null, name),
+				this.upload(key, { path, size }, type, null, name),
 			];
 
 			if (alts.webpublic) {
@@ -207,7 +206,20 @@ export class DriveService {
 				uploads.push(this.upload(thumbnailKey, alts.thumbnail.data, alts.thumbnail.type, alts.thumbnail.ext, `${name}.thumbnail`));
 			}
 
-			await Promise.all(uploads);
+			// Wait for sibling uploads before the caller releases the shared temporary file.
+			const results = await Promise.allSettled(uploads);
+			const failure = results.find(result => result.status === 'rejected');
+			if (failure) {
+				await Promise.all(results.map(async result => {
+					if (result.status !== 'fulfilled') return;
+					try {
+						await this.deleteObjectStorageFile(result.value);
+					} catch (err) {
+						this.deleteLogger.warn({ message: `Failed to clean up ${result.value}`, error: err });
+					}
+				}));
+				throw failure.reason;
+			}
 			//#endregion
 
 			file.url = url;
@@ -373,17 +385,16 @@ export class DriveService {
 	 * Upload to ObjectStorage
 	 */
 	@bindThis
-	private async upload(key: string, stream: fs.ReadStream | Buffer, type: string, ext?: string | null, filename?: string) {
+	private async upload(key: string, source: S3UploadSource, type: string, ext?: string | null, filename?: string) {
 		if (type === 'image/apng') type = 'image/png';
 		if (!FILE_TYPE_BROWSERSAFE.includes(type)) type = 'application/octet-stream';
 
-		const params = {
-			Bucket: this.meta.objectStorageBucket,
+		const params: Omit<PutObjectCommandInput, 'Body'> = {
+			Bucket: this.meta.objectStorageBucket ?? undefined,
 			Key: key,
-			Body: stream,
 			ContentType: type,
 			CacheControl: 'max-age=31536000, immutable',
-		} as PutObjectCommandInput;
+		};
 
 		if (filename) params.ContentDisposition = contentDisposition(
 			'inline',
@@ -393,20 +404,9 @@ export class DriveService {
 		);
 		if (this.meta.objectStorageSetPublicRead) params.ACL = 'public-read';
 
-		await this.s3Service.upload(this.meta, params)
-			.then(
-				result => {
-					if ('Bucket' in result) { // CompleteMultipartUploadCommandOutput
-						this.registerLogger.debug(`Uploaded: ${result.Bucket}/${result.Key} => ${result.Location}`);
-					} else { // AbortMultipartUploadCommandOutput
-						this.registerLogger.error(`Upload Result Aborted: key = ${key}, filename = ${filename}`);
-					}
-				})
-			.catch(
-				err => {
-					this.registerLogger.error(`Upload Failed: key = ${key}, filename = ${filename}`, err);
-				},
-			);
+		await this.s3Service.upload(this.meta, params, source);
+		this.registerLogger.debug(`Uploaded: ${params.Bucket}/${key}`);
+		return key;
 	}
 
 	// Expire oldest file (without avatar or banner) of remote user

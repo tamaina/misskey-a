@@ -34,7 +34,6 @@
 			"bullmq": ["./node_modules/bullmq"],
 			"bullmq/dist/cjs/scripts/addStandardJob-9.js": ["./node_modules/bullmq/dist/esm/scripts/addStandardJob-9.d.ts"],
 			"@aws-sdk/client-s3": ["./node_modules/@aws-sdk/client-s3"],
-			"@aws-sdk/lib-storage": ["./node_modules/@aws-sdk/lib-storage"],
 			"random-seed": ["./node_modules/@types/random-seed/index.d.ts"],
 			"@misskey-dev/summaly": ["./node_modules/@misskey-dev/summaly/built/index.d.ts"],
 			"negotiator": ["./node_modules/@types/negotiator/index.d.ts"],

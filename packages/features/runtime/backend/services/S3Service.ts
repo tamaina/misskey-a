@@ -13,6 +13,8 @@ import { HttpRequestService } from './HttpRequestService.js';
 import { bindThis } from '../decorators.js';
 import type { DeleteObjectCommandInput, PutObjectCommandInput, S3Client } from '@aws-sdk/client-s3';
 
+export type S3UploadSource = Buffer | { path: string; size: number };
+
 @Injectable()
 export class S3Service {
 	constructor(
@@ -53,15 +55,9 @@ export class S3Service {
 	}
 
 	@bindThis
-	public async upload(meta: MiMeta, input: PutObjectCommandInput) {
-		const [client, { Upload }] = await Promise.all([this.getS3Client(meta), import('@/s3-multipart-runtime.js')]);
-		return new Upload({
-			client,
-			params: input,
-			partSize: (client.config.endpoint && (await client.config.endpoint()).hostname === 'storage.googleapis.com')
-				? 500 * 1024 * 1024
-				: 8 * 1024 * 1024,
-		}).done();
+	public async upload(meta: MiMeta, input: Omit<PutObjectCommandInput, 'Body'>, source: S3UploadSource) {
+		const [client, { upload }] = await Promise.all([this.getS3Client(meta), import('@/s3-multipart-runtime.js')]);
+		return upload(client, input, source);
 	}
 
 	@bindThis

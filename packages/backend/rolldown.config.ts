@@ -35,7 +35,7 @@ export default defineConfig((args) => {
 		'mock-aws-s3',
 		'aws-sdk',
 		'@aws-sdk/client-s3',
-		'@aws-sdk/lib-storage',
+		/^@smithy\/core(?:\/.*)?$/,
 		'nock',
 		'sharp',
 		'jsdom',

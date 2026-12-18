@@ -44,8 +44,7 @@ describe('S3Service', () => {
 			await s3Service.upload({ objectStorageRegion: 'us-east-1' } as MiMeta, {
 				Bucket: 'fake',
 				Key: 'fake',
-				Body: 'x',
-			});
+			}, Buffer.from('x'));
 		});
 
 		test('upload a large file', async () => {
@@ -56,8 +55,7 @@ describe('S3Service', () => {
 			await s3Service.upload({} as MiMeta, {
 				Bucket: 'fake',
 				Key: 'fake',
-				Body: 'x'.repeat(8 * 1024 * 1024 + 1), // デフォルトpartSizeにしている 8 * 1024 * 1024 を越えるサイズ
-			});
+			}, Buffer.from('x'.repeat(8 * 1024 * 1024 + 1)));
 		});
 
 		test('upload a file error', async () => {
@@ -66,8 +64,7 @@ describe('S3Service', () => {
 			await expect(s3Service.upload({ objectStorageRegion: 'us-east-1' } as MiMeta, {
 				Bucket: 'fake',
 				Key: 'fake',
-				Body: 'x',
-			})).rejects.toThrow(Error);
+			}, Buffer.from('x'))).rejects.toThrow(Error);
 		});
 
 		test('upload a large file error', async () => {
@@ -76,8 +73,7 @@ describe('S3Service', () => {
 			await expect(s3Service.upload({} as MiMeta, {
 				Bucket: 'fake',
 				Key: 'fake',
-				Body: 'x'.repeat(8 * 1024 * 1024 + 1), // デフォルトpartSizeにしている 8 * 1024 * 1024 を越えるサイズ
-			})).rejects.toThrow(Error);
+			}, Buffer.from('x'.repeat(8 * 1024 * 1024 + 1)))).rejects.toThrow(Error);
 		});
 	});
 });
