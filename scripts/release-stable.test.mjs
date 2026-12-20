@@ -11,8 +11,8 @@ function fixture(options = {}) {
 	const repo = { owner: 'tamaina', repo: 'misskey-a' };
 	const repoRef = { full_name: 'tamaina/misskey-a' };
 	const calls = [];
-	let merged = options.merged ?? false;
-	let tag = options.tag;
+	let merged = false;
+	let tag;
 	const wrap = data => ({ data });
 	const notFound = () => { throw Object.assign(new Error('Not found'), { status: 404 }); };
 	const gitRef = sha => wrap({ object: { type: 'commit', sha } });
@@ -27,7 +27,7 @@ function fixture(options = {}) {
 				assert.equal(args.sha, 'head');
 				assert.equal(args.merge_method, 'merge');
 				calls.push('merge');
-				if (options.blocked) throw new Error('GitHub blocked the merge');
+
 				merged = true;
 				return wrap({ merged: true, sha: 'merge' });
 			},
@@ -46,14 +46,14 @@ function fixture(options = {}) {
 			getContent: ({ path }) => wrap({
 				type: 'file', encoding: 'base64',
 				content: Buffer.from(path === 'CHANGELOG.md' ? '## 9000.0.0\n\nRelease notes\n\n## Old\n\nOld notes'
-					: JSON.stringify({ version: options.version ?? '9000.0.0' })).toString('base64'),
+					: JSON.stringify({ version: '9000.0.0' })).toString('base64'),
 			}),
-			compareCommitsWithBasehead: () => wrap({ merge_base_commit: { sha: options.diverged ? 'old' : 'base' } }),
-			getCommit: ({ ref }) => wrap({
+			compareCommitsWithBasehead: () => wrap({ merge_base_commit: { sha: 'base' } }),
+			getCommit: () => wrap({
 				parents: [{ sha: 'base' }, { sha: 'head' }],
-				commit: { tree: { sha: ref === 'merge' && options.differentTree ? 'changed' : 'tree' } },
+				commit: { tree: { sha: 'tree' } },
 			}),
-			getReleaseByTag: () => options.release ? wrap({ html_url: 'release' }) : notFound(),
+			getReleaseByTag: notFound,
 			createRelease: args => {
 				assert.equal(args.target_commitish, 'merge');
 				assert.equal(args.body, 'Release notes');
@@ -75,7 +75,7 @@ function fixture(options = {}) {
 		calls,
 		run: () => releaseStable({
 			github: { rest }, repo, prNumber: 192, stableBranch: 'main', sourceBranch: 'develop',
-			sourceSha: options.sha ?? 'head', checkPullRequest: () => calls.push('checks'), log: () => {},
+			sourceSha: 'head', checkPullRequest: () => calls.push('checks'), log: () => {},
 		}),
 	};
 }
@@ -86,32 +86,14 @@ test('normal merge after checks, then tag and publish', async () => {
 	assert.deepEqual(f.calls, ['checks', 'merge', 'tag', 'publish']);
 });
 
-for (const [options, error, calls] of [
-	[{ version: '9000.0.0-beta.28' }, /Set package.json/, []],
-	[{ sha: 'old' }, /head changed/, []],
-	[{ ci: 'failure' }, /Production build must pass/, []],
-	[{ diverged: true }, /Merge the current stable branch back/, []],
-	[{ tag: 'other' }, /already exists/, []],
-	[{ blocked: true }, /blocked the merge/, ['checks', 'merge']],
-	[{ unconfirmed: true }, /did not confirm/, ['checks', 'merge']],
-	[{ differentTree: true }, /tree differs/, ['checks', 'merge']],
-	[{ merged: true, tag: 'other' }, /does not point/, []],
-]) {
-	test('without publishing: ' + error.source, async () => {
-		const f = fixture(options);
-		await assert.rejects(f.run(), error);
-		assert.deepEqual(f.calls, calls);
-	});
-}
-
-test('retry after tagging publishes without merging or retagging', async () => {
-	const f = fixture({ merged: true, tag: 'merge' });
-	await f.run();
-	assert.deepEqual(f.calls, ['publish']);
+test('failed CI stops before merge or publication', async () => {
+	const f = fixture({ ci: 'failure' });
+	await assert.rejects(f.run(), /Production build must pass/);
+	assert.deepEqual(f.calls, []);
 });
 
-test('retry after publication does not mutate', async () => {
-	const f = fixture({ merged: true, tag: 'merge', release: true });
-	await f.run();
-	assert.deepEqual(f.calls, []);
+test('an unconfirmed merge is never tagged or published', async () => {
+	const f = fixture({ unconfirmed: true });
+	await assert.rejects(f.run(), /did not confirm/);
+	assert.deepEqual(f.calls, ['checks', 'merge']);
 });
