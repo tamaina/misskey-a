@@ -11,7 +11,6 @@ import { inspect } from 'node:util';
 import WebSocket, { ClientOptions } from 'ws';
 import fetch, { Blob, FormData } from 'node-fetch';
 import type { RequestInit, Headers, Response } from 'node-fetch';
-import * as htmlParser from 'node-html-parser';
 import { DataSource, IsNull } from 'typeorm';
 import Fastify from 'fastify';
 import { entities } from '@features/persistence/backend/postgres.js';
@@ -21,6 +20,7 @@ import { DEFAULT_POLICIES } from '@features/roles/backend/services/RoleService.j
 import { validateContentTypeSetAsActivityPub } from '@features/federation/backend/protocol/misc/validator.js';
 import { ApiError } from '@features/api/backend/transport/error.js';
 import { MiUser } from '@features/users/backend/models/User.js';
+import { parseUntrustedHtml } from '@features/markup/backend/utility/parse-untrusted-html.js';
 
 export { server as startServer, jobQueue as startJobQueue } from '@features/boot/backend/node/common.js';
 
@@ -556,7 +556,7 @@ export const simpleGet = async (path: string, accept = '*/*', cookie: any = unde
 
 	const body =
 		jsonTypes.includes(res.headers.get('content-type') ?? '') ? await res.json() :
-		htmlTypes.includes(res.headers.get('content-type') ?? '') ? htmlParser.parse(await res.text()) :
+		htmlTypes.includes(res.headers.get('content-type') ?? '') ? parseUntrustedHtml(await res.text()) :
 		await bodyExtractor(res);
 
 	return {
