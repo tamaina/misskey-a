@@ -10,7 +10,8 @@ import type { ApiActor, ApiContext, ApiToken, BrowserSessionIdentity, RateLimit 
 
 export function authentication<Actor extends ApiActor>() {
 	return os.$context<ApiContext<Actor>>().middleware(async ({ context, next }) => {
-		const [principal, token, browserSession] = context[preparedUpload]?.identity ?? await context.services.authenticate(context.credential);
+		const upload = Object.hasOwn(context, preparedUpload) ? context[preparedUpload] : undefined;
+		const [principal, token, browserSession] = upload?.identity ?? await context.services.authenticate(context.credential);
 		return next({ context: { principal, token, browserSession } });
 	});
 }
