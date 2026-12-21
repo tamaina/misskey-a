@@ -9,6 +9,7 @@ import { Inject, Injectable } from '@nestjs/common';
 import tinycolor from 'tinycolor2';
 import * as Redis from 'ioredis';
 import { getElementsByTagName } from 'domutils';
+import type { Document } from 'domhandler';
 import type { MiInstance } from '../models/Instance.js';
 import type { Logger } from '@features/runtime/backend/logging/logger.js';
 import { DI } from '@/di-symbols.js';
