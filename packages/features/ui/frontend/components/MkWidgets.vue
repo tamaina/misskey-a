@@ -21,7 +21,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 			@update:modelValue="v => emit('updateWidgets', v)"
 		>
 			<template #default="{ item }">
-				<div :class="[$style.widget, $style.customizeContainer]" data-testid="customize-container">
+				<div v-if="hasWidgetPermission(item.name)" :class="[$style.widget, $style.customizeContainer]" data-testid="customize-container">
 					<button :class="$style.customizeContainerConfig" class="_button" @click.prevent.stop="configWidget(item.id)"><i class="ti ti-settings"></i></button>
 					<button :class="$style.customizeContainerRemove" data-testid="customize-container-remove" class="_button" @click.prevent.stop="removeWidget(item)"><i class="ti ti-x"></i></button>
 					<component :is="`widget-${item.name}`" :ref="(el: any) => widgetRefs[item.id] = el" :class="$style.customizeContainerHandleWidget" :widget="item" @updateProps="updateWidget(item.id, $event)"/>
@@ -53,11 +53,12 @@ import { genId } from '@features/runtime/frontend/utility/id.js';
 import MkSelect from '@features/ui/frontend/components/MkSelect.vue';
 import MkButton from '@features/ui/frontend/components/MkButton.vue';
 import MkDraggable from '@features/ui/frontend/components/MkDraggable.vue';
-import { widgets as widgetDefs, federationWidgets } from '@features/index/frontend/widgets.js';
+import { widgets, federationWidgets, moderatorWidgets } from '@features/index/frontend/widgets.js';
 import * as os from '@features/ui/frontend/os.js';
 import { copyLocaleDictionary } from '@features/runtime/frontend/copy-locale-dictionary.js';
 import { instance } from '@features/instance/frontend/instance.js';
 import { useMkSelect } from '@features/ui/frontend/composables/use-mkselect.js';
+import { iAmModerator } from '@features/auth/frontend/i.js';
 import type { Component } from 'vue';
 
 const globalLocale = useLocale<Locale>(import.meta.url);
@@ -66,6 +67,9 @@ const props = defineProps<{
 	widgets: Widget[];
 	edit: boolean;
 }>();
+
+const hasWidgetPermission = (name: string) => iAmModerator || !moderatorWidgets.some(x => x === name);
+const widgetDefs = widgets.filter(hasWidgetPermission);
 
 const _widgetDefs = computed(() => {
 	if (instance.federation === 'none') {
