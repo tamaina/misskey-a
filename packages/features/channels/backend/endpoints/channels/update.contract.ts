@@ -55,7 +55,7 @@ export const channelsUpdateContract = oc.$meta({
 			v.check(items => new Set(items).size === items.length, 'pinnedNoteIds must have unique items'),
 			v.metadata({ uniqueItems: true }),
 		)),
-		"color": v.exactOptional(jsonString({ "minLength": 1, "maxLength": 16 })),
+		"color": v.exactOptional(jsonString({ "minLength": 1, "maxLength": 16, "pattern": "^#(?:[0-9a-fA-F]{3}){1,2}$" })),
 		"isSensitive": v.exactOptional(v.nullable(v.boolean())),
 		"allowRenoteToExternal": v.exactOptional(v.nullable(v.boolean())),
 	})).output(packedChannelSchema);
