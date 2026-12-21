@@ -101,7 +101,7 @@ function fixture() {
 	redis.xadd.mockResolvedValue('1800000000000-0');
 	redis.get.mockResolvedValue(null);
 	serializer.pack.mockResolvedValue(mockDeep<NonNullable<Awaited<ReturnType<typeof serializer.pack>>>>({ id: 'synthetic-notification', type: 'follow' }));
-	return { users, events, service: new NotificationService(config, redis, users, serializer, ids, events, push, cache, lists, webhooks) };
+	return { users, events, service: new NotificationService(config, redis, users, serializer, ids, events, push, cache, lists, webhooks, {} as never) };
 }
 
 async function schedule(h: ReturnType<typeof fixture>) {

@@ -34,6 +34,10 @@ export const getNoteSummary = (note?: Misskey.entities.Note | Misskey.entities.N
 	 * Renoteの有無を表示するかどうか
 	 */
 	showRenote?: boolean;
+	/**
+	 * ミュートしているかどうかを判定する関数。ミュートしている投稿 (リプライ先・Renote先を含む) は本文の代わりに「〇〇が何かを言いました」と表示する
+	 */
+	isMuted?: (note: Misskey.entities.Note) => boolean;
 }): string => {
 	const _opts = Object.assign({
 		showFiles: true,
@@ -52,6 +56,10 @@ export const getNoteSummary = (note?: Misskey.entities.Note | Misskey.entities.N
 
 	if ('isHidden' in note && note.isHidden) {
 		return `(${FeatureLocaleMessages.$locale.invisibleNote})`;
+	}
+
+	if ('user' in note && _opts.isMuted?.(note)) {
+		return interpolateLocaleParameters(getGlobalLocale().userSaysSomething, { name: note.user.name ?? note.user.username });
 	}
 
 	let summary = '';
@@ -76,7 +84,7 @@ export const getNoteSummary = (note?: Misskey.entities.Note | Misskey.entities.N
 	// 返信のとき
 	if (_opts.showReply && note.replyId) {
 		if (note.reply) {
-			summary += `\n\nRE: ${getNoteSummary(note.reply)}`;
+			summary += `\n\nRE: ${getNoteSummary(note.reply, { isMuted: _opts.isMuted })}`;
 		} else {
 			summary += '\n\nRE: ...';
 		}
@@ -85,7 +93,7 @@ export const getNoteSummary = (note?: Misskey.entities.Note | Misskey.entities.N
 	// Renoteのとき
 	if (_opts.showRenote && note.renoteId) {
 		if (note.renote) {
-			summary += `\n\nRN: ${getNoteSummary(note.renote)}`;
+			summary += `\n\nRN: ${getNoteSummary(note.renote, { isMuted: _opts.isMuted })}`;
 		} else {
 			summary += '\n\nRN: ...';
 		}
