@@ -10,10 +10,13 @@ import * as v from 'valibot';
 import { commonErrors, apiErrorData } from '../../../../api/backend/transport/errors.schema.js';
 import { objectInput, misskeyId, uniqueStrings } from '../../users.input.schema.js';
 import { packedUserDetailedSchema } from '../../user.schema.js';
+const MAX_USER_IDS = 100;
+const userIds = v.pipe(uniqueStrings(misskeyId), v.maxLength(MAX_USER_IDS));
+
 // Every branch retains all competing selectors; the operation preserves baseline lookup priority.
 const userSelectors = {
 	userId: v.exactOptional(misskeyId),
-	userIds: v.exactOptional(uniqueStrings(misskeyId)),
+	userIds: v.exactOptional(userIds),
 	username: v.exactOptional(v.string()),
 	host: v.optional(v.nullable(v.string())),
 };
@@ -38,7 +41,7 @@ export const usersShowContract = oc.$meta({
 } as const satisfies Meta & ApiProcedureMetadata)
 	.route({ method: 'POST', path: '/users/show', tags: ['users'], description: 'Show the properties of a user.' })
 	.errors({ ...commonErrors, FAILED_TO_RESOLVE_REMOTE_USER: { status: 500, data: apiErrorData }, NO_SUCH_USER: { status: 404, data: apiErrorData } }).input(v.union([
-	objectInput({ ...userSelectors, userIds: uniqueStrings(misskeyId) }),
+	objectInput({ ...userSelectors, userIds }),
 	objectInput({ ...userSelectors, userId: misskeyId }),
 	objectInput({ ...userSelectors, username: v.string() }),
 ])).output(v.union([packedUserDetailedSchema, v.array(packedUserDetailedSchema)]));

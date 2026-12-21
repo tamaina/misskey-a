@@ -32,6 +32,7 @@ import type { FormWithDefault, GetFormResultType } from '@features/ui/frontend/u
 import MkContainer from '@features/ui/frontend/components/MkContainer.vue';
 import * as os from '@features/ui/frontend/os.js';
 import { misskeyApi } from '@features/api/frontend/utility/misskey-api.js';
+import { fetchUsersByIds } from '@features/users/frontend/utility/fetch-users-by-ids.js';
 import { useInterval } from '@features/ui/frontend/shared/use-interval.js';
 import MkButton from '@features/ui/frontend/components/MkButton.vue';
 
@@ -91,9 +92,7 @@ const fetch = () => {
 		listId: widgetProps.listId,
 	}).then(_list => {
 		list.value = _list;
-		misskeyApi('users/show', {
-			userIds: list.value.userIds ?? [],
-		}).then(_users => {
+		fetchUsersByIds(list.value.userIds ?? []).then(_users => {
 			users.value = _users;
 			fetching.value = false;
 		});

@@ -60,9 +60,10 @@ export function createUsersShowProcedure(deps: UsersShowDependencies) {
 
 			// リクエストされた通りに並べ替え
 			// 順番は保持されるけど数は減ってる可能性がある
+			const byId = new Map(users.map(user => [user.id, user]));
 			const _users: MiUser[] = [];
 			for (const id of ps.userIds) {
-				const user = users.find(x => x.id === id);
+				const user = byId.get(id);
 				if (user != null) _users.push(user);
 			}
 

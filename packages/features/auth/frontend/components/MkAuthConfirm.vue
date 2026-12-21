@@ -138,6 +138,7 @@ import { copyLocaleDictionary } from '@features/runtime/frontend/copy-locale-dic
 import * as os from '@features/ui/frontend/os.js';
 import { getProxiedImageUrl } from '@features/drive/frontend/utility/media-proxy.js';
 import { misskeyApi } from '@features/api/frontend/utility/misskey-api.js';
+import { fetchUsersByIds } from '@features/users/frontend/utility/fetch-users-by-ids.js';
 import { ensureSudo } from '../utility/ensure-sudo.js';
 import { isSameLiveCredential } from '../utility/live-account.js';
 import { selectedCredentialExpiry, useCredentialOperation } from '../utility/use-credential-operation.js';
@@ -195,9 +196,7 @@ async function init() {
 	const accountIdsToFetch = accounts.map(a => a.id).filter(id => !users.value.has(id));
 
 	if (accountIdsToFetch.length > 0) {
-		const usersRes = await misskeyApi('users/show', {
-			userIds: accountIdsToFetch,
-		});
+		const usersRes = await fetchUsersByIds(accountIdsToFetch);
 
 		for (const user of usersRes) {
 			if (users.value.has(user.id)) continue;
