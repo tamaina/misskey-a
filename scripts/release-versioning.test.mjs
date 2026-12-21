@@ -86,7 +86,7 @@ test('Release Manager caller retains external App and channel contract', async (
 	assert.equal(merge.uses, 'tamaina/release-manager-actions/.github/workflows/merge.yml@v2.1.0');
 	assert.equal(merge.with.use_external_app_to_release, true);
 	assert.equal(merge.with.require_approval, false);
-	assert.equal(merge.with.trigger_release_workflows, false);
+	assert.equal(merge.with.trigger_release_workflows, true);
 	assert.equal(workflow.concurrency.group, 'release-manager');
 	assert.equal(workflow.concurrency['cancel-in-progress'], false);
 	assert.equal(target.with.draft_prerelease_channel, 'beta');
