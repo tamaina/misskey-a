@@ -14,8 +14,12 @@ on:
           - 'patch'
       merge:
         type: boolean
-        description: 'MERGE RELEASE BRANCH TO MAIN'
+        description: 'Merge an already versioned release PR, then publish GitHub source only'
         default: false
+      stable_pr:
+        type: number
+        description: 'Release PR number (required when merge is true)'
+        default: 0
       start-rc:
         type: boolean
         description: 'Start Release Candidate'
@@ -36,6 +40,7 @@ permissions:
 
 jobs:
   get-pr:
+    if: ${{ !inputs.merge }}
     runs-on: ubuntu-latest
     outputs:
       pr_number: ${{ steps.get_pr.outputs.pr_number }}
@@ -50,32 +55,39 @@ jobs:
           STABLE_BRANCH: ${{ vars.STABLE_BRANCH }}
 
   merge:
-    uses: misskey-dev/release-manager-actions/.github/workflows/merge.yml@v2
-    needs: get-pr
-    if: ${{ needs.get-pr.outputs.pr_number != '' && inputs.merge == true }}
-    with:
-      pr_number: ${{ needs.get-pr.outputs.pr_number }}
-      user: 'github-actions[bot]'
-      package_jsons_to_rewrite: ${{ vars.PACKAGE_JSONS_TO_REWRITE }}
-      # Text to prepend to the changelog
-      # The first line must be `## Unreleased`
-      changes_template: |
-        ## Unreleased
-
-        ### General
-        -
-
-        ### Client
-        -
-
-        ### Server
-        -
-
-      use_external_app_to_release: true
-      indent: ${{ vars.INDENT }}
-    secrets:
-      RELEASE_APP_ID: ${{ secrets.RELEASE_APP_ID }}
-      RELEASE_APP_PRIVATE_KEY: ${{ secrets.RELEASE_APP_PRIVATE_KEY }}
+    if: ${{ inputs.merge }}
+    runs-on: ubuntu-latest
+    permissions:
+      actions: read
+      contents: write
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - name: Merge and publish stable release
+        uses: actions/github-script@v9
+        env:
+          RELEASE_PR: ${{ inputs.stable_pr }}
+          STABLE_BRANCH: ${{ vars.STABLE_BRANCH }}
+          GH_TOKEN: ${{ github.token }}
+        with:
+          script: |
+            const { pathToFileURL } = require('node:url');
+            const { join } = require('node:path');
+            const { releaseStable, checkPullRequest } = await import(
+              pathToFileURL(join(process.env.GITHUB_WORKSPACE, 'scripts/lib/release-stable.mjs')).href
+            );
+            await releaseStable({
+              github,
+              repo: context.repo,
+              prNumber: Number(process.env.RELEASE_PR),
+              stableBranch: process.env.STABLE_BRANCH,
+              sourceBranch: context.ref.replace(/^refs\/heads\//, ''),
+              sourceSha: context.sha,
+              checkPullRequest,
+              log: core.info,
+            });
 
   create-prerelease:
     uses: misskey-dev/release-manager-actions/.github/workflows/create-prerelease.yml@v2
