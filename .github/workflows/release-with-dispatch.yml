@@ -58,7 +58,7 @@ jobs:
       user: 'github-actions[bot]'
       package_jsons_to_rewrite: ${{ vars.PACKAGE_JSONS_TO_REWRITE }}
       require_approval: false
-      trigger_release_workflows: false
+      trigger_release_workflows: true
       # Text to prepend to the changelog
       # The first line must be `## Unreleased`
       changes_template: |
