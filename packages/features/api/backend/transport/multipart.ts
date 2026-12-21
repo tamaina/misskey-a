@@ -49,7 +49,7 @@ export async function writeMultipartFile(file: Readable, path: string, signal: A
 /** Only the multipart parser/staging differs from the official handler's body reader. */
 export async function withStagedUpload(
 	request: FastifyRequest,
-	options: { maxFileSize: number; directory?: string },
+	options: { maxFileSize: number; directory?: string; beforeFile?: (fields: Readonly<Record<string, unknown>>) => Promise<void> },
 	consume: (body: Record<string, unknown>, upload: UploadResource, cleanup: () => Promise<void>) => Promise<void>,
 ): Promise<void> {
 	const controller = new AbortController();
@@ -66,9 +66,6 @@ export async function withStagedUpload(
 	};
 	try {
 		checkCanceled();
-		directory = await mkdtemp(join(options.directory ?? tmpdir(), 'misskey-upload-'));
-		checkCanceled();
-		const path = join(directory, 'file');
 		const fields: Record<string, unknown> = {};
 		let upload: UploadResource | undefined;
 		try {
@@ -86,6 +83,20 @@ export async function withStagedUpload(
 					const part = result.value;
 					if (controller.signal.aborted) throw new UploadRequestError(400, 'Upload canceled');
 					if (part.type === 'file') {
+						if (upload) {
+							part.file.resume();
+							throw new UploadRequestError(400, 'Only one file is allowed');
+						}
+						try {
+							await options.beforeFile?.(fields);
+							checkCanceled();
+							directory = await mkdtemp(join(options.directory ?? tmpdir(), 'misskey-upload-'));
+							checkCanceled();
+						} catch (error) {
+							part.file.resume();
+							throw error;
+						}
+						const path = join(directory, 'file');
 						await writeMultipartFile(part.file, path, controller.signal);
 						if (part.file.truncated) throw new UploadRequestError(413, 'File size limit exceeded');
 						const blob = await openAsBlob(path, { type: part.mimetype });

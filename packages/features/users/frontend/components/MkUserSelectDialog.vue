@@ -68,6 +68,7 @@ import MkInput from '@features/ui/frontend/components/MkInput.vue';
 import FormSplit from '@features/ui/frontend/components/form/split.vue';
 import MkModalWindow from '@features/ui/frontend/components/MkModalWindow.vue';
 import { misskeyApi } from '@features/api/frontend/utility/misskey-api.js';
+import { fetchUsersByIds } from '@features/users/frontend/utility/fetch-users-by-ids.js';
 import { store } from '@features/preferences/frontend/store.js';
 import { $i } from '@features/auth/frontend/i.js';
 import { instance } from '@features/instance/frontend/instance.js';
@@ -137,9 +138,7 @@ function cancel() {
 }
 
 onMounted(() => {
-	misskeyApi('users/show', {
-		userIds: store.s.recentlyUsedUsers,
-	}).then(foundUsers => {
+	fetchUsersByIds(store.s.recentlyUsedUsers).then(foundUsers => {
 		let _users = foundUsers;
 		_users = _users.filter((u) => {
 			if (computedLocalOnly.value) {

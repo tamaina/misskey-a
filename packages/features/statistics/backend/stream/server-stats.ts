@@ -18,7 +18,9 @@ const ev = new Xev();
 export class ServerStatsChannel extends Channel {
 	public readonly chName = 'serverStats';
 	public static shouldShare = true;
-	public static requireCredential = false as const;
+	public static requireCredential = true as const;
+	public static requireModerator = true;
+	public static kind = 'read:admin:server-info';
 	private disposed = false;
 	private readonly pendingLogs = new Map<(statsLog: JsonValue) => void, string>();
 

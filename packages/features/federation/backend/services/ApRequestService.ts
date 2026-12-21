@@ -20,7 +20,9 @@ import { bindThis } from '@features/runtime/backend/decorators.js';
 import type { Logger } from '@features/runtime/backend/logging/logger.js';
 import { validateContentTypeSetAsActivityPub } from '../protocol/misc/validator.js';
 import { assertActivityMatchesUrl, FetchAllowSoftFailMask as FetchAllowSoftFailMask } from '../protocol/misc/check-against-url.js';
-import { parseUntrustedHtml } from '@features/markup/backend/utility/parse-untrusted-html.js';
+import { isTag } from 'domhandler';
+import { findOne } from 'domutils';
+import { parseUntrustedHtmlStream } from '@features/markup/backend/utility/parse-untrusted-html.js';
 import type { IObject } from '../protocol/type.js';
 
 type Request = {
@@ -189,14 +191,20 @@ export class ApRequestService {
 			(contentType ?? '').split(';')[0].trimEnd().toLowerCase() === 'text/html' &&
 			_followAlternate === true
 		) {
-			const html = await res.text();
-
 			try {
-				const document = parseUntrustedHtml(html);
+				// alternate link は head の直下にあるので、head を読み終えたらボディの残りは読まない
+				const document = await parseUntrustedHtmlStream(res.body ?? [], {
+					stopAfter: element => element.name === 'head',
+				});
 
-				const alternate = document.querySelector('head > link[rel="alternate"][type="application/activity+json"]');
+				const alternate = findOne(el =>
+					el.name === 'link' &&
+					el.attribs.rel === 'alternate' &&
+					el.attribs.type === 'application/activity+json' &&
+					el.parent != null && isTag(el.parent) && el.parent.name === 'head',
+				document);
 				if (alternate) {
-					const href = alternate.getAttribute('href');
+					const href = alternate.attribs.href;
 					if (href && this.utilityService.punyHost(url) === this.utilityService.punyHost(href)) {
 						return await this.signedGet(href, user, allowSoftfail, false, level);
 					}

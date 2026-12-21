@@ -22,14 +22,20 @@ SPDX-License-Identifier: AGPL-3.0-only
 		>
 			<template #default="{ item }">
 				<div :class="[$style.widget, $style.customizeContainer]" data-testid="customize-container">
-					<button :class="$style.customizeContainerConfig" class="_button" @click.prevent.stop="configWidget(item.id)"><i class="ti ti-settings"></i></button>
-					<button :class="$style.customizeContainerRemove" data-testid="customize-container-remove" class="_button" @click.prevent.stop="removeWidget(item)"><i class="ti ti-x"></i></button>
-					<component :is="`widget-${item.name}`" :ref="(el: any) => widgetRefs[item.id] = el" :class="$style.customizeContainerHandleWidget" :widget="item" @updateProps="updateWidget(item.id, $event)"/>
+					<template v-if="hasWidgetPermission(item.name)">
+						<button :class="$style.customizeContainerConfig" class="_button" :aria-label="globalLocale.env.settings" @click.prevent.stop="configWidget(item.id)"><i class="ti ti-settings"></i></button>
+						<component :is="`widget-${item.name}`" :ref="(el: any) => widgetRefs[item.id] = el" :class="$style.customizeContainerHandleWidget" :widget="item" @updateProps="updateWidget(item.id, $event)"/>
+					</template>
+					<MkInfo v-else :class="[$style.customizeContainerHandleWidget, $style.unavailable]">{{ $locale.sfc.unavailable }}</MkInfo>
+					<button :class="$style.customizeContainerRemove" data-testid="customize-container-remove" class="_button" :aria-label="globalLocale.env.remove" @click.prevent.stop="removeWidget(item)"><i class="ti ti-x"></i></button>
 				</div>
 			</template>
 		</MkDraggable>
 	</template>
-	<component :is="`widget-${widget.name}`" v-for="widget in _widgets" v-else :key="widget.id" :ref="(el: any) => widgetRefs[widget.id] = el" :class="$style.widget" :widget="widget" @updateProps="updateWidget(widget.id, $event)" @contextmenu.stop="onContextmenu(widget, $event)"/>
+	<template v-for="widget in _widgets" v-else :key="widget.id">
+		<component :is="`widget-${widget.name}`" v-if="hasWidgetPermission(widget.name)" :ref="(el: any) => widgetRefs[widget.id] = el" :class="$style.widget" :widget="widget" @updateProps="updateWidget(widget.id, $event)" @contextmenu.stop="onContextmenu(widget, $event)"/>
+		<MkInfo v-else :class="$style.widget">{{ $locale.sfc.unavailable }}</MkInfo>
+	</template>
 </div>
 </template>
 
@@ -53,11 +59,13 @@ import { genId } from '@features/runtime/frontend/utility/id.js';
 import MkSelect from '@features/ui/frontend/components/MkSelect.vue';
 import MkButton from '@features/ui/frontend/components/MkButton.vue';
 import MkDraggable from '@features/ui/frontend/components/MkDraggable.vue';
-import { widgets as widgetDefs, federationWidgets } from '@features/index/frontend/widgets.js';
+import MkInfo from '@features/ui/frontend/components/MkInfo.vue';
+import { widgets as widgetDefs, federationWidgets, moderatorWidgets } from '@features/index/frontend/widgets.js';
 import * as os from '@features/ui/frontend/os.js';
 import { copyLocaleDictionary } from '@features/runtime/frontend/copy-locale-dictionary.js';
 import { instance } from '@features/instance/frontend/instance.js';
 import { useMkSelect } from '@features/ui/frontend/composables/use-mkselect.js';
+import { iAmModerator } from '@features/auth/frontend/i.js';
 import type { Component } from 'vue';
 
 const globalLocale = useLocale<Locale>(import.meta.url);
@@ -66,6 +74,8 @@ const props = defineProps<{
 	widgets: Widget[];
 	edit: boolean;
 }>();
+
+const hasWidgetPermission = (name: string) => iAmModerator || !moderatorWidgets.some(x => x === name);
 
 const _widgetDefs = computed(() => {
 	if (instance.federation === 'none') {
@@ -95,7 +105,7 @@ const {
 	model: widgetAdderSelected,
 	def: widgetAdderSelectedDef,
 } = useMkSelect({
-	items: computed(() => [{ label: globalLocale.value.env.none, value: null }, ..._widgetDefs.value.map(x => ({ label: copyLocaleDictionary($locale.value.sfc.widgetsLabels)[x], value: x }))]),
+	items: computed(() => [{ label: globalLocale.value.env.none, value: null }, ..._widgetDefs.value.filter(hasWidgetPermission).map(x => ({ label: copyLocaleDictionary($locale.value.sfc.widgetsLabels)[x], value: x }))]),
 	initialValue: null,
 });
 
@@ -161,6 +171,10 @@ function onContextmenu(widget: Widget, ev: PointerEvent) {
 .customizeContainer {
 	position: relative;
 	cursor: move;
+
+	> .unavailable {
+		padding-right: 48px;
+	}
 
 	&Config,
 	&Remove {
@@ -395,6 +409,7 @@ function onContextmenu(widget: Widget, ev: PointerEvent) {
 
 <locale lang="json" locale="en-US">
 {
+	"unavailable": "Unavailable",
 	"selectWidget": "Select a widget",
 	"widgetsLabels": {
 		"profile": "Profile",
@@ -595,6 +610,7 @@ function onContextmenu(widget: Widget, ev: PointerEvent) {
 
 <locale lang="json" locale="ja-JP">
 {
+	"unavailable": "利用できません",
 	"selectWidget": "ウィジェットを選択",
 	"widgetsLabels": {
 		"profile": "プロフィール",

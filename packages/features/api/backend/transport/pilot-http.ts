@@ -3,6 +3,11 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 
+import { ORPCError } from '@orpc/server';
+import { isContractProcedure } from '@orpc/contract';
+import { enforceApiPolicy } from './middleware.js';
+import { misskeyErrorBody } from './orpc-error.js';
+import { preparedUpload } from './context.js';
 import { pilotContract } from '@features/index/backend/api.definition.js';
 import { requestRoutes } from '../../shared/api-routing.js';
 import { withStagedUpload, UploadRequestError } from './multipart.js';
@@ -11,6 +16,11 @@ import type { ApiActor, ApiContext, UploadResource } from './context.js';
 import type { FastifyInstance, FastifyRequest, FastifyReply } from 'fastify';
 
 const requests = requestRoutes(pilotContract);
+const multipartPolicies = new Map(requests.filter(route => route.multipart).map(route => {
+	const leaf = route.path.reduce<unknown>((node, key) => (node as Record<string, unknown>)[key], pilotContract);
+	if (!isContractProcedure(leaf)) throw new Error(`Missing multipart contract: ${route.name}`);
+	return [route.name, { ...leaf['~orpc'].meta, name: route.name }];
+}));
 const jsonBodyLimit = 1024 * 1024;
 const bodylessMethods = new Set(['GET', 'HEAD', 'TRACE']);
 
@@ -56,8 +66,8 @@ export function registerPilotHttp<Actor extends ApiActor, Context extends ApiCon
 		},
 	}, async (request, reply) => {
 		if ((route.acceptedMethods !== undefined && !route.acceptedMethods.includes(request.method)) || (request.method === 'GET' && !route.allowGet)) return reply.code(405).send();
-		const run = async (upload?: UploadResource) => {
-			const context = { ...options.context(request, reply, route.name, upload), httpMethod: request.method };
+		const run = async (upload?: UploadResource, checked?: Context) => {
+			const context = { ...(checked ?? options.context(request, reply, route.name, upload)), ...(upload ? { upload } : {}), httpMethod: request.method };
 			if (route.cacheSec !== undefined && !context.credential) reply.header('Cache-Control', `public, max-age=${route.cacheSec}`);
 			// Legacy Fastify routes accept non-GET verbs with POST semantics. Keep that
 			// boundary behavior without adding aliases to the public contract/router.
@@ -77,14 +87,35 @@ export function registerPilotHttp<Actor extends ApiActor, Context extends ApiCon
 			await options.runSpan('API: ' + route.name, () => handler.handle(adapted, reply, { prefix: '/api', context }));
 		};
 		try {
-			if (route.multipart) await withStagedUpload(request, { maxFileSize: options.maxFileSize }, async (body, upload, cleanup) => {
-				uploadCleanups.set(request, cleanup);
-				request.body = body;
-				await run(upload);
-			});
+			if (route.multipart) {
+				let checked: Context | undefined;
+				await withStagedUpload(request, {
+					maxFileSize: options.maxFileSize,
+					beforeFile: async fields => {
+						request.body = { ...fields };
+						const context = options.context(request, reply, route.name);
+						try {
+							const identity = await context.services.authenticate(context.credential);
+							const [principal, token, browserSession] = identity;
+							await enforceApiPolicy(multipartPolicies.get(route.name)!, { ...context, principal, token, browserSession });
+							checked = { ...context, [preparedUpload]: { name: route.name, identity } };
+						} catch (error) {
+							throw context.mapError?.(error) ?? error;
+						}
+					},
+				}, async (body, upload, cleanup) => {
+					uploadCleanups.set(request, cleanup);
+					request.body = body;
+					if (!checked || bodyCredential(request) !== checked.credential) {
+						throw new UploadRequestError(400, 'Multipart credential changed after authorization');
+					}
+					await run(upload, checked);
+				});
+			}
 			else await run();
 		} catch (error) {
 			if (error instanceof UploadRequestError) return reply.code(error.status).send();
+			if (route.multipart && error instanceof ORPCError) return reply.header('Connection', 'close').code(error.status).send(misskeyErrorBody(error));
 			throw error;
 		}
 		return reply;

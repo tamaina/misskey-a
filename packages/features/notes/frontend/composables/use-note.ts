@@ -12,7 +12,7 @@ import { shouldCollapsed } from '@features/notes/frontend/shared/collapsed.js';
 import { host } from '@features/boot/frontend/shared/config.js';
 import { pleaseLogin } from '@features/auth/frontend/utility/please-login.js';
 import type { OpenOnRemoteOptions } from '@features/auth/frontend/utility/please-login.js';
-import { checkWordMute } from '@features/relationships/frontend/utility/check-word-mute.js';
+import { checkNoteWordMute } from '@features/relationships/frontend/utility/check-word-mute.js';
 import { misskeyApi } from '@features/api/frontend/utility/misskey-api.js';
 import * as sound from '@features/preferences/frontend/utility/sound.js';
 import * as os from '@features/ui/frontend/os.js';
@@ -38,7 +38,7 @@ import { notePage } from '@features/notes/frontend/shared/note.js';
 import type { DI as DIType } from '@features/ui/frontend/di.js';
 import type { ExtractInjectedType } from '@features/ui/frontend/types/misc.js';
 import type { MenuItem } from '@features/navigation/frontend/types/menu.js';
-import type { WordMuteResult } from '@features/relationships/frontend/utility/check-word-mute.js';
+export { checkNoteWordMute } from '@features/relationships/frontend/utility/check-word-mute.js';
 
 export interface UseNoteProps {
 	note: Misskey.entities.Note;
@@ -62,25 +62,6 @@ export interface UseNoteOptions {
 	inChannel?: ExtractInjectedType<typeof DIType['inChannel']>;
 	currentClip?: Ref<Misskey.entities.Clip | null> | null;
 	currentAntenna?: Ref<Misskey.entities.Antenna | null> | null;
-}
-
-export function checkNoteWordMute(
-	noteToCheck: Misskey.entities.Note,
-	user: typeof $i,
-	mutedWords: Array<string | string[]> | null,
-): WordMuteResult {
-	if (mutedWords != null) {
-		const result = checkWordMute(noteToCheck, user, mutedWords);
-		if (Array.isArray(result)) return result;
-
-		const replyResult = noteToCheck.reply && checkWordMute(noteToCheck.reply, user, mutedWords);
-		if (Array.isArray(replyResult)) return replyResult;
-
-		const renoteResult = noteToCheck.renote && checkWordMute(noteToCheck.renote, user, mutedWords);
-		if (Array.isArray(renoteResult)) return renoteResult;
-	}
-
-	return false;
 }
 
 export function checkBuiltinSoftMute(

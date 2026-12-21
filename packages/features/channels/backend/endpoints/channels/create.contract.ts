@@ -39,7 +39,7 @@ export const channelsCreateContract = oc.$meta({
 		"name": jsonString({ "minLength": 1, "maxLength": 128 }),
 		"description": v.exactOptional(v.nullable(jsonString({ "maxLength": 2048 }))),
 		"bannerId": v.exactOptional(v.nullable(misskeyId)),
-		"color": v.exactOptional(jsonString({ "minLength": 1, "maxLength": 16 })),
+		"color": v.exactOptional(jsonString({ "minLength": 1, "maxLength": 16, "pattern": "^#(?:[0-9a-fA-F]{3}){1,2}$" })),
 		"isSensitive": v.exactOptional(v.nullable(v.boolean())),
 		"allowRenoteToExternal": v.exactOptional(v.nullable(v.boolean())),
 	})).output(packedChannelSchema);

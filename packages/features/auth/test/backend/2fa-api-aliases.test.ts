@@ -329,21 +329,33 @@ function restoreClientQrOperationBaseline(path: string, operation: unknown): unk
 	return restored;
 }
 
-// #390 only changes these limits and the two Pages errors. Assert the
+// Upstream input limits, color validation, and the two Pages errors. Assert the
 // generated additions and undo just those changes before hashing the old API.
 function restoreUpstreamLimitsBaseline(path: string, operation: unknown): unknown {
-	if (!['/channels/update', '/pages/create', '/pages/update'].includes(path)) return operation;
+	if (!['/channels/create', '/channels/update', '/pages/create', '/pages/update', '/users/show'].includes(path)) return operation;
 	const restored: unknown = structuredClone(operation);
 	const post = object(object(restored).post);
 	const input = object(object(object(object(post.requestBody).content)['application/json']).schema);
-	if (!Array.isArray(input.allOf)) throw new Error('Invalid upstream input intersection');
-	const removeLimit = (property: unknown, key: string, expected: number | boolean) => {
+	const removeLimit = (property: unknown, key: string, expected: number | boolean | string) => {
 		const schema = object(property);
 		expect(schema[key], path).toBe(expected);
 		delete schema[key];
 	};
+	if (path === '/users/show') {
+		if (!Array.isArray(input.anyOf) || input.anyOf.length !== 3) throw new Error('Invalid users/show selectors');
+		for (const value of input.anyOf) {
+			const selector = object(value);
+			if (!Array.isArray(selector.allOf)) throw new Error('Invalid users/show input intersection');
+			for (const schema of [selector, object(selector.allOf[0])]) {
+				removeLimit(object(schema.properties).userIds, 'maxItems', 100);
+			}
+		}
+		return restored;
+	}
+	if (!Array.isArray(input.allOf)) throw new Error('Invalid upstream input intersection');
 	for (const schema of [input, object(input.allOf[0])]) {
 		const props = object(schema.properties);
+		if (path.startsWith('/channels/')) removeLimit(props.color, 'pattern', '^#(?:[0-9a-fA-F]{3}){1,2}$');
 		if (path === '/channels/update') {
 			removeLimit(props.pinnedNoteIds, 'maxItems', 50);
 			removeLimit(props.pinnedNoteIds, 'uniqueItems', true);

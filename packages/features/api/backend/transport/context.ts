@@ -31,8 +31,11 @@ export interface ApiServices<Actor extends ApiActor> {
 	limit(limit: RateLimit, actor: string, factor: number): Promise<{ info: Record<string, unknown> } | null>;
 }
 
+export const preparedUpload = Symbol('preparedUpload');
+
 export interface ApiContext<Actor extends ApiActor = ApiActor> {
 	services: ApiServices<Actor>;
+	[preparedUpload]?: { name: string; identity: Awaited<ReturnType<ApiServices<Actor>['authenticate']>> };
 	authorization?: ApiAuthorization<Actor>;
 	credential: string | null | undefined;
 	ip: string;

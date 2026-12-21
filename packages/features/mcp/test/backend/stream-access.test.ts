@@ -56,7 +56,7 @@ function fixture() {
 		if (target === Connection) {
 			const connection = new Connection(moduleRef, mockDeep(), cache,
 				{ userFollowingChannelsCache: { fetch: async () => new Set() } } as never,
-				{ mutingChannelsCache: { fetch: async () => new Set() } } as never, mockDeep(), request as unknown as ConnectionRequest);
+				{ mutingChannelsCache: { fetch: async () => new Set() } } as never, mockDeep(), request as unknown as ConnectionRequest, undefined, roles);
 			connections.push(connection); return connection as never;
 		}
 		if (target === MainChannel) return new MainChannel(request, noteEntity) as never;

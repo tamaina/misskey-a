@@ -68,6 +68,7 @@ import MkFolder from '@features/ui/frontend/components/MkFolder.vue';
 import MkUserInfo from '@features/users/frontend/components/MkUserInfo.vue';
 import * as os from '@features/ui/frontend/os.js';
 import { misskeyApi } from '@features/api/frontend/utility/misskey-api.js';
+import { fetchUsersByIds } from '@features/users/frontend/utility/fetch-users-by-ids.js';
 import { interpolateLocaleParameters } from '@features/runtime/frontend/interpolate-locale-parameters.js';
 import { ensureSignin } from '@features/auth/frontend/i.js';
 import { unisonReload } from '@features/runtime/frontend/utility/unison-reload.js';
@@ -89,7 +90,7 @@ async function init() {
 	}
 
 	if ($i.alsoKnownAs && $i.alsoKnownAs.length > 0) {
-		const alsoKnownAs = await misskeyApi('users/show', { userIds: $i.alsoKnownAs });
+		const alsoKnownAs = await fetchUsersByIds($i.alsoKnownAs);
 		accountAliases.value = (alsoKnownAs && alsoKnownAs.length > 0) ? alsoKnownAs.map(user => `@${Misskey.acct.toString(user)}`) : [''];
 	} else {
 		accountAliases.value = [''];

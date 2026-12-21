@@ -3,6 +3,7 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 
+import { RoleService } from '@features/roles/backend/services/RoleService.js';
 import { accessTokenExpired, scheduleTokenExpiry } from '@features/auth/backend/access-token-expiry.js';
 import * as WebSocket from 'ws';
 import promiseLimit from 'promise-limit';
@@ -105,6 +106,7 @@ export default class Connection {
 		@Inject(REQUEST)
 		request: ConnectionRequest,
 		@Optional() private browserSessionService?: BrowserSessionService,
+		@Optional() private roleService?: RoleService,
 	) {
 		if (request.user) this.user = request.user;
 		if (request.token) this.token = request.token;
@@ -522,6 +524,10 @@ export default class Connection {
 		const channelConstructor = this.getChannelConstructor(channel);
 
 		if (channelConstructor.requireCredential && this.user == null) {
+			return false;
+		}
+
+		if (channelConstructor.requireModerator && !await this.roleService?.isModerator(this.user ?? null)) {
 			return false;
 		}
 

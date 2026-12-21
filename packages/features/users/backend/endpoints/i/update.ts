@@ -6,7 +6,8 @@
 import { createApiProcedure } from '@features/api/backend/transport/api-procedure.js';
 import RE2 from 're2';
 import * as mfm from 'mfm-js';
-import { parseUntrustedHtml } from '@features/markup/backend/utility/parse-untrusted-html.js';
+import { findOne } from 'domutils';
+import { parseUntrustedHtmlStream } from '@features/markup/backend/utility/parse-untrusted-html.js';
 import { extractCustomEmojisFromMfm, extractCustomEmojisFromProfileFields } from '@features/emojis/backend/utility/extract-custom-emojis-from-mfm.js';
 import { MAX_USER_EMOJIS } from '../../user-validation.schema.js';
 import { canSaveProfileFields, normalizeProfileFields } from '../../../shared/profile-fields.js';
@@ -396,19 +397,27 @@ export function createIUpdateProcedure(deps: IUpdateDependencies) {
 		if (!URL.canParse(url)) return;
 
 		try {
-			const html = await deps.httpRequestService.getHtml(url);
-
-			const doc = parseUntrustedHtml(html);
+			const res = await deps.httpRequestService.send(url, {
+				method: 'GET',
+				headers: {
+					Accept: 'text/html, */*',
+				},
+				timeout: 5000,
+			});
 
 			const myLink = `${deps.config.url}/@${user.username}`;
 
-			const aEls = Array.from(doc.getElementsByTagName('a'));
-			const linkEls = Array.from(doc.getElementsByTagName('link'));
+			// 所有確認の根拠にするので、途中で打ち切らずに最後まで読めたページだけを対象にする
+			// (途中切断・サイズ超過・深すぎるネストは throw される)
+			const doc = await parseUntrustedHtmlStream(res.body ?? []);
 
-			const includesMyLink = aEls.some(a => a.attributes.href === myLink);
-			const includesRelMeLinks = [...aEls, ...linkEls].some(link => link.attributes.rel?.split(/\s+/).includes('me') && link.attributes.href === myLink);
+			// a は rel="me" が無くてもよく、link は rel="me" が必要
+			const verified = findOne(el =>
+				el.attribs.href === myLink &&
+				(el.name === 'a' || (el.name === 'link' && el.attribs.rel?.split(/\s+/).includes('me') === true)),
+			doc) != null;
 
-			if (includesMyLink || includesRelMeLinks) {
+			if (verified) {
 				await deps.userProfilesRepository.createQueryBuilder('profile').update()
 					.where('userId = :userId', { userId: user.id })
 					.set({

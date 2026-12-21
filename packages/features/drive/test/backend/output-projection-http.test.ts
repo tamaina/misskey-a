@@ -28,7 +28,11 @@ afterEach(() => vi.restoreAllMocks());
 async function fixture() {
 	const deps = mockDeep<CreateFileDependencies<ApiActor, string>>();
 	deps.validateFileName.mockReturnValue(true);
-	deps.addFile.mockResolvedValue('file1');
+	const paths: string[] = [];
+	deps.addFile.mockImplementation(async ({ path }) => {
+		paths.push(path);
+		return 'file1';
+	});
 	const packed = { ...publicFile, accessKey: 'outer-secret', requestHeaders: { private: 'outer' },
 		properties: { width: 12, accessKey: 'nested-secret', requestHeaders: { private: 'nested' } },
 	};
@@ -37,16 +41,12 @@ async function fixture() {
 	services.authenticate.mockResolvedValue([actor, null]);
 	services.limitActor.mockReturnValue(null);
 	const app = Fastify();
-	const paths: string[] = [];
 	const handler = new OpenAPIHandler(createDriveRouter(deps), { customErrorResponseBodyEncoder: misskeyErrorBody });
 	await app.register(async api => {
 		await api.register(multipart, { limits: { fileSize: 1024, files: 1 } });
 		registerPilotHttp(api, handler, {
 			maxFileSize: 1024, runSpan: (_name, run) => run(),
-			context: (request, _reply, _name, upload) => {
-				if (upload) paths.push(upload.path);
-				return { services, credential: bodyCredential(request), ip: request.ip, headers: request.headers, upload };
-			},
+			context: request => ({ services, credential: bodyCredential(request), ip: request.ip, headers: request.headers }),
 		});
 	}, { prefix: '/api' });
 	const post = (content = 'hello', fields = '') => app.inject({ method: 'POST', url: '/api/drive/files/create',
@@ -66,6 +66,7 @@ test('multipart HTTP selects outer and nested public fields, skips output valida
 		expect(response.statusCode).toBe(200);
 		expect(response.json()).toEqual({ ...publicFile, properties: { width: 12 } });
 		expect(output).not.toHaveBeenCalled();
+		expect(h.paths).toHaveLength(1);
 		expect(h.deps.addFile).toHaveBeenCalledWith(expect.objectContaining({ folderId: null, force: false, sensitive: false }));
 		for (const path of h.paths) await expect(access(path)).rejects.toMatchObject({ code: 'ENOENT' });
 		h.deps.pack.mockResolvedValue({ ...publicFile, folder: undefined, user: undefined, userId: undefined });
@@ -83,8 +84,10 @@ test('multipart scope and credential rejection precede boolean decoding, and lim
 		h.services.authenticate.mockResolvedValue([actor, { permission: [] }]);
 		expect((await h.post('hello', invalidForce)).json()).toMatchObject({ error: { code: 'PERMISSION_DENIED' } });
 		expect(h.deps.addFile).not.toHaveBeenCalled();
+		expect((await h.post('x'.repeat(1025))).statusCode).toBe(403);
+		h.services.authenticate.mockResolvedValue([actor, { permission: ['write:drive'] }]);
 		expect((await h.post('x'.repeat(1025))).statusCode).toBe(413);
-		for (const path of h.paths) await expect(access(path)).rejects.toMatchObject({ code: 'ENOENT' });
+		expect(h.deps.addFile).not.toHaveBeenCalled();
 	} finally { await h.app.close(); }
 });
 

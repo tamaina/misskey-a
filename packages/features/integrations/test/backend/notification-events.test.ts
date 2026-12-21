@@ -41,7 +41,7 @@ function fixture() {
 	cache.userFollowingsCache.fetch.mockResolvedValue({});
 	ids.gen.mockReturnValue('notification'); ids.parseFull.mockReturnValue({ date: 1, additional: 0n });
 	redis.xadd.mockResolvedValue('1-0'); redis.get.mockResolvedValue('1-0');
-	const service = new NotificationService(config, redis, users, serializer, ids, events, push, cache, lists, webhooks);
+	const service = new NotificationService(config, redis, users, serializer, ids, events, push, cache, lists, webhooks, {} as never);
 	const create = async (type: MiNotification['type'], notifierId: string | null = 'author') => {
 		service.createNotification('recipient', type, { noteId: 'note', reaction: '👍' } as never, notifierId);
 		await Promise.all(pending.promises);

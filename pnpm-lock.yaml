@@ -484,6 +484,12 @@ importers:
       deep-email-validator:
         specifier: 0.1.27
         version: 0.1.27
+      domhandler:
+        specifier: 6.0.1
+        version: 6.0.1
+      domutils:
+        specifier: 4.0.2
+        version: 4.0.2
       fastify:
         specifier: 5.12.8
         version: 5.12.8
@@ -502,6 +508,9 @@ importers:
       hpagent:
         specifier: 1.2.0
         version: 1.2.0
+      htmlparser2:
+        specifier: 12.0.0
+        version: 12.0.0
       http-link-header:
         specifier: 1.1.4
         version: 1.1.4
@@ -556,15 +565,9 @@ importers:
       node-fetch:
         specifier: 3.3.2
         version: 3.3.2
-      node-html-parser:
-        specifier: 9.0.16
-        version: 9.0.16
       nodemailer:
         specifier: 10.6.4
         version: 10.6.4
-      os-utils:
-        specifier: 0.0.14
-        version: 0.0.14
       otpauth:
         specifier: 9.6.0
         version: 9.6.0
@@ -6661,9 +6664,6 @@ packages:
     engines: {node: ^22.22.2 || ^24.15.0 || >=26.0.0}
     hasBin: true
 
-  node-html-parser@9.0.16:
-    resolution: {integrity: sha512-GgbzYGtM3yoHYUjuNVAEX4/I4pTqqNFnlOb7KvCo0XuNARQgNbaJQ2wg0u6nNIeli7WBEQYp+GoYDW8oEbDE4A==}
-
   nodemailer@10.6.4:
     resolution: {integrity: sha512-uyC6SAynzDI8ANWhtOHb0crABGYgcCGXDLaavYYIH/NqL8upzRfAL/SW8LXPPx93JVFAqKMV6TFTPTc1HfRvxQ==}
     engines: {node: '>=20.0.0'}
@@ -6798,9 +6798,6 @@ packages:
   optionator@0.9.4:
     resolution: {integrity: sha512-6IpQ7mKUxRcZNLIObR0hz7lxsapSSIYNZJwXPGeF0mTVqGKFIXj1DQcMoT22S3ROcLyY/rz0PWaWZ9ayWmad9g==}
     engines: {node: '>= 0.8.0'}
-
-  os-utils@0.0.14:
-    resolution: {integrity: sha512-ajB8csaHLBvJOYsHJkp8YdO2FvlBbf/ZxaYQwXXRDyQ84UoE+uTuLXxqd0shekXMX6Qr/pt/DDyLMRAMsgfWzg==}
 
   otpauth@9.6.0:
     resolution: {integrity: sha512-qQXHTxcXohDhQjF1ZEbUVEpTIssFL2rd+2kHfw/McIVCbTLD6qAsbTCQxpXRLyeyUw6Ipjpykw4dWZL/zfIVqA==}
@@ -14817,11 +14814,6 @@ snapshots:
       undici: 8.9.0
       which: 7.0.0
 
-  node-html-parser@9.0.16:
-    dependencies:
-      css-select: 5.2.2
-      entities: 8.0.0
-
   nodemailer@10.6.4: {}
 
   nodemon@3.1.14:
@@ -14991,8 +14983,6 @@ snapshots:
       prelude-ls: 1.2.1
       type-check: 0.4.0
       word-wrap: 1.2.5
-
-  os-utils@0.0.14: {}
 
   otpauth@9.6.0:
     dependencies:

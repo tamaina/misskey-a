@@ -4,12 +4,14 @@
  */
 
 import { os } from '@orpc/server';
+import { preparedUpload } from './context.js';
 import { apiError, internalError } from './orpc-error.js';
 import type { ApiActor, ApiContext, ApiToken, BrowserSessionIdentity, RateLimit } from './context.js';
 
 export function authentication<Actor extends ApiActor>() {
 	return os.$context<ApiContext<Actor>>().middleware(async ({ context, next }) => {
-		const [principal, token, browserSession] = await context.services.authenticate(context.credential);
+		const upload = Object.hasOwn(context, preparedUpload) ? context[preparedUpload] : undefined;
+		const [principal, token, browserSession] = upload?.identity ?? await context.services.authenticate(context.credential);
 		return next({ context: { principal, token, browserSession } });
 	});
 }
@@ -35,22 +37,27 @@ export interface ApiPolicy {
 /** Preserve the existing secure, rate, credential, role, then token-scope ordering. */
 export function apiPolicy<Actor extends ApiActor>(policy: ApiPolicy) {
 	return os.$context<AuthenticatedContext<Actor>>().middleware(async ({ context, next }) => {
-		const { principal, services } = context;
-		assertSecurePolicy(policy, context);
-		if (policy.limit) {
-			const actor = services.limitActor(principal, context.ip);
-			const factor = principal ? await services.rateLimitFactor(principal) : 1;
-			if (actor !== null && factor > 0) {
-				const result = await services.limit({ ...policy.limit, key: policy.limit.key ?? policy.name }, actor, factor);
-				if (result !== null) throw apiError({
-					code: 'RATE_LIMIT_EXCEEDED', message: 'Rate limit exceeded. Please try again later.',
-					id: 'd5826d14-3982-4d2e-8011-b9e9f02499ef', status: 429,
-				}, result.info);
-			}
-		}
-		await assertApiAuthorization(policy, context);
+		await enforceApiPolicy(policy, context);
 		return next();
 	});
+}
+
+/** Run the same endpoint policy before staging a multipart file. */
+export async function enforceApiPolicy<Actor extends ApiActor>(policy: ApiPolicy, context: AuthenticatedContext<Actor>): Promise<void> {
+	const { principal, services } = context;
+	assertSecurePolicy(policy, context);
+	if (policy.limit && context[preparedUpload]?.name !== policy.name) {
+		const actor = services.limitActor(principal, context.ip);
+		const factor = principal ? await services.rateLimitFactor(principal) : 1;
+		if (actor !== null && factor > 0) {
+			const result = await services.limit({ ...policy.limit, key: policy.limit.key ?? policy.name }, actor, factor);
+			if (result !== null) throw apiError({
+				code: 'RATE_LIMIT_EXCEEDED', message: 'Rate limit exceeded. Please try again later.',
+				id: 'd5826d14-3982-4d2e-8011-b9e9f02499ef', status: 429,
+			}, result.info);
+		}
+	}
+	await assertApiAuthorization(policy, context);
 }
 
 /** Static endpoint authorization only: no input/visibility checks or rate-limit consumption. */
