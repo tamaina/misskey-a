@@ -379,6 +379,7 @@ export const uploadFile = async (user?: UserToken, { path, name, blob, folderId,
 			: new URL(path, new URL('resources/', import.meta.url));
 
 	const formData = new FormData();
+	if (user && !user.bearer) formData.append('i', user.token);
 	formData.append(
 		'file',
 		blob ?? new Blob([new Uint8Array(await readFile(absPath))]),
@@ -396,8 +397,6 @@ export const uploadFile = async (user?: UserToken, { path, name, blob, folderId,
 	const headers: Record<string, string> = {};
 	if (user?.bearer) {
 		headers.Authorization = `Bearer ${user.token}`;
-	} else if (user) {
-		formData.append('i', user.token);
 	}
 
 	const res = await relativeFetch('api/drive/files/create', {

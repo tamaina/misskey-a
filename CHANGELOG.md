@@ -16,6 +16,7 @@ Misskey 9000（9k）の最初の正式版です。公開済みの beta.28 をも
 - CPU統計にNode.js標準APIを使用し、バックエンドのバンドルから未使用のTypeORMドライバを除外しました。
 
 ### Note
+- ドライブのアップロードAPIでフォームに認証トークンを含める場合、`i` を `file` より前に送ってください。Bearerヘッダーは引き続き使えます。
 - Node.js v22 のサポートを終了しました。正式版の最低動作バージョンは各系列で 24.24.0 / 26.15.1 です。 (#398)
 - `node scripts/start.mjs`（migration後の起動は `--migrate`）でpnpmの常駐プロセスを減らせます。`pnpm start` / `pnpm migrateandstart` も引き続き利用でき、forkの compile-config は維持しています。Docker・Procfileは新しい起動方式に変更しました ([upstream #18103](https://github.com/misskey-dev/misskey/pull/18103))。
 - 二要素認証登録APIのレスポンスから `qr` を削除しました。QRコードは `url` を使ってクライアント側で生成します ([upstream #18100](https://github.com/misskey-dev/misskey/pull/18100))。
