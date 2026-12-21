@@ -1178,6 +1178,7 @@ onBeforeUnmount(() => {
 <locale locale="en-US" lang="json">
 {
 	"unableToProcess": "The operation could not be completed",
+	"driveFileSelectionLimitReached": "You can select up to {max} files at a time.",
 	"circularReferenceFolder": "The destination folder is a subfolder of the folder you wish to move.",
 	"uploadFromUrl": "Upload from a URL",
 	"uploadFromUrlDescription": "URL of the file you want to upload",
