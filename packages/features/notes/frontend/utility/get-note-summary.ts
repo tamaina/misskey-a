@@ -37,7 +37,7 @@ export const getNoteSummary = (note?: Misskey.entities.Note | Misskey.entities.N
 	/**
 	 * ミュートしているかどうかを判定する関数。ミュートしている投稿 (リプライ先・Renote先を含む) は本文の代わりに「〇〇が何かを言いました」と表示する
 	 */
-	isMuted?: (note: Misskey.entities.Note) => boolean;
+	isMuted?: (note: Pick<Misskey.entities.Note, 'userId' | 'text' | 'cw'>) => boolean;
 }): string => {
 	const _opts = Object.assign({
 		showFiles: true,
