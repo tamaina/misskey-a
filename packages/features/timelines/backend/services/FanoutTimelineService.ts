@@ -109,6 +109,22 @@ export class FanoutTimelineService {
 	}
 
 	@bindThis
+	public getEnds(name: FanoutTimelineName[]): Promise<{ newest: string | null; oldest: string | null }[]> {
+		const pipeline = this.redisForTimelines.pipeline();
+		for (const n of name) {
+			pipeline.lindex('list:' + n, 0);
+			pipeline.lindex('list:' + n, -1);
+		}
+		return pipeline.exec().then(res => {
+			if (res == null) return name.map(() => ({ newest: null, oldest: null }));
+			return name.map((_, i) => ({
+				newest: (res[i * 2][1] as string | null) ?? null,
+				oldest: (res[i * 2 + 1][1] as string | null) ?? null,
+			}));
+		});
+	}
+
+	@bindThis
 	public purge(name: FanoutTimelineName) {
 		return this.redisForTimelines.del('list:' + name);
 	}
