@@ -90,9 +90,10 @@ export class FanoutTimelineEndpointService {
 		const redisEnds = ps.redisTimelines.length > 1 && noteIds.length !== 0
 			? await this.fanoutTimelineService.getEnds(ps.redisTimelines)
 			: [];
+		const { sinceId, untilId } = ps;
 		const redisCoverageExhausted = ascending
-			? ps.sinceId != null && redisEnds.some(({ newest }) => newest != null && newest <= ps.sinceId)
-			: ps.untilId != null && redisEnds.some(({ oldest }) => oldest != null && oldest >= ps.untilId);
+			? sinceId != null && redisEnds.some(({ newest }) => newest != null && newest <= sinceId)
+			: untilId != null && redisEnds.some(({ oldest }) => oldest != null && oldest >= untilId);
 
 		const shouldFallbackToDb = noteIds.length === 0 || redisCoverageExhausted || (ps.sinceId != null && ps.sinceId < oldestNoteId);
 
