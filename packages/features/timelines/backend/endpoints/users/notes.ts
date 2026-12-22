@@ -38,7 +38,6 @@ export function createUsersNotesProcedure<Actor extends MiLocalUser>(deps: Users
 		withChannelNotes: boolean,
 		withFiles: boolean,
 		withRenotes: boolean,
-		withReplies: boolean,
 	}, me: MiLocalUser | null) {
 		const mutingChannelIds = me
 			? await deps.channelMutingService
@@ -88,12 +87,6 @@ export function createUsersNotesProcedure<Actor extends MiLocalUser>(deps: Users
 		if (ps.withFiles) {
 			query.andWhere('note.fileIds != \'{}\'');
 		}
-		if (ps.withReplies === false) {
-			query.andWhere(new Brackets(qb => {
-				qb.orWhere('note.replyId IS NULL');
-				qb.orWhere('note.replyUserId = note.userId');
-			}));
-		}
 		if (ps.withRenotes === false) {
 			query.andWhere(new Brackets(qb => {
 				qb.orWhere('note.userId != :userId', { userId: ps.userId });
@@ -130,7 +123,6 @@ export function createUsersNotesProcedure<Actor extends MiLocalUser>(deps: Users
 						withChannelNotes: ps.withChannelNotes,
 						withFiles: ps.withFiles,
 						withRenotes: ps.withRenotes,
-						withReplies: ps.withReplies,
 					}, me);
 					return await deps.noteEntityService.packMany(timeline, me);
 				}
@@ -166,7 +158,6 @@ export function createUsersNotesProcedure<Actor extends MiLocalUser>(deps: Users
 						withChannelNotes: ps.withChannelNotes,
 						withFiles: ps.withFiles,
 						withRenotes: ps.withRenotes,
-						withReplies: ps.withReplies,
 					}, me),
 				});
 				return timeline;

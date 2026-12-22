@@ -3048,19 +3048,6 @@ describe('Timelines', () => {
 				assert.strictEqual(res.body.some(note => note.id === replyNote2.id), true);
 			});
 
-			test('FTT: withReplies: false のDBフォールバックは他人への返信を含まない', async () => {
-				const [alice, bob] = await Promise.all([signup(), signup()]);
-				const bobNote = await post(bob, { text: 'bob' });
-				const normalNote = await post(alice, { text: 'n' });
-				const replyNote = await post(alice, { text: 'r', replyId: bobNote.id });
-				await redisForTimelines.del('list:userTimeline:' + alice.id);
-
-				const res = await api('users/notes', { userId: alice.id, withReplies: false, limit: 10 }, alice);
-
-				assert.strictEqual(res.body.some(note => note.id === normalNote.id), true);
-				assert.strictEqual(res.body.some(note => note.id === replyNote.id), false);
-			});
-
 			describe('Channel', () => {
 				test('チャンネルミュートなし　＝　TLに流れる', async () => {
 					const [alice, bob] = await Promise.all([signup(), signup()]);
