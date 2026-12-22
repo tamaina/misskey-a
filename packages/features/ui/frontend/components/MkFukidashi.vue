@@ -50,6 +50,7 @@ withDefaults(defineProps<{
 
 	position: relative;
 	display: inline-block;
+	max-width: 100%;
 	min-height: calc(var(--fukidashi-radius) * 2);
 	padding-top: calc(var(--fukidashi-radius) * .13);
 
@@ -97,6 +98,8 @@ withDefaults(defineProps<{
 	position: relative;
 	padding: 10px 14px;
 	box-sizing: border-box;
+	min-width: 0;
+	overflow-wrap: anywhere;
 }
 
 @container (max-width: 450px) {
