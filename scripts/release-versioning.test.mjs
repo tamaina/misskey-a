@@ -78,10 +78,15 @@ for (const [current, type] of [
 test('Release Manager caller retains external App and channel contract', async () => {
 	assert.deepEqual(workflow.on.workflow_dispatch.inputs.version_increment_type.options, ['major', 'minor', 'patch']);
 	assert.equal(workflow.on.workflow_dispatch.inputs.version_increment_type.default, 'patch');
-	for (const job of [target, prerelease, workflow.jobs.merge]) {
+	for (const job of [target, prerelease]) {
 		assert.match(job.uses, /^misskey-dev\/release-manager-actions\/\.github\/workflows\/.*@v2$/);
 		assert.equal(job.with.use_external_app_to_release, true);
 	}
+	const merge = workflow.jobs.merge;
+	assert.equal(merge.uses, 'tamaina/release-manager-actions/.github/workflows/merge.yml@v2.1.0');
+	assert.equal(merge.with.use_external_app_to_release, true);
+	assert.equal(merge.with.require_approval, false);
+	assert.equal(merge.with.trigger_release_workflows, true);
 	assert.equal(workflow.concurrency.group, 'release-manager');
 	assert.equal(workflow.concurrency['cancel-in-progress'], false);
 	assert.equal(target.with.draft_prerelease_channel, 'beta');
