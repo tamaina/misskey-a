@@ -7,7 +7,7 @@ reviews:
   auto_review:
     enabled: true
     auto_pause_after_reviewed_commits: 0
-    drafts: false
+    drafts: true
     base_branches:
       - "develop"
     ignore_title_keywords:
