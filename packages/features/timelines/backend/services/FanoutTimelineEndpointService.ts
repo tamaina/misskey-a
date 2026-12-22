@@ -80,17 +80,21 @@ export class FanoutTimelineEndpointService {
 		// TODO: いい感じにgetMulti内でソート済だからuniqするときにredisResultが全てソート済なのを利用して再ソートを避けたい
 		const redisResultIds = Array.from(new Set(redisResult.flat(1))).sort(idCompare);
 
+		let noteIds = redisResultIds.slice(0, ps.limit);
+		const oldestNoteId = ascending ? redisResultIds[0] : redisResultIds[redisResultIds.length - 1];
+
 		// 複数のredisタイムラインをマージする場合、どれか一つのキャッシュが尽きていると、
 		// そのタイムラインにしか含まれないノートが欠落する（例: 返信だけのタイムラインが残って
 		// リプライだけが返る）。カーソルがキャッシュの端を越えていたらDBにフォールバックする。
-		const redisEnds = await this.fanoutTimelineService.getEnds(ps.redisTimelines);
+		// タイムラインが1つだけなら、端を越えた時点で noteIds が空になり既存の条件でフォールバックする。
+		const redisEnds = ps.redisTimelines.length > 1 && noteIds.length !== 0
+			? await this.fanoutTimelineService.getEnds(ps.redisTimelines)
+			: [];
 		const redisCoverageExhausted = ascending
-			? ps.sinceId != null && redisEnds.some(({ newest }) => newest != null && newest <= ps.sinceId!)
-			: ps.untilId != null && redisEnds.some(({ oldest }) => oldest != null && oldest <= ps.untilId!);
+			? ps.sinceId != null && redisEnds.some(({ newest }) => newest != null && newest <= ps.sinceId)
+			: ps.untilId != null && redisEnds.some(({ oldest }) => oldest != null && oldest >= ps.untilId);
 
-		let noteIds = redisResultIds.slice(0, ps.limit);
-		const oldestNoteId = ascending ? redisResultIds[0] : redisResultIds[redisResultIds.length - 1];
-		const shouldFallbackToDb = noteIds.length === 0 || redisCoverageExhausted || ps.sinceId != null && ps.sinceId < oldestNoteId;
+		const shouldFallbackToDb = noteIds.length === 0 || redisCoverageExhausted || (ps.sinceId != null && ps.sinceId < oldestNoteId);
 
 		if (!shouldFallbackToDb) {
 			let filter = ps.noteFilter ?? (_note => true) as NoteFilter;

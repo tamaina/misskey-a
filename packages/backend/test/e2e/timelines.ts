@@ -3040,7 +3040,7 @@ describe('Timelines', () => {
 				await redisForTimelines.del('list:userTimeline:' + alice.id);
 				await redisForTimelines.del('list:userTimelineWithReplies:' + alice.id);
 				await redisForTimelines.lpush('list:userTimeline:' + alice.id, normalNote3.id);
-				await redisForTimelines.lpush('list:userTimelineWithReplies:' + alice.id, replyNote2.id, replyNote1.id);
+				await redisForTimelines.lpush('list:userTimelineWithReplies:' + alice.id, replyNote1.id, replyNote2.id);
 
 				const res = await api('users/notes', { userId: alice.id, withReplies: true, limit: 2, untilId: normalNote3.id }, alice);
 
