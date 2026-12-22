@@ -18,10 +18,12 @@ vi.mock('xev', async () => {
 	return { default: class extends EventEmitter { constructor() { super(); state.emitters.push(this); } } };
 });
 vi.mock('node:os', async importOriginal => ({ ...await importOriginal<typeof import('node:os')>(), cpus: state.cpus }));
+
 function mockCpuSample() {
 	state.cpus.mockReturnValueOnce([{ times: { user: 50, nice: 0, sys: 0, idle: 50, irq: 0 } }]);
 	state.cpus.mockReturnValueOnce([{ times: { user: 75, nice: 0, sys: 0, idle: 125, irq: 0 } }]);
 }
+
 vi.mock('systeminformation', () => ({ mem: async () => ({ total: 1, available: 1, active: 0 }), networkInterfaceDefault: async () => 'test', networkStats: async () => [{ rx_sec: 0, tx_sec: 0 }], disksIO: async () => ({ rIO_sec: 0, wIO_sec: 0 }) }));
 afterEach(() => { vi.useRealTimers(); vi.unstubAllEnvs(); state.events.length = 0; state.cpus.mockReset(); });
 test('queue statistics waits for pending reads and closes event clients once', async () => {
