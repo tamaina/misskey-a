@@ -12,7 +12,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 			<Mfm
 				v-if="message.text"
 				ref="text"
-				class="_selectable"
+				:class="[$style.content, '_selectable']"
 				:text="message.text"
 				:i="$i"
 				:nyaize="'respect'"
@@ -265,6 +265,7 @@ function showMenu(ev: PointerEvent, contextmenu = false) {
 
 .body {
 	margin: 0 12px;
+	min-width: 0;
 
 	&.fullWidth {
 		width: 100%;
@@ -278,12 +279,14 @@ function showMenu(ev: PointerEvent, contextmenu = false) {
 
 .fukidashi {
 	text-align: left;
+	max-width: 100%;
 }
 
 .content {
 	overflow: clip;
-	overflow-wrap: break-word;
+	overflow-wrap: anywhere;
 	word-break: break-word;
+	min-width: 0;
 }
 
 .footer {
