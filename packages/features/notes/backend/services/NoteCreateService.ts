@@ -23,11 +23,12 @@ import type { IPoll } from '../models/Poll.js';
 import { MiPoll } from '../models/Poll.js';
 import { isDuplicateKeyValueError } from '@features/persistence/backend/utility/is-duplicate-key-value-error.js';
 import type { MiChannel } from '@features/channels/backend/models/Channel.js';
-import { normalizeForSearch } from '@features/discovery/backend/utility/normalize-for-search.js';
+import { normalizeTag } from '@features/discovery/backend/utility/normalize-tag.js';
 import { RelayService } from '@features/federation/backend/services/RelayService.js';
 import { FederatedInstanceService } from '@features/federation/backend/services/FederatedInstanceService.js';
 import { DI } from '@/di-symbols.js';
 import type { Config } from '@/config.js';
+import type { Packed } from '@features/index/backend/packed.schema.js';
 import { NotesChart } from '@features/statistics/backend/charts/notes.js';
 import { PerUserNotesChart } from '@features/statistics/backend/charts/per-user-notes.js';
 import { InstanceChart } from '@features/statistics/backend/charts/instance.js';
@@ -57,6 +58,7 @@ import { IdentifiableError } from '@features/runtime/backend/errors/identifiable
 import { CollapsedQueue } from '@features/runtime/backend/async/collapsed-queue.js';
 import { CacheService } from '@features/users/backend/services/CacheService.js';
 import { isQuote, isRenote } from '../utility/is-renote.js';
+import { extractUrlsForKeyWordCheck } from '../utility/extract-urls-for-keyword-check.js';
 import { isCreationQuote, isCreationRenote } from '@features/notes/shared';
 
 type NotificationType = 'reply' | 'renote' | 'quote' | 'mention';
@@ -151,11 +153,11 @@ class NotificationManager {
 				this.notificationService.createNotification(x.target, 'renote', {
 					noteId: this.note.id,
 					targetNoteId: this.note.renoteId!,
-				}, this.notifier.id);
+				}, this.notifier.id, this.note);
 			} else {
 				this.notificationService.createNotification(x.target, x.reason, {
 					noteId: this.note.id,
-				}, this.notifier.id);
+				}, this.notifier.id, this.note);
 			}
 		}
 	}
@@ -473,7 +475,8 @@ export class NoteCreateService implements OnApplicationShutdown {
 
 		if (data.visibility === 'public' && data.channel == null) {
 			const sensitiveWords = this.meta.sensitiveWords;
-			if (this.utilityService.isKeyWordIncluded(data.cw ?? data.text ?? '', sensitiveWords)) {
+			const sensitiveWordsTarget = data.cw ?? data.text ?? '';
+			if (sensitiveWords.length > 0 && this.utilityService.isKeyWordIncluded([sensitiveWordsTarget, ...extractUrlsForKeyWordCheck(sensitiveWordsTarget)].join('\n'), sensitiveWords)) {
 				data.visibility = 'home';
 			} else if ((await this.roleService.getUserPolicies(user.id)).canPublicNote === false) {
 				data.visibility = 'home';
@@ -660,7 +663,7 @@ export class NoteCreateService implements OnApplicationShutdown {
 			text: data.text,
 			hasPoll: data.poll != null,
 			cw: data.cw ?? null,
-			tags: tags.map(tag => normalizeForSearch(tag)),
+			tags: tags.map(tag => normalizeTag(tag)),
 			emojis,
 			userId: user.id,
 			localOnly: data.localOnly!,
@@ -780,7 +783,7 @@ export class NoteCreateService implements OnApplicationShutdown {
 
 		this.pushToTl(note, user);
 
-		this.antennaService.addNoteToAntennas({
+		const matchedAntennas = this.antennaService.addNoteToAntennas({
 			...note,
 			channel: data.channel ?? null,
 		}, user);
@@ -799,7 +802,6 @@ export class NoteCreateService implements OnApplicationShutdown {
 				if (note.visibility !== 'specified') {
 					const isPureRenote = isCreationRenote(data) && !isCreationQuote(data) ? true : false;
 					for (const following of followings) {
-						// TODO: ワードミュート考慮
 						let isRenoteMuted = false;
 						if (isPureRenote) {
 							const userIdsWhoMeMutingRenotes = await this.cacheService.renoteMutingsCache.fetch(following.followerId);
@@ -808,7 +810,7 @@ export class NoteCreateService implements OnApplicationShutdown {
 						if (!isRenoteMuted) {
 							this.notificationService.createNotification(following.followerId, 'note', {
 								noteId: note.id,
-							}, user.id);
+							}, user.id, note);
 						}
 					}
 				}
@@ -846,6 +848,12 @@ export class NoteCreateService implements OnApplicationShutdown {
 
 			this.roleService.addNoteToRoleTimeline(noteObj);
 
+			matchedAntennas.then(antennas => {
+				for (const antenna of antennas) {
+					this.globalEventService.publishAntennaStream(antenna.id, 'note', noteObj);
+				}
+			});
+
 			this.webhookService.enqueueUserWebhook(user.id, 'note', { note: noteObj });
 
 			const nm = new NotificationManager(this.mutingsRepository, this.notificationService, this.followingsRepository, user, note);
@@ -856,18 +864,7 @@ export class NoteCreateService implements OnApplicationShutdown {
 			if (data.reply) {
 				// 通知
 				if (data.reply.userHost === null) {
-					const isThreadMuted = await this.noteThreadMutingsRepository.exists({
-						where: {
-							userId: data.reply.userId,
-							threadId: data.reply.threadId ?? data.reply.id,
-						},
-					});
-
-					if (!isThreadMuted) {
-						nm.push(data.reply.userId, 'reply');
-						this.globalEventService.publishMainStream(data.reply.userId, 'reply', noteObj);
-						this.webhookService.enqueueUserWebhook(data.reply.userId, 'reply', { note: noteObj });
-					}
+					await this.createReplyEvent(data.reply, note, nm);
 				}
 			}
 
@@ -882,8 +879,8 @@ export class NoteCreateService implements OnApplicationShutdown {
 
 				// Publish event
 				if ((user.id !== data.renote.userId) && data.renote.userHost === null) {
-					this.globalEventService.publishMainStream(data.renote.userId, 'renote', noteObj);
-					this.webhookService.enqueueUserWebhook(data.renote.userId, 'renote', { note: noteObj });
+					const packedForRenoteUser = await this.noteEntityService.pack(note, { id: data.renote.userId }, { detail: true });
+					if (!packedForRenoteUser.isHidden) this.globalEventService.publishMainStream(data.renote.userId, 'renote', packedForRenoteUser);
 				}
 			}
 
@@ -974,6 +971,18 @@ export class NoteCreateService implements OnApplicationShutdown {
 	}
 
 	@bindThis
+	private async createReplyEvent(reply: MiNote, note: MiNote, nm: NotificationManager) {
+		const isThreadMuted = await this.noteThreadMutingsRepository.exists({
+			where: { userId: reply.userId, threadId: reply.threadId ?? reply.id },
+		});
+		if (!isThreadMuted) {
+			nm.push(reply.userId, 'reply');
+			const packedForReplyUser = await this.noteEntityService.pack(note, { id: reply.userId }, { detail: true });
+			if (!packedForReplyUser.isHidden) this.globalEventService.publishMainStream(reply.userId, 'reply', packedForReplyUser);
+		}
+	}
+
+	@bindThis
 	private async createMentionedEvents(mentionedUsers: MinimumUser[], note: MiNote, nm: NotificationManager) {
 		for (const u of mentionedUsers.filter(u => this.userEntityService.isLocalUser(u))) {
 			const isThreadMuted = await this.noteThreadMutingsRepository.exists({
@@ -992,7 +1001,6 @@ export class NoteCreateService implements OnApplicationShutdown {
 			});
 
 			this.globalEventService.publishMainStream(u.id, 'mention', detailPackedNote);
-			this.webhookService.enqueueUserWebhook(u.id, 'mention', { note: detailPackedNote });
 
 			// Create notification
 			nm.push(u.id, 'mention');
@@ -1229,9 +1237,20 @@ export class NoteCreateService implements OnApplicationShutdown {
 			prohibitedWords = this.meta.prohibitedWords;
 		}
 
+		if (prohibitedWords.length === 0) {
+			return false;
+		}
+
 		if (
 			this.utilityService.isKeyWordIncluded(
-				this.utilityService.concatNoteContentsForKeyWordCheck(content),
+				this.utilityService.concatNoteContentsForKeyWordCheck({
+					...content,
+					others: [
+						...(content.others ?? []),
+						...extractUrlsForKeyWordCheck(content.cw ?? ''),
+						...extractUrlsForKeyWordCheck(content.text ?? ''),
+					],
+				}),
 				prohibitedWords,
 			)
 		) {

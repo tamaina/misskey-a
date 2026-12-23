@@ -3,6 +3,7 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 
+import { verify } from 'crypto';
 import { Inject, Injectable } from '@nestjs/common';
 import promiseLimit from 'promise-limit';
 import { DataSource } from 'typeorm';
@@ -12,20 +13,23 @@ import type { FollowingsRepository, InstancesRepository, MiMeta, UserProfilesRep
 import type { Config } from '@/config.js';
 import type { MiLocalUser, MiRemoteUser } from '@features/users/backend/models/User.js';
 import { MiUser } from '@features/users/backend/models/User.js';
+import { fetchRemoteAvatarDecorations } from '@features/avatar-decorations/backend/remote-avatar-decorations.js';
+import type { HttpRequestService } from '@features/runtime/backend/services/HttpRequestService.js';
 import { truncate } from '@features/runtime/backend/formatting/truncate.js';
+import { sliceCodePoints, sliceCodeUnits } from '@features/runtime/backend/formatting/slice-code-points.js';
+import { FIELD_NAME_MAX_LENGTH, FIELD_VALUE_MAX_LENGTH, MAX_USER_EMOJIS } from '@features/users/backend/user-validation.schema.js';
 import type { CacheService } from '@features/users/backend/services/CacheService.js';
-import { normalizeForSearch } from '@features/discovery/backend/utility/normalize-for-search.js';
+import { normalizeTag } from '@features/discovery/backend/utility/normalize-tag.js';
 import { isDuplicateKeyValueError } from '@features/persistence/backend/utility/is-duplicate-key-value-error.js';
 import type { Logger } from '@features/runtime/backend/logging/logger.js';
 import type { MiNote } from '@features/notes/backend/models/Note.js';
 import type { IdService } from '@features/runtime/backend/services/IdService.js';
 import type { MfmService } from '@features/markup/backend/services/MfmService.js';
-import { toArray } from '@features/runtime/backend/data/array.js';
+import { toArray, toSingle } from '@features/runtime/backend/data/array.js';
 import type { GlobalEventService } from '@features/runtime/backend/services/GlobalEventService.js';
 import type { FederatedInstanceService } from './FederatedInstanceService.js';
 import type { FetchInstanceMetadataService } from './FetchInstanceMetadataService.js';
 import { MiUserProfile } from '@features/users/backend/models/UserProfile.js';
-import { MiUserPublickey } from '../models/UserPublickey.js';
 import type { UsersChart } from '@features/statistics/backend/charts/users.js';
 import type { InstanceChart } from '@features/statistics/backend/charts/instance.js';
 import type { HashtagService } from '@features/discovery/backend/services/HashtagService.js';
@@ -37,8 +41,10 @@ import { bindThis } from '@features/runtime/backend/decorators.js';
 import { RoleService } from '@features/roles/backend/services/RoleService.js';
 import { DriveFileEntityService } from '@features/drive/backend/serializers/DriveFileEntityService.js';
 import type { AccountMoveService } from '@features/users/backend/services/AccountMoveService.js';
+import type { UserSuspendService } from '@features/moderation/backend/services/UserSuspendService.js';
 import { checkHttps } from '../utility/check-https.js';
-import { getApId, getApType, getOneApHrefNullable, isActor, isCollection, isCollectionOrOrderedCollection, isPropertyValue } from '../protocol/type.js';
+import { REMOTE_USER_CACHE_TTL, REMOTE_USER_MOVE_COOLDOWN } from '@features/federation/backend/constants.js';
+import { getApId, getApType, getOneApHrefNullable, isActor, isCollection, isCollectionOrOrderedCollection, isEmoji, isPropertyValue } from '../protocol/type.js';
 import { extractApHashtags } from '../protocol/models/tag.js';
 import type { OnModuleInit } from '@nestjs/common';
 import type { ApNoteService } from './ApNoteService.js';
@@ -47,10 +53,15 @@ import type { ApResolverService, Resolver } from './ApResolverService.js';
 import type { ApLoggerService } from './ApLoggerService.js';
 
 import type { ApImageService } from './ApImageService.js';
-import type { IActor, ICollection, IObject, IOrderedCollection } from '../protocol/type.js';
+import type { IActor, IObject, ICollection, IOrderedCollection } from '../protocol/type.js';
+
+import { extractActorPublicKeys, storeActorPublicKeys } from '@features/federation/backend/protocol/misc/actor-public-keys.js';
 
 const nameLength = 128;
 const summaryLength = 2048;
+const maxPublicKeys = 16;
+const MAX_REMOTE_PROFILE_FIELDS = 16;
+const MAX_REMOTE_PROFILE_FIELD_VALUE_HTML_LENGTH = 8192;
 
 type Field = Record<'name' | 'value', string>;
 
@@ -74,7 +85,9 @@ export class ApPersonService implements OnModuleInit {
 	private instanceChart: InstanceChart;
 	private apLoggerService: ApLoggerService;
 	private accountMoveService: AccountMoveService;
+	private userSuspendService: UserSuspendService;
 	private logger: Logger;
+	private httpRequestService: HttpRequestService;
 
 	constructor(
 		private moduleRef: ModuleRef,
@@ -126,7 +139,9 @@ export class ApPersonService implements OnModuleInit {
 		this.instanceChart = this.moduleRef.get('InstanceChart');
 		this.apLoggerService = this.moduleRef.get('ApLoggerService');
 		this.accountMoveService = this.moduleRef.get('AccountMoveService');
+		this.userSuspendService = this.moduleRef.get('UserSuspendService');
 		this.logger = this.apLoggerService.logger;
+		this.httpRequestService = this.moduleRef.get('HttpRequestService');
 	}
 
 	/**
@@ -209,13 +224,20 @@ export class ApPersonService implements OnModuleInit {
 		}
 
 		if (x.publicKey) {
-			if (typeof x.publicKey.id !== 'string') {
-				throw new Error('invalid Actor: publicKey.id is not a string');
+			const publicKeys = Array.isArray(x.publicKey) ? x.publicKey : [x.publicKey];
+			if (publicKeys.length > maxPublicKeys) {
+				throw new Error('invalid Actor: too many publicKey entries');
 			}
 
-			const publicKeyIdHost = this.utilityService.punyHost(x.publicKey.id);
-			if (publicKeyIdHost !== expectHost) {
-				throw new Error('invalid Actor: publicKey.id has different host');
+			for (const publicKey of publicKeys) {
+				if (typeof publicKey.id !== 'string') {
+					throw new Error('invalid Actor: publicKey.id is not a string');
+				}
+
+				const publicKeyIdHost = this.utilityService.punyHost(publicKey.id);
+				if (publicKeyIdHost !== expectHost) {
+					throw new Error('invalid Actor: publicKey.id has different host');
+				}
 			}
 		}
 
@@ -252,7 +274,35 @@ export class ApPersonService implements OnModuleInit {
 		return null;
 	}
 
-	private async resolveAvatarAndBanner(user: MiRemoteUser, icon: any, image: any): Promise<Partial<Pick<MiRemoteUser, 'avatarId' | 'bannerId' | 'avatarUrl' | 'bannerUrl' | 'avatarBlurhash' | 'bannerBlurhash'>>> {
+	/**
+	 * uriからUser(Person)をフェッチします。
+	 *
+	 * Misskeyに対象のPersonが登録されていればそれを返し、登録がなければnullを返します。
+	 * また、TTLが0でない場合、TTLを過ぎていた場合はupdatePersonを実行します。
+	 */
+	@bindThis
+	async fetchPersonWithRenewal(uri: string, TTL = REMOTE_USER_CACHE_TTL, throwOnRefreshError = false): Promise<MiLocalUser | MiRemoteUser | null> {
+		const exist = await this.fetchPerson(uri);
+		if (exist == null) return null;
+
+		if (this.userEntityService.isRemoteUser(exist)) {
+			if (TTL === 0 || exist.lastFetchedAt == null || Date.now() - exist.lastFetchedAt.getTime() > TTL) {
+				this.logger.debug('fetchPersonWithRenewal: renew', { uri, TTL, lastFetchedAt: exist.lastFetchedAt });
+				try {
+					await this.updatePerson(exist.uri);
+					return await this.fetchPerson(uri);
+				} catch (err) {
+					this.logger.error('error occurred while renewing user', { err });
+					if (throwOnRefreshError) throw err;
+				}
+			}
+			this.logger.debug('fetchPersonWithRenewal: use cache', { uri, TTL, lastFetchedAt: exist.lastFetchedAt });
+		}
+
+		return exist;
+	}
+
+	private async resolveAvatarAndBanner(user: MiRemoteUser, icon: any, image: any): Promise<Partial<Pick<MiRemoteUser, 'avatarId' | 'bannerId' | 'avatarUrl' | 'bannerUrl' | 'avatarBlurhash' | 'bannerBlurhash' | 'avatarDecorations'>>> {
 		if (user == null) throw new Error('failed to create user: user is null');
 
 		const [avatar, banner] = await Promise.all([icon, image].map(img => {
@@ -271,10 +321,12 @@ export class ApPersonService implements OnModuleInit {
 			return this.apImageService.resolveImage(user, img).catch(() => null);
 		}));
 
-		if (((avatar != null && avatar.id != null) || (banner != null && banner.id != null))
-				&& !(await this.roleService.getUserPolicies(user.id)).canUpdateBioMedia) {
+		const canUpdateBioMedia = (await this.roleService.getUserPolicies(user.id)).canUpdateBioMedia;
+		if (((avatar != null && avatar.id != null) || (banner != null && banner.id != null)) && !canUpdateBioMedia) {
 			return {};
 		}
+
+		const avatarDecorations = canUpdateBioMedia ? await this.resolveAvatarDecorations(user) : undefined;
 
 		/*
 			we don't want to return nulls on errors! if the database fields
@@ -284,6 +336,7 @@ export class ApPersonService implements OnModuleInit {
 			returns the special {id:null}&c value, and we return those
 		*/
 		return {
+			...(avatarDecorations === undefined ? {} : { avatarDecorations }),
 			...( avatar ? {
 				avatarId: avatar.id,
 				avatarUrl: avatar.url ? this.driveFileEntityService.getPublicUrl(avatar, 'avatar') : null,
@@ -295,6 +348,17 @@ export class ApPersonService implements OnModuleInit {
 				bannerBlurhash: banner.blurhash,
 			} : {}),
 		};
+	}
+
+	private async resolveAvatarDecorations(user: MiRemoteUser): Promise<MiUser['avatarDecorations'] | undefined> {
+		try {
+			const instance = await this.federatedInstanceService.fetch(user.host);
+			// A first contact may not have NodeInfo yet. Other software simply has no side channel.
+			if (instance?.softwareName != null && !['misskey', 'cherrypick', 'sharkey', 'misskey-tempura'].includes(instance.softwareName.toLowerCase())) return;
+			return await fetchRemoteAvatarDecorations(user, this.httpRequestService, host => this.utilityService.isFederationAllowedHost(host));
+		} catch {
+			return;
+		}
 	}
 
 	/**
@@ -316,12 +380,13 @@ export class ApPersonService implements OnModuleInit {
 		if (object.id == null) throw new Error('invalid object.id: ' + object.id);
 
 		const person = this.validateActor(object, uri);
+		const publicKeys = extractActorPublicKeys(person, value => this.utilityService.punyHost(value));
 
 		this.logger.info(`Creating the Person: ${person.id}`);
 
 		const fields = this.analyzeAttachments(person.attachment ?? []);
 
-		const tags = extractApHashtags(person.tag).map(normalizeForSearch).splice(0, 32);
+		const tags = extractApHashtags(person.tag).splice(0, 32).map(normalizeTag);
 
 		const isBot = getApType(object) === 'Service' || getApType(object) === 'Application';
 
@@ -333,7 +398,7 @@ export class ApPersonService implements OnModuleInit {
 				.then(isPublic => isPublic ? 'public' : 'private')
 				.catch(err => {
 					if (!(err instanceof StatusError) || err.isRetryable) {
-						this.logger.error('error occurred while fetching following/followers collection', { stack: err });
+						this.logger.error('Create the Person: error occurred while fetching following/followers collection', { stack: err });
 					}
 					return 'private';
 				}),
@@ -356,10 +421,10 @@ export class ApPersonService implements OnModuleInit {
 		let user: MiRemoteUser | null = null;
 
 		//#region カスタム絵文字取得
-		const emojis = await this.apNoteService.extractEmojis(person.tag ?? [], host)
+		const emojis = await this.apNoteService.extractEmojis(this.limitEmojiTags(person.tag), host)
 			.then(_emojis => _emojis.map(emoji => emoji.name))
 			.catch(err => {
-				this.logger.error('error occurred while fetching user emojis', { stack: err });
+				this.logger.error('Create the Person: error occurred while fetching user emojis', { stack: err });
 				return [];
 			});
 		//#endregion
@@ -389,10 +454,11 @@ export class ApPersonService implements OnModuleInit {
 					tags,
 					isBot,
 					isCat: (person as any).isCat === true,
-					requireSigninToViewContents: (person as any).requireSigninToViewContents === true,
-					makeNotesFollowersOnlyBefore: (person as any).makeNotesFollowersOnlyBefore ?? null,
-					makeNotesHiddenBefore: (person as any).makeNotesHiddenBefore ?? null,
+					requireSigninToViewContents: person._misskey_requireSigninToViewContents === true,
+					makeNotesFollowersOnlyBefore: person._misskey_makeNotesFollowersOnlyBefore ?? null,
+					makeNotesHiddenBefore: person._misskey_makeNotesHiddenBefore ?? null,
 					emojis,
+					isRemoteSuspended: person.suspended === true,
 				})) as MiRemoteUser;
 
 				let _description: string | null = null;
@@ -400,7 +466,7 @@ export class ApPersonService implements OnModuleInit {
 				if (person._misskey_summary) {
 					_description = truncate(person._misskey_summary, summaryLength);
 				} else if (person.summary) {
-					_description = this.apMfmService.htmlToMfm(truncate(person.summary, summaryLength), person.tag);
+					_description = this.apMfmService.htmlToMfm(truncate(person.summary, summaryLength), { tag: person.tag });
 				}
 
 				await transactionalEntityManager.save(new MiUserProfile({
@@ -416,12 +482,8 @@ export class ApPersonService implements OnModuleInit {
 					userHost: host,
 				}));
 
-				if (person.publicKey) {
-					await transactionalEntityManager.save(new MiUserPublickey({
-						userId: user.id,
-						keyId: person.publicKey.id,
-						keyPem: person.publicKey.publicKeyPem,
-					}));
+				if (publicKeys != null) {
+					await storeActorPublicKeys(transactionalEntityManager, user.id, publicKeys);
 				}
 			});
 		} catch (e) {
@@ -429,7 +491,10 @@ export class ApPersonService implements OnModuleInit {
 			if (isDuplicateKeyValueError(e)) {
 				// /users/@a => /users/:id のように入力がaliasなときにエラーになることがあるのを対応
 				const u = await this.usersRepository.findOneBy({ uri: person.id });
-				if (u == null) throw new Error('already registered');
+				if (u == null) {
+					this.logger.error('Create the Person: duplicate key error', { stack: e });
+					throw new Error('already registered');
+				}
 
 				user = u as MiRemoteUser;
 			} else {
@@ -505,11 +570,12 @@ export class ApPersonService implements OnModuleInit {
 		const object = hint ?? await resolver.resolve(uri);
 
 		const person = this.validateActor(object, uri);
+		const publicKeys = extractActorPublicKeys(person, value => this.utilityService.punyHost(value));
 
 		this.logger.info(`Updating the Person: ${person.id}`);
 
 		// カスタム絵文字取得
-		const emojis = await this.apNoteService.extractEmojis(person.tag ?? [], exist.host).catch(e => {
+		const emojis = await this.apNoteService.extractEmojis(this.limitEmojiTags(person.tag), exist.host).catch(e => {
 			this.logger.info(`extractEmojis: ${e}`);
 			return [];
 		});
@@ -518,7 +584,7 @@ export class ApPersonService implements OnModuleInit {
 
 		const fields = this.analyzeAttachments(person.attachment ?? []);
 
-		const tags = extractApHashtags(person.tag).map(normalizeForSearch).splice(0, 32);
+		const tags = extractApHashtags(person.tag).splice(0, 32).map(normalizeTag);
 
 		const [followingVisibility, followersVisibility] = await Promise.all(
 			[
@@ -566,6 +632,9 @@ export class ApPersonService implements OnModuleInit {
 			tags,
 			isBot: getApType(object) === 'Service' || getApType(object) === 'Application',
 			isCat: (person as any).isCat === true,
+			requireSigninToViewContents: person._misskey_requireSigninToViewContents === true,
+			makeNotesFollowersOnlyBefore: person._misskey_makeNotesFollowersOnlyBefore ?? null,
+			makeNotesHiddenBefore: person._misskey_makeNotesHiddenBefore ?? null,
 			isLocked: person.manuallyApprovesFollowers,
 			movedToUri: person.movedTo ?? null,
 			alsoKnownAs: person.alsoKnownAs ? toArray(person.alsoKnownAs) : null,
@@ -598,11 +667,18 @@ export class ApPersonService implements OnModuleInit {
 			return 'skip';
 		}
 
-		if (person.publicKey) {
-			await this.userPublickeysRepository.update({ userId: exist.id }, {
-				keyId: person.publicKey.id,
-				keyPem: person.publicKey.publicKeyPem,
-			});
+		if (person.suspended === true) {
+			this.logger.info(`Remote User Suspended: acct=${exist.username}@${exist.host} id=${exist.id} uri=${exist.uri}`);
+			await this.userSuspendService.suspendFromRemote({ id: exist.id, host: exist.host });
+		}
+		if (person.suspended === false) {
+			this.logger.info(`Remote User Unsuspended: acct=${exist.username}@${exist.host} id=${exist.id} uri=${exist.uri}`);
+			await this.userSuspendService.unsuspendFromRemote({ id: exist.id, host: exist.host });
+		}
+
+		if (publicKeys != null) {
+			// Commit the complete key refresh before publishing remoteUserUpdated below.
+			await this.db.transaction(manager => storeActorPublicKeys(manager, exist.id, publicKeys));
 		}
 
 		let _description: string | null = null;
@@ -610,7 +686,7 @@ export class ApPersonService implements OnModuleInit {
 		if (person._misskey_summary) {
 			_description = truncate(person._misskey_summary, summaryLength);
 		} else if (person.summary) {
-			_description = this.apMfmService.htmlToMfm(truncate(person.summary, summaryLength), person.tag);
+			_description = this.apMfmService.htmlToMfm(truncate(person.summary, summaryLength), { tag: person.tag });
 		}
 
 		await this.userProfilesRepository.update({ userId: exist.id }, {
@@ -637,7 +713,11 @@ export class ApPersonService implements OnModuleInit {
 
 		await this.updateFeatured(exist.id, resolver).catch(err => this.logger.error(err));
 
-		const updated = { ...exist, ...updates };
+		const current = await this.usersRepository.findOneByOrFail({ id: exist.id });
+		if (!this.userEntityService.isRemoteUser(current)) return 'skip';
+		// Keep the suspension state written above, but decide Move from this job's own Actor snapshot like upstream,
+		// so a concurrent update from a stale Actor fetch cannot drop the movedTo that this job applied.
+		const updated: MiRemoteUser = { ...current, ...updates };
 
 		this.cacheService.uriPersonCache.set(uri, updated);
 
@@ -647,7 +727,7 @@ export class ApPersonService implements OnModuleInit {
 			exist.movedAt == null ||
 			// 以前のmovingから14日以上経過した場合のみ移行処理を許可
 			// （Mastodonのクールダウン期間は30日だが若干緩めに設定しておく）
-			exist.movedAt.getTime() + 1000 * 60 * 60 * 24 * 14 < updated.movedAt.getTime()
+			exist.movedAt.getTime() + REMOTE_USER_MOVE_COOLDOWN < updated.movedAt.getTime()
 		)) {
 			this.logger.info(`Start to process Move of @${updated.username}@${updated.host} (${uri})`);
 			return this.processRemoteMove(updated, movePreventUris)
@@ -670,9 +750,9 @@ export class ApPersonService implements OnModuleInit {
 	 * リモートサーバーからフェッチしてMisskeyに登録しそれを返します。
 	 */
 	@bindThis
-	public async resolvePerson(uri: string, resolver?: Resolver): Promise<MiLocalUser | MiRemoteUser> {
+	public async resolvePerson(uri: string, resolver?: Resolver, withRenewal = false): Promise<MiLocalUser | MiRemoteUser> {
 		//#region このサーバーに既に登録されていたらそれを返す
-		const exist = await this.fetchPerson(uri);
+		const exist = withRenewal ? await this.fetchPersonWithRenewal(uri) : await this.fetchPerson(uri);
 		if (exist) return exist;
 		//#endregion
 
@@ -688,15 +768,35 @@ export class ApPersonService implements OnModuleInit {
 		const fields: Field[] = [];
 
 		if (Array.isArray(attachments)) {
-			for (const attachment of attachments.filter(isPropertyValue)) {
+			for (const attachment of attachments) {
+				if (fields.length === MAX_REMOTE_PROFILE_FIELDS) break;
+				if (!isPropertyValue(attachment)) continue;
 				fields.push({
-					name: attachment.name,
-					value: this.mfmService.fromHtml(attachment.value),
+					name: sliceCodePoints(attachment.name, FIELD_NAME_MAX_LENGTH),
+					value: sliceCodePoints(this.mfmService.fromHtml(sliceCodeUnits(attachment.value, MAX_REMOTE_PROFILE_FIELD_VALUE_HTML_LENGTH)), FIELD_VALUE_MAX_LENGTH),
 				});
 			}
 		}
 
 		return fields;
+	}
+
+	@bindThis
+	private limitEmojiTags(tags: IObject | IObject[] | undefined): IObject[] {
+		const names = new Set<string>();
+		const result: IObject[] = [];
+		for (const tag of toArray(tags)) {
+			if (result.length >= MAX_USER_EMOJIS) break;
+			// extractEmojis と同じ検査を通るものだけを対象にする
+			if (getApType(tag) !== 'Emoji' || tag.icon == null || !isEmoji(tag) || typeof tag.name !== 'string') continue;
+			const url = toSingle(tag.icon)?.url;
+			if (typeof url !== 'string' || !checkHttps(url)) continue;
+			const name = tag.name.replaceAll(':', '');
+			if (names.has(name)) continue;
+			names.add(name);
+			result.push(tag);
+		}
+		return result;
 	}
 
 	@bindThis
@@ -758,8 +858,8 @@ export class ApPersonService implements OnModuleInit {
 		let dst = await this.fetchPerson(src.movedToUri);
 
 		if (dst && this.userEntityService.isLocalUser(dst)) {
-			// targetがローカルユーザーだった場合データベースから引っ張ってくる
-			dst = await this.usersRepository.findOneByOrFail({ uri: src.movedToUri }) as MiLocalUser;
+			// ローカルユーザーの uri は null なので、ID で最新の移行設定を取得する
+			dst = await this.usersRepository.findOneByOrFail({ id: dst.id }) as MiLocalUser;
 		} else if (dst) {
 			if (movePreventUris.includes(src.movedToUri)) return 'skip: circular move';
 
@@ -777,8 +877,9 @@ export class ApPersonService implements OnModuleInit {
 			dst = await this.resolvePerson(src.movedToUri);
 		}
 
-		if (dst.movedToUri === dst.uri) return 'skip: movedTo itself (dst)'; // ？？？
-		if (src.movedToUri !== dst.uri) return 'skip: missmatch uri'; // ？？？
+		const dstUri = this.userEntityService.getUserUri(dst);
+		if (dst.movedToUri === dstUri) return 'skip: movedTo itself (dst)'; // ？？？
+		if (src.movedToUri !== dstUri) return 'skip: missmatch uri'; // ？？？
 		if (dst.movedToUri === src.uri) return 'skip: dst.movedToUri === src.uri';
 		if (!dst.alsoKnownAs || dst.alsoKnownAs.length === 0) {
 			return 'skip: dst.alsoKnownAs is empty';

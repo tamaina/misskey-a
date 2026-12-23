@@ -9,7 +9,6 @@ import { fileURLToPath } from 'node:url';
 import { Inject, Injectable, OnApplicationShutdown } from '@nestjs/common';
 import Fastify, { type FastifyInstance } from 'fastify';
 import fastifyStatic from '@fastify/static';
-import fastifyRawBody from 'fastify-raw-body';
 import { IsNull } from 'typeorm';
 import { GlobalEventService } from '@features/runtime/backend/services/GlobalEventService.js';
 import type { Config } from '@/config.js';
@@ -32,6 +31,8 @@ import { HealthServerService } from '@features/operations/backend/http/HealthSer
 import { ClientServerService } from '@features/web/backend/http/ClientServerService.js';
 import { OpenApiServerService } from '@features/api/backend/transport/openapi/OpenApiServerService.js';
 import { OAuth2ProviderService } from '@features/auth/backend/oauth/OAuth2ProviderService.js';
+import { McpApiService } from '@features/mcp/backend/McpApiService.js';
+import { registerMcpServer } from '@features/mcp/backend/server.js';
 import { registerHttpAccessLog } from '@features/runtime/backend/http/http-access-log.js';
 
 const _dirname = fileURLToPath(new URL('.', import.meta.url));
@@ -71,6 +72,7 @@ export class ServerService implements OnApplicationShutdown {
 		private globalEventService: GlobalEventService,
 		private loggerService: LoggerService,
 		private oauth2ProviderService: OAuth2ProviderService,
+		private mcpApiService: McpApiService,
 	) {
 		this.logger = this.loggerService.getLogger('server', 'gray');
 	}
@@ -101,13 +103,6 @@ export class ServerService implements OnApplicationShutdown {
 				done();
 			});
 		}
-
-		// Register raw-body parser for ActivityPub HTTP signature validation.
-		await fastify.register(fastifyRawBody, {
-			global: false,
-			encoding: null,
-			runFirst: true,
-		});
 
 		// Register non-serving static server so that the child services can use reply.sendFile.
 		// `root` here is just a placeholder and each call must use its own `rootPath`.
@@ -153,6 +148,7 @@ export class ServerService implements OnApplicationShutdown {
 			});
 		}
 
+		fastify.register(app => registerMcpServer(app, this.mcpApiService, this.config));
 		fastify.register(this.apiServerService.createServer, { prefix: '/api' });
 		fastify.register(this.openApiServerService.createServer);
 		fastify.register(this.fileServerService.createServer);
@@ -228,6 +224,7 @@ export class ServerService implements OnApplicationShutdown {
 					usernameLower: username.toLowerCase(),
 					host: (host == null) || (host === this.config.host) ? IsNull() : host,
 					isSuspended: false,
+					isRemoteSuspended: false,
 				},
 			});
 
@@ -245,7 +242,7 @@ export class ServerService implements OnApplicationShutdown {
 			reply.header('Cache-Control', 'public, max-age=86400');
 
 			if (this.meta.enableIdenticonGeneration) {
-				return await genIdenticon(request.params.x);
+				return genIdenticon(request.params.x);
 			} else {
 				return reply.redirect('/static-assets/avatar.png');
 			}

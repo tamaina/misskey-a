@@ -3,6 +3,8 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 
+import { UserWebhookService } from '@features/integrations/backend/services/UserWebhookService.js';
+import { notificationEventName } from '@features/integrations/backend/webhook-events.schema.js';
 import { setTimeout } from 'node:timers/promises';
 import * as Redis from 'ioredis';
 import { Inject, Injectable, OnApplicationShutdown } from '@nestjs/common';
@@ -11,6 +13,11 @@ import { ReplyError } from 'ioredis';
 import { DI } from '@/di-symbols.js';
 import type { UsersRepository } from '@features/persistence/backend/repositories/models.js';
 import type { MiUser } from '@features/users/backend/models/User.js';
+import type { MiNote } from '@features/notes/backend/models/Note.js';
+import { NoteEntityService } from '@features/notes/backend/serializers/NoteEntityService.js';
+import { isQuote, isRenote } from '@features/notes/backend/utility/is-renote.js';
+import { shouldHideNoteByTime } from '@features/notes/backend/utility/should-hide-note-by-time.js';
+import { checkWordMute } from '@features/relationships/backend/utility/check-word-mute.js';
 import type { MiNotification } from '../models/Notification.js';
 import { bindThis } from '@features/runtime/backend/decorators.js';
 import { GlobalEventService } from '@features/runtime/backend/services/GlobalEventService.js';
@@ -23,6 +30,8 @@ import { UserListService } from '@features/relationships/backend/services/UserLi
 import { FilterUnionByProperty, groupedNotificationTypes, obsoleteNotificationTypes } from '@features/runtime/backend/types.js';
 import { trackPromise } from '@features/runtime/backend/async/promise-tracker.js';
 // import { escapeHtml } from '@/misc/escape-html.js';
+
+const hardWordMuteTargetNotificationTypes = new Set<MiNotification['type']>(['reply', 'mention', 'quote', 'note', 'pollEnded']);
 
 @Injectable()
 export class NotificationService implements OnApplicationShutdown {
@@ -44,6 +53,8 @@ export class NotificationService implements OnApplicationShutdown {
 		private pushNotificationService: PushNotificationService,
 		private cacheService: CacheService,
 		private userListService: UserListService,
+		private webhookService: UserWebhookService,
+		private noteEntityService: NoteEntityService,
 	) {
 	}
 
@@ -82,9 +93,10 @@ export class NotificationService implements OnApplicationShutdown {
 		type: T,
 		data: Omit<FilterUnionByProperty<MiNotification, 'type', T>, 'type' | 'id' | 'createdAt' | 'notifierId'>,
 		notifierId?: MiUser['id'] | null,
+		note?: MiNote | null,
 	) {
 		trackPromise(
-			this.#createNotificationInternal(notifieeId, type, data, notifierId),
+			this.#createNotificationInternal(notifieeId, type, data, notifierId, note),
 		);
 	}
 
@@ -93,6 +105,7 @@ export class NotificationService implements OnApplicationShutdown {
 		type: T,
 		data: Omit<FilterUnionByProperty<MiNotification, 'type', T>, 'type' | 'id' | 'createdAt' | 'notifierId'>,
 		notifierId?: MiUser['id'] | null,
+		note?: MiNote | null,
 	): Promise<MiNotification | null> {
 		const profile = await this.cacheService.userProfileCache.fetch(notifieeId);
 
@@ -147,6 +160,9 @@ export class NotificationService implements OnApplicationShutdown {
 			}
 		}
 
+		if (note != null && hardWordMuteTargetNotificationTypes.has(type) && profile.hardMutedWords?.length &&
+			await this.isNoteHardMuted(note, notifieeId, profile.hardMutedWords)) return null;
+
 		const createdAt = new Date();
 		let notification: FilterUnionByProperty<MiNotification, 'type', T>;
 		let redisId: string;
@@ -182,13 +198,33 @@ export class NotificationService implements OnApplicationShutdown {
 
 		if (packed == null) return null;
 
+		// Enqueue immediately after successful packing, before the unread delay.
+		switch (packed.type) {
+			case 'mention':
+			case 'reply':
+			case 'renote':
+				await this.webhookService.enqueueUserWebhook(notifieeId, packed.type, { note: packed.note }, packed);
+				break;
+			case 'follow':
+				await this.webhookService.enqueueUserWebhook(notifieeId, 'followed', { user: packed.user }, packed);
+				break;
+			case 'reaction':
+				await this.webhookService.enqueueUserWebhook(notifieeId, 'reaction', { note: packed.note, reaction: packed.reaction, user: packed.user }, packed);
+				break;
+			case 'reaction:grouped':
+			case 'renote:grouped':
+				return null;
+			default:
+				await this.webhookService.enqueueUserWebhook(notifieeId, notificationEventName(packed.type), { notification: packed }, packed);
+		}
+
 		// Publish notification event
 		this.globalEventService.publishMainStream(notifieeId, 'notification', packed);
 
 		// 2秒経っても(今回作成した)通知が既読にならなかったら「未読の通知がありますよ」イベントを発行する
 		// テスト通知の場合は即時発行
 		const interval = notification.type === 'test' ? 0 : 2000;
-		setTimeout(interval, 'unread notification', { signal: this.#shutdownController.signal }).then(async () => {
+		await setTimeout(interval, 'unread notification', { signal: this.#shutdownController.signal }).then(async () => {
 			const latestReadNotificationId = await this.redisClient.get(`latestReadNotification:${notifieeId}`);
 			if (latestReadNotificationId && (latestReadNotificationId >= redisId)) return;
 
@@ -200,6 +236,47 @@ export class NotificationService implements OnApplicationShutdown {
 		}, () => { /* aborted, ignore it */ });
 
 		return notification;
+	}
+
+	@bindThis
+	private async isNoteHardMuted(
+		note: MiNote,
+		notifieeId: MiUser['id'],
+		hardMutedWords: (string[] | string)[],
+	): Promise<boolean> {
+		const appearNote = isRenote(note) && !isQuote(note) && note.renote != null ? note.renote : note;
+
+		// 自分のノートに関する通知 (自分の投票の終了など) はミュートしない
+		if (appearNote.userId === notifieeId) return false;
+
+		const notesToCheck = [appearNote, appearNote.reply, appearNote.renote].filter((x): x is MiNote => x != null);
+		for (const n of notesToCheck) {
+			if (!await checkWordMute(n, { id: notifieeId }, hardMutedWords)) continue;
+
+			// 受信者が閲覧できないノートの内容で通知の有無が変わらないようにする
+			if (await this.isNoteContentVisibleFor(n, notifieeId)) return true;
+		}
+
+		return false;
+	}
+
+	/**
+	 * ノートの本文を閲覧できるか (NoteEntityService.pack での時間経過による非表示・フォロワー限定化も考慮する)
+	 */
+	@bindThis
+	private async isNoteContentVisibleFor(note: MiNote, userId: MiUser['id']): Promise<boolean> {
+		if (note.userId === userId) return true;
+
+		const author = await this.cacheService.findUserById(note.userId);
+		const createdAt = this.idService.parse(note.id).date;
+
+		if (shouldHideNoteByTime(author.makeNotesHiddenBefore, createdAt)) return false;
+
+		const visibility = (note.visibility === 'public' || note.visibility === 'home') && shouldHideNoteByTime(author.makeNotesFollowersOnlyBefore, createdAt)
+			? 'followers'
+			: note.visibility;
+
+		return await this.noteEntityService.isVisibleForMe({ ...note, visibility }, userId);
 	}
 
 	// TODO
@@ -251,6 +328,16 @@ export class NotificationService implements OnApplicationShutdown {
 		const { date, additional } = this.idService.parseFull(id);
 		// Redis Stream sequenceはunit64制約があるため、収まらない場合は下位64bitを取る
 		return date.toString() + '-' + BigInt.asUintN(64, additional).toString();
+	}
+
+	/** Read an exact occurrence from the recipient's notification timeline. */
+	@bindThis
+	public async getNotification(userId: MiUser['id'], id: string): Promise<MiNotification | null> {
+		let streamId: string;
+		try { streamId = this.toXListId(id); } catch { return null; }
+		const entries = await this.redisClient.xrange(`notificationTimeline:${userId}`, streamId, streamId);
+		const notification = entries.length > 0 ? JSON.parse(entries[0][1][1]) as MiNotification : null;
+		return notification?.id === id ? notification : null;
 	}
 
 	@bindThis

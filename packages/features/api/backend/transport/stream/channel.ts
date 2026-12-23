@@ -9,7 +9,7 @@ import { isUserRelated } from '@features/relationships/backend/utility/is-user-r
 import { isQuotePacked, isRenotePacked } from '@features/notes/backend/utility/is-renote.js';
 import { isChannelRelated } from '@features/channels/backend/utility/is-channel-related.js';
 import type { Awaitable } from '@features/runtime/backend/types.js';
-import type { Packed } from '@features/index/contract/packed.js';
+import type { Packed } from '@features/index/backend/packed.schema.js';
 import type { JsonObject, JsonValue } from '@features/runtime/backend/formatting/json-value.js';
 import type { Connection } from './Connection.js';
 
@@ -23,6 +23,7 @@ export default abstract class Channel {
 	public abstract readonly chName: string;
 	public static readonly shouldShare: boolean;
 	public static readonly requireCredential: boolean;
+	public static readonly requireModerator: boolean = false;
 	public static readonly kind: string | null;
 
 	protected get user() {
@@ -107,7 +108,7 @@ export default abstract class Channel {
 	 */
 	protected isNoteMutedOrBlocked(note: Packed<'Note'>): boolean {
 		// 流れてきたNoteがインスタンスミュートしたインスタンスが関わる
-		if (isInstanceMuted(note, new Set<string>(this.userProfile?.mutedInstances ?? []))) return true;
+		if (isInstanceMuted(note, this.userMutedInstances)) return true;
 
 		// 流れてきたNoteがミュートしているユーザーが関わる
 		if (isUserRelated(note, this.userIdsWhoMeMuting)) return true;
@@ -135,11 +136,7 @@ export default abstract class Channel {
 		const type = payload === undefined ? (typeOrPayload as { type: string, body: JsonValue }).type : (typeOrPayload as string);
 		const body = payload === undefined ? (typeOrPayload as { type: string, body: JsonValue }).body : payload;
 
-		this.connection.sendMessageToWs('channel', {
-			id: this.id,
-			type: type,
-			body: body,
-		});
+		this.connection.sendChannelMessage(this.id, type, body);
 	}
 
 	/**
@@ -165,6 +162,7 @@ export interface ChannelConstructor<T extends boolean> {
 	new(...args: any[]): Channel;
 	shouldShare: boolean;
 	requireCredential: T;
+	requireModerator: boolean;
 	kind: T extends true ? string : string | null | undefined;
 }
 

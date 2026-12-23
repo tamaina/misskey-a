@@ -4,15 +4,8 @@
  */
 
 import { Inject, Injectable } from '@nestjs/common';
-import { DI } from '@/di-symbols.js';
 import { bindThis } from '@features/runtime/backend/decorators.js';
-import type { MiUser } from '@features/users/backend/models/User.js';
-import type { MiNote } from '@features/notes/backend/models/Note.js';
-import type { MiMeta } from '@features/instance/backend/models/Meta.js';
-import { Packed } from '@features/index/contract/packed.js';
-import type { NotesRepository } from '@features/persistence/backend/repositories/models.js';
 import { NoteEntityService } from '@features/notes/backend/serializers/NoteEntityService.js';
-import { FanoutTimelineName, FanoutTimelineService } from './FanoutTimelineService.js';
 import { UtilityService } from '@features/federation/backend/services/UtilityService.js';
 import { isUserRelated } from '@features/relationships/backend/utility/is-user-related.js';
 import { isQuote, isRenote } from '@features/notes/backend/utility/is-renote.js';
@@ -21,6 +14,13 @@ import { isReply } from '@features/notes/backend/utility/is-reply.js';
 import { isInstanceMuted } from '@features/relationships/backend/utility/is-instance-muted.js';
 import { ChannelMutingService } from '@features/channels/backend/services/ChannelMutingService.js';
 import { isChannelRelated } from '@features/channels/backend/utility/is-channel-related.js';
+import { DI } from '@/di-symbols.js';
+import { FanoutTimelineName, FanoutTimelineService } from './FanoutTimelineService.js';
+import type { NotesRepository } from '@features/persistence/backend/repositories/models.js';
+import type { PackedNote } from "@features/notes/backend/note.schema.js";
+import type { MiMeta } from '@features/instance/backend/models/Meta.js';
+import type { MiNote } from '@features/notes/backend/models/Note.js';
+import type { MiUser } from '@features/users/backend/models/User.js';
 
 type NoteFilter = (note: MiNote) => boolean;
 
@@ -63,7 +63,7 @@ export class FanoutTimelineEndpointService {
 	}
 
 	@bindThis
-	async timeline(ps: TimelineOptions): Promise<Packed<'Note'>[]> {
+	async timeline(ps: TimelineOptions): Promise<PackedNote[]> {
 		return await this.noteEntityService.packMany(await this.getMiNotes(ps), ps.me);
 	}
 
@@ -82,7 +82,20 @@ export class FanoutTimelineEndpointService {
 
 		let noteIds = redisResultIds.slice(0, ps.limit);
 		const oldestNoteId = ascending ? redisResultIds[0] : redisResultIds[redisResultIds.length - 1];
-		const shouldFallbackToDb = noteIds.length === 0 || ps.sinceId != null && ps.sinceId < oldestNoteId;
+
+		// 複数のredisタイムラインをマージする場合、どれか一つのキャッシュが尽きていると、
+		// そのタイムラインにしか含まれないノートが欠落する（例: 返信だけのタイムラインが残って
+		// リプライだけが返る）。カーソルがキャッシュの端を越えていたらDBにフォールバックする。
+		// タイムラインが1つだけなら、端を越えた時点で noteIds が空になり既存の条件でフォールバックする。
+		const redisEnds = ps.redisTimelines.length > 1 && noteIds.length !== 0
+			? await this.fanoutTimelineService.getEnds(ps.redisTimelines)
+			: [];
+		const { sinceId, untilId } = ps;
+		const redisCoverageExhausted = ascending
+			? sinceId != null && redisEnds.some(({ newest }) => newest != null && newest <= sinceId)
+			: untilId != null && redisEnds.some(({ oldest }) => oldest != null && oldest >= untilId);
+
+		const shouldFallbackToDb = noteIds.length === 0 || redisCoverageExhausted || (ps.sinceId != null && ps.sinceId < oldestNoteId);
 
 		if (!shouldFallbackToDb) {
 			let filter = ps.noteFilter ?? (_note => true) as NoteFilter;
@@ -165,10 +178,10 @@ export class FanoutTimelineEndpointService {
 				const parentFilter = filter;
 				filter = (note) => {
 					if (!ps.ignoreAuthorFromUserSuspension) {
-						if (note.user!.isSuspended) return false;
+						if (note.user!.isSuspended || note.user!.isRemoteSuspended) return false;
 					}
-					if (note.userId !== note.renoteUserId && note.renote?.user?.isSuspended) return false;
-					if (note.userId !== note.replyUserId && note.reply?.user?.isSuspended) return false;
+					if (note.userId !== note.renoteUserId && (note.renote?.user?.isSuspended || note.renote?.user?.isRemoteSuspended)) return false;
+					if (note.userId !== note.replyUserId && (note.reply?.user?.isSuspended || note.reply?.user?.isRemoteSuspended)) return false;
 
 					return parentFilter(note);
 				};

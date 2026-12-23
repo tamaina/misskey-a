@@ -4,7 +4,17 @@ SPDX-License-Identifier: AGPL-3.0-only
 -->
 
 <template>
-<div :class="[hide ? $style.hidden : $style.visible, (image.isSensitive && prefer.s.highlightSensitiveMedia) && $style.sensitive]" @click="onClick" @contextmenu.stop="onContextmenu">
+<div
+	ref="rootEl"
+	tabindex="-1"
+	:class="[hide ? $style.hidden : $style.visible, (image.isSensitive && prefer.s.highlightSensitiveMedia) && $style.sensitive]"
+	@click="onClick"
+	@contextmenu.stop="onContextmenu"
+	@pointerdown="autoHide.onPointerDown"
+	@pointerenter="autoHide.onPointerEnter"
+	@pointerleave="autoHide.onPointerLeave"
+	@keydown="autoHide.onKeyDown"
+>
 	<component
 		:is="disableImageLink ? 'div' : 'a'"
 		v-bind="disableImageLink ? {
@@ -22,13 +32,21 @@ SPDX-License-Identifier: AGPL-3.0-only
 			:hash="image.blurhash"
 			:src="(prefer.s.dataSaver.media && hide) ? null : url"
 			:forceBlurhash="hide"
-			:cover="hide || cover"
+			:cover="cover"
+			:coverBlurhash="image.isSensitive || hide"
 			:alt="image.comment || image.name"
 			:title="image.comment || image.name"
 			:width="image.properties.width"
 			:height="image.properties.height"
 			:style="hide ? 'filter: brightness(0.7);' : null"
-			:class="$style.image"
+			:transition="autoHide.shouldAnimateSensitiveTransition.value ? {
+				duration: 300,
+				enterActiveClass: $style.sensitiveFadeEnterActive,
+				leaveActiveClass: $style.sensitiveFadeLeaveActive,
+				enterFromClass: $style.sensitiveFadeEnterFrom,
+				leaveToClass: $style.sensitiveFadeLeaveTo,
+			} : null"
+			:class="[$style.image, autoHide.shouldAnimateSensitiveTransition.value && $style.animateSensitive]"
 			:marker="marker"
 		/>
 		<div
@@ -46,20 +64,38 @@ SPDX-License-Identifier: AGPL-3.0-only
 			:data-marker="marker"
 		/>
 	</component>
-	<template v-if="hide">
-		<div :class="$style.hiddenText">
+	<Transition
+		:css="autoHide.shouldAnimateSensitiveTransition.value"
+		:enterActiveClass="autoHide.shouldAnimateSensitiveTransition.value ? $style.hiddenOverlayEnterActive : ''"
+		:leaveActiveClass="autoHide.shouldAnimateSensitiveTransition.value ? $style.hiddenOverlayLeaveActive : ''"
+		:enterFromClass="autoHide.shouldAnimateSensitiveTransition.value ? $style.hiddenOverlayEnterFrom : ''"
+		:leaveToClass="autoHide.shouldAnimateSensitiveTransition.value ? $style.hiddenOverlayLeaveTo : ''"
+	>
+		<button
+			v-if="hide && controls"
+			ref="revealButtonEl"
+			type="button"
+			:class="$style.hiddenText"
+			@click.stop="onRevealClick"
+		>
 			<div :class="$style.hiddenTextWrapper">
-				<b v-if="image.isSensitive" style="display: block;"><i class="ti ti-eye-exclamation"></i> {{ $locale.sfc.sensitive }}{{ prefer.s.dataSaver.media ? ` (${$locale.sfc.image}${image.size ? ' ' + bytes(image.size) : ''})` : '' }}</b>
+				<b v-if="image.isSensitive" style="display: block;"><i class="ti ti-eye-exclamation"></i> {{ globalLocale.env.sensitive }}{{ prefer.s.dataSaver.media ? ` (${$locale.sfc.image}${image.size ? ' ' + bytes(image.size) : ''})` : '' }}</b>
 				<b v-else style="display: block;"><i class="ti ti-photo"></i> {{ prefer.s.dataSaver.media && image.size ? bytes(image.size) : $locale.sfc.image }}</b>
-				<span v-if="controls" style="display: block;">{{ $locale.sfc.clickToShow }}</span>
+				<span style="display: block;">{{ $locale.sfc.clickToShow }}</span>
+			</div>
+		</button>
+		<div v-else-if="hide" :class="$style.hiddenText">
+			<div :class="$style.hiddenTextWrapper">
+				<b v-if="image.isSensitive" style="display: block;"><i class="ti ti-eye-exclamation"></i> {{ globalLocale.env.sensitive }}{{ prefer.s.dataSaver.media ? ` (${$locale.sfc.image}${image.size ? ' ' + bytes(image.size) : ''})` : '' }}</b>
+				<b v-else style="display: block;"><i class="ti ti-photo"></i> {{ prefer.s.dataSaver.media && image.size ? bytes(image.size) : $locale.sfc.image }}</b>
 			</div>
 		</div>
-	</template>
-	<template v-else-if="controls">
+	</Transition>
+	<template v-if="!hide && controls">
 		<div :class="$style.indicators">
 			<div v-if="['image/gif', 'image/apng'].includes(image.type)" :class="$style.indicator">GIF</div>
 			<div v-if="image.comment" :class="$style.indicator">ALT</div>
-			<div v-if="image.isSensitive" :class="$style.indicator" style="color: var(--MI_THEME-warn);" :title="$locale.sfc.sensitive"><i class="ti ti-eye-exclamation"></i></div>
+			<div v-if="image.isSensitive" :class="$style.indicator" style="color: var(--MI_THEME-warn);" :title="globalLocale.env.sensitive"><i class="ti ti-eye-exclamation"></i></div>
 		</div>
 		<button :class="[$style.menu, $style.menuBottom]" class="_button" @click.stop="showMenu"><i class="ti ti-dots" style="vertical-align: middle;" aria-hidden="true"></i></button>
 		<button :class="[$style.menu, $style.menuTop]" class="_button" @click.stop="hide = true"><i class="ti ti-eye-off" style="vertical-align: middle;" aria-hidden="true"></i></button>
@@ -68,16 +104,21 @@ SPDX-License-Identifier: AGPL-3.0-only
 </template>
 
 <script lang="ts" setup>
-import { watch, ref, computed } from 'vue';
+import { useLocale } from 'virtual:vite-vue-internationalization';
+import { watch, ref, computed, useTemplateRef } from 'vue';
 import * as Misskey from 'misskey-js';
-import type { MediaComponentExposes } from '@features/drive/frontend/types/media-component.js';
 import { getStaticImageUrl } from '@features/drive/frontend/utility/media-proxy.js';
 import bytes from '@features/ui/frontend/filters/bytes.js';
 import MkImgWithBlurhash from '@features/drive/frontend/components/MkImgWithBlurhash.vue';
 import * as os from '@features/ui/frontend/os.js';
 import { prefer } from '@features/preferences/frontend/preferences.js';
 import { shouldHideFileByDefault, canRevealFile } from '@features/drive/frontend/utility/sensitive-file.js';
+import { useSensitiveMediaAutoHide } from '@features/drive/frontend/composables/use-sensitive-media-auto-hide.js';
 import { getFileMenu } from '@features/drive/frontend/utility/get-file-menu.js';
+import type { MediaComponentExposes } from '@features/drive/frontend/types/media-component.js';
+import type { Locale } from 'i18n';
+
+const globalLocale = useLocale<Locale>(import.meta.url);
 
 const props = withDefaults(defineProps<{
 	image: Misskey.entities.DriveFile;
@@ -86,17 +127,30 @@ const props = withDefaults(defineProps<{
 	disableImageLink?: boolean;
 	controls?: boolean;
 	marker?: string;
+	autoHideSensitiveMedia?: boolean;
 }>(), {
 	cover: false,
 	disableImageLink: false,
 	controls: true,
+	autoHideSensitiveMedia: false,
 });
 
 const emit = defineEmits<{
 	(event: 'mediaClick', ev: PointerEvent): void;
 }>();
 
+const rootEl = useTemplateRef('rootEl');
+const revealButtonEl = useTemplateRef('revealButtonEl');
 const hide = ref(true);
+
+const autoHide = useSensitiveMediaAutoHide({
+	file: () => props.image,
+	enabled: () => props.autoHideSensitiveMedia,
+	hide,
+	getRootEl: () => rootEl.value,
+	getRevealFocusEl: () => revealButtonEl.value,
+	getRevealedFocusEl: () => rootEl.value,
+});
 
 const url = computed(() => (props.raw || prefer.s.loadRawImages)
 	? props.image.url
@@ -104,6 +158,14 @@ const url = computed(() => (props.raw || prefer.s.loadRawImages)
 		? getStaticImageUrl(props.image.url)
 		: props.image.thumbnailUrl!,
 );
+
+async function onRevealClick(ev: Event) {
+	if (!props.controls || !hide.value) {
+		return;
+	}
+
+	await autoHide.reveal(ev, () => canRevealFile(props.image));
+}
 
 async function onClick(ev: PointerEvent) {
 	if (!props.controls) {
@@ -113,11 +175,7 @@ async function onClick(ev: PointerEvent) {
 
 	if (hide.value) {
 		ev.stopPropagation();
-		if (!(await canRevealFile(props.image))) {
-			return;
-		}
-
-		hide.value = false;
+		await onRevealClick(ev);
 	} else {
 		emit('mediaClick', ev);
 	}
@@ -125,6 +183,7 @@ async function onClick(ev: PointerEvent) {
 
 // Plugin:register_note_view_interruptor を使って書き換えられる可能性があるためwatchする
 watch(() => props.image, (newImage) => {
+	autoHide.reset();
 	hide.value = shouldHideFileByDefault(newImage);
 }, {
 	deep: true,
@@ -147,6 +206,10 @@ defineExpose<MediaComponentExposes>({
 <style lang="scss" module>
 .hidden {
 	position: relative;
+
+	&:focus:not(:focus-visible) {
+		outline: none;
+	}
 }
 
 .sensitive {
@@ -176,6 +239,14 @@ defineExpose<MediaComponentExposes>({
 	justify-content: center;
 	align-items: center;
 	cursor: pointer;
+	border: none;
+	background: transparent;
+	padding: 0;
+	margin: 0;
+	font: inherit;
+	appearance: none;
+	touch-action: manipulation;
+	-webkit-tap-highlight-color: transparent;
 }
 
 .hiddenTextWrapper {
@@ -190,6 +261,10 @@ defineExpose<MediaComponentExposes>({
 	//box-shadow: 0 0 0 1px var(--MI_THEME-divider) inset;
 	background: var(--MI_THEME-bg);
 	background-size: 16px 16px;
+
+	&:focus:not(:focus-visible) {
+		outline: none;
+	}
 }
 
 html[data-color-scheme=dark] .visible {
@@ -265,11 +340,44 @@ html[data-color-scheme=light] .visible {
 	object-fit: contain;
 	object-position: center;
 }
+
+.animateSensitive {
+	transition: filter 300ms ease;
+}
+
+.sensitiveFadeEnterActive,
+.sensitiveFadeLeaveActive,
+.hiddenOverlayEnterActive,
+.hiddenOverlayLeaveActive {
+	transition: opacity 300ms ease;
+}
+
+.sensitiveFadeLeaveActive {
+	position: absolute;
+	top: 0;
+	left: 0;
+}
+
+.sensitiveFadeEnterFrom,
+.sensitiveFadeLeaveTo,
+.hiddenOverlayEnterFrom,
+.hiddenOverlayLeaveTo {
+	opacity: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.animateSensitive,
+	.sensitiveFadeEnterActive,
+	.sensitiveFadeLeaveActive,
+	.hiddenOverlayEnterActive,
+	.hiddenOverlayLeaveActive {
+		transition: none;
+	}
+}
 </style>
 
 <locale locale="ar-SA" lang="json">
 {
-	"sensitive": "محتوى حساس",
 	"image": "صور",
 	"clickToShow": "اضغط للعرض"
 }
@@ -277,7 +385,6 @@ html[data-color-scheme=light] .visible {
 
 <locale locale="ca-ES" lang="json">
 {
-	"sensitive": "Sensible",
 	"image": "Imatge",
 	"clickToShow": "Fes clic per mostrar"
 }
@@ -285,7 +392,6 @@ html[data-color-scheme=light] .visible {
 
 <locale locale="cs-CZ" lang="json">
 {
-	"sensitive": "NSFW",
 	"image": "Obrázky",
 	"clickToShow": "Klikněte pro zobrazení"
 }
@@ -293,7 +399,6 @@ html[data-color-scheme=light] .visible {
 
 <locale locale="da-DK" lang="json">
 {
-	"sensitive": "Sensitive",
 	"image": "Image",
 	"clickToShow": "Click to show"
 }
@@ -301,7 +406,6 @@ html[data-color-scheme=light] .visible {
 
 <locale locale="de-DE" lang="json">
 {
-	"sensitive": "Sensibel",
 	"image": "Bild",
 	"clickToShow": "Zum Anzeigen anklicken"
 }
@@ -309,7 +413,6 @@ html[data-color-scheme=light] .visible {
 
 <locale locale="en-US" lang="json">
 {
-	"sensitive": "Sensitive",
 	"image": "Image",
 	"clickToShow": "Click to show"
 }
@@ -317,7 +420,6 @@ html[data-color-scheme=light] .visible {
 
 <locale locale="es-ES" lang="json">
 {
-	"sensitive": "Marcado como sensible (NSFW)",
 	"image": "Imágenes",
 	"clickToShow": "Haz clic para verlo"
 }
@@ -325,7 +427,6 @@ html[data-color-scheme=light] .visible {
 
 <locale locale="fr-FR" lang="json">
 {
-	"sensitive": "Contenu sensible",
 	"image": "Images",
 	"clickToShow": "Cliquer pour afficher"
 }
@@ -333,7 +434,6 @@ html[data-color-scheme=light] .visible {
 
 <locale locale="id-ID" lang="json">
 {
-	"sensitive": "Konten sensitif",
 	"image": "Gambar",
 	"clickToShow": "Klik untuk melihat"
 }
@@ -341,7 +441,6 @@ html[data-color-scheme=light] .visible {
 
 <locale locale="it-IT" lang="json">
 {
-	"sensitive": "Esplicito",
 	"image": "Immagini",
 	"clickToShow": "Media nascosto, cliccare solo se si intende vedere"
 }
@@ -349,7 +448,6 @@ html[data-color-scheme=light] .visible {
 
 <locale locale="ja-JP" lang="json">
 {
-	"sensitive": "センシティブ",
 	"image": "画像",
 	"clickToShow": "クリックして表示"
 }
@@ -357,7 +455,6 @@ html[data-color-scheme=light] .visible {
 
 <locale locale="ja-KS" lang="json">
 {
-	"sensitive": "気いつけて見いや",
 	"image": "画像",
 	"clickToShow": "押したら見えるで"
 }
@@ -365,7 +462,6 @@ html[data-color-scheme=light] .visible {
 
 <locale locale="kab-KAB" lang="json">
 {
-	"sensitive": "Sensitive",
 	"image": "Image",
 	"clickToShow": "Click to show"
 }
@@ -373,7 +469,6 @@ html[data-color-scheme=light] .visible {
 
 <locale locale="kn-IN" lang="json">
 {
-	"sensitive": "Sensitive",
 	"image": "Image",
 	"clickToShow": "Click to show"
 }
@@ -381,7 +476,6 @@ html[data-color-scheme=light] .visible {
 
 <locale locale="ko-KR" lang="json">
 {
-	"sensitive": "열람 주의",
 	"image": "이미지",
 	"clickToShow": "클릭하여 보기"
 }
@@ -389,7 +483,6 @@ html[data-color-scheme=light] .visible {
 
 <locale locale="nl-NL" lang="json">
 {
-	"sensitive": "NSFW",
 	"image": "Afbeeldingen",
 	"clickToShow": "Klik om te bekijken"
 }
@@ -397,7 +490,6 @@ html[data-color-scheme=light] .visible {
 
 <locale locale="no-NO" lang="json">
 {
-	"sensitive": "Sensitive",
 	"image": "Bilde",
 	"clickToShow": "Klikk for å vise"
 }
@@ -405,7 +497,6 @@ html[data-color-scheme=light] .visible {
 
 <locale locale="pl-PL" lang="json">
 {
-	"sensitive": "NSFW",
 	"image": "Zdjęcia",
 	"clickToShow": "Kliknij, aby wyświetlić"
 }
@@ -413,7 +504,6 @@ html[data-color-scheme=light] .visible {
 
 <locale locale="pt-PT" lang="json">
 {
-	"sensitive": "Conteúdo sensível",
 	"image": "imagem",
 	"clickToShow": "Clique para ver"
 }
@@ -421,7 +511,6 @@ html[data-color-scheme=light] .visible {
 
 <locale locale="ru-RU" lang="json">
 {
-	"sensitive": "Содержимое не для всех",
 	"image": "Изображения",
 	"clickToShow": "Нажмите для просмотра"
 }
@@ -429,7 +518,6 @@ html[data-color-scheme=light] .visible {
 
 <locale locale="sk-SK" lang="json">
 {
-	"sensitive": "NSFW",
 	"image": "Obrázky",
 	"clickToShow": "Kliknutím zobrazíte"
 }
@@ -437,7 +525,6 @@ html[data-color-scheme=light] .visible {
 
 <locale locale="th-TH" lang="json">
 {
-	"sensitive": "เนื้อหาที่ละเอียดอ่อน",
 	"image": "รูปภาพ",
 	"clickToShow": "คลิกเพื่อแสดง"
 }
@@ -445,7 +532,6 @@ html[data-color-scheme=light] .visible {
 
 <locale locale="tr-TR" lang="json">
 {
-	"sensitive": "Hassas",
 	"image": "Görsel",
 	"clickToShow": "Göstermek için tıklayın"
 }
@@ -453,7 +539,6 @@ html[data-color-scheme=light] .visible {
 
 <locale locale="ug-CN" lang="json">
 {
-	"sensitive": "Sensitive",
 	"image": "Image",
 	"clickToShow": "Click to show"
 }
@@ -461,7 +546,6 @@ html[data-color-scheme=light] .visible {
 
 <locale locale="uk-UA" lang="json">
 {
-	"sensitive": "NSFW",
 	"image": "Зображення",
 	"clickToShow": "Натисніть для перегляду"
 }
@@ -469,7 +553,6 @@ html[data-color-scheme=light] .visible {
 
 <locale locale="vi-VN" lang="json">
 {
-	"sensitive": "Nhạy cảm",
 	"image": "Hình ảnh",
 	"clickToShow": "Nhấn để xem"
 }
@@ -477,7 +560,6 @@ html[data-color-scheme=light] .visible {
 
 <locale locale="zh-CN" lang="json">
 {
-	"sensitive": "敏感内容",
 	"image": "图片",
 	"clickToShow": "点击以显示"
 }
@@ -485,7 +567,6 @@ html[data-color-scheme=light] .visible {
 
 <locale locale="zh-TW" lang="json">
 {
-	"sensitive": "敏感內容",
 	"image": "圖片",
 	"clickToShow": "點擊查看"
 }

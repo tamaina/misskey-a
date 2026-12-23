@@ -1,14 +1,15 @@
-name: On Release Created (Publish misskey-js)
+name: Package and publish the 9k SDK
 
 on:
   release:
-    types: [created]
+    types: [published]
 
   workflow_dispatch:
 
 jobs:
   publish-misskey-js:
-    name: Publish misskey-js
+    name: Package and publish the 9k SDK
+    if: github.repository == 'tamaina/misskey-a' && startsWith(github.ref, 'refs/tags/')
     runs-on: ubuntu-latest
 
     permissions:
@@ -31,11 +32,35 @@ jobs:
       # Ensure npm 11.5.1 or later is installed
       - name: Update npm
         run: npm install -g npm@latest
-      - name: Publish package
+      - name: Pack 9k SDK
         run: |
+          set -euo pipefail
           pnpm i --frozen-lockfile
           pnpm build
-          pnpm --filter misskey-js publish --access public --no-git-checks --provenance
-        env:
-          NODE_AUTH_TOKEN: ${{ secrets.NODE_AUTH_TOKEN }}
-          NPM_TOKEN: ${{ secrets.NODE_AUTH_TOKEN }}
+          sdk=$(mktemp -d)
+          mkdir -p "$sdk/source" "$sdk/output"
+          pnpm --filter misskey-js pack --pack-destination "$sdk/source"
+          tar -xzf "$sdk"/source/*.tgz -C "$sdk"
+          cd "$sdk/package"
+          npm pkg set 'name=@aqz/misskey-9k-sdk' 'description=Misskey 9k SDK for JavaScript'
+          version=$(node -p "require('./package.json').version")
+          if [[ "${GITHUB_REF_NAME#v}" != "$version" ]]; then
+            echo "Package version does not match the release tag" >&2
+            exit 1
+          fi
+          npm pack --pack-destination "$sdk/output"
+          echo "SDK_TARBALL=$(find "$sdk/output" -name '*.tgz')" >> "$GITHUB_ENV"
+          if [[ "$version" == *-* ]]; then
+            echo 'DIST_TAG=next' >> "$GITHUB_ENV"
+          else
+            echo 'DIST_TAG=latest' >> "$GITHUB_ENV"
+          fi
+      - name: Upload SDK tarball
+        uses: actions/upload-artifact@v7
+        with:
+          name: misskey-9k-sdk
+          path: ${{ env.SDK_TARBALL }}
+          if-no-files-found: error
+      - name: Publish SDK using npm trusted publishing
+        if: vars.PUBLISH_9K_SDK == 'true'
+        run: npm publish "$SDK_TARBALL" --access public --tag "$DIST_TAG"

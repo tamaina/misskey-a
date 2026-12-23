@@ -10,14 +10,26 @@ import { getImageEffectorMessages } from './locale.js';
 
 const messages = getImageEffectorMessages();
 
-export const fn = defineImageCompositorFunction({
+export const fn = defineImageCompositorFunction<{
+	strength: number;
+}>({
 	shader,
 	main: ({ gl, u, params }) => {
+		gl.uniform1f(u.strength, params.strength);
 	},
 });
 
 export const uiDefinition = {
 	name: messages._imageEffector._fxs.grayscale,
 	params: {
+		strength: {
+			label: messages._imageEffector._fxProps.strength,
+			type: 'number',
+			default: 1,
+			min: 0,
+			max: 1,
+			step: 0.01,
+			toViewValue: v => Math.round(v * 100) + '%',
+		},
 	},
 } satisfies ImageEffectorUiDefinition<typeof fn>;

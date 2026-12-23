@@ -13,7 +13,10 @@ import fetch from 'node-fetch';
 import { HttpProxyAgent, HttpsProxyAgent } from 'hpagent';
 import { Inject, Injectable } from '@nestjs/common';
 import { DI } from '@/di-symbols.js';
+import { proxyForHpagent } from '../utility/hpagent-proxy.js';
 import type { Config } from '@/config.js';
+import { sendPublicWebhook } from '../http/mcp-webhook.js';
+import { postPublicJson } from '../http/public-json.js';
 import { StatusError } from '../http/status-error.js';
 import { bindThis } from '../decorators.js';
 import { validateContentTypeSetAsActivityPub } from '@features/federation/backend/protocol/misc/validator.js';
@@ -26,6 +29,11 @@ export type HttpRequestSendOptions = {
 	throwErrorWhenResponseNotOk: boolean;
 	validators?: ((res: Response) => void)[];
 };
+
+export function discardResponseBody(res: Response): void {
+	// node-fetch already listens for body errors. Destroying the body tears down its pipeline.
+	if (res.body instanceof stream.Readable) res.body.destroy();
+}
 
 class HttpRequestServiceAgent extends http.Agent {
 	constructor(
@@ -175,30 +183,45 @@ export class HttpRequestService {
 		this.https = new HttpsRequestServiceAgent(config, agentOption);
 
 		const maxSockets = Math.max(256, config.deliverJobConcurrency ?? 128);
+		// hpagent's types omit the URL-like object it accepts at runtime.
+		const proxy = config.proxy ? proxyForHpagent(config.proxy) as string : undefined;
 
-		this.httpAgent = config.proxy
+		this.httpAgent = proxy
 			? new HttpProxyAgent({
 				keepAlive: true,
 				keepAliveMsecs: 30 * 1000,
 				maxSockets,
 				maxFreeSockets: 256,
 				scheduling: 'lifo',
-				proxy: config.proxy,
+				proxy,
 				localAddress: config.outgoingAddress,
 			})
 			: this.http;
 
-		this.httpsAgent = config.proxy
+		this.httpsAgent = proxy
 			? new HttpsProxyAgent({
 				keepAlive: true,
 				keepAliveMsecs: 30 * 1000,
 				maxSockets,
 				maxFreeSockets: 256,
 				scheduling: 'lifo',
-				proxy: config.proxy,
+				proxy,
 				localAddress: config.outgoingAddress,
 			})
 			: this.https;
+	}
+
+	/** MCP callbacks have stricter egress requirements than ordinary instance HTTP. */
+	public sendMcpWebhook(url: string, body: string, headers: Record<string, string>, signal?: AbortSignal, beforeSend?: () => Promise<void>) {
+		// A proxy would resolve/connect elsewhere and defeat local address pinning.
+		if (this.config.proxy) throw new Error('MCP callback egress requires direct HTTPS');
+		return sendPublicWebhook(url, body, headers, { localAddress: this.config.outgoingAddress, signal, beforeSend });
+	}
+
+	/** Remote API side channels cannot inherit private-network exceptions or proxy DNS. */
+	public postPublicJson(url: string, body: string): Promise<unknown> {
+		if (this.config.proxy) return Promise.reject(new Error('Public JSON egress requires direct HTTPS'));
+		return postPublicJson(url, body, { userAgent: this.config.userAgent, localAddress: this.config.outgoingAddress });
 	}
 
 	/**
@@ -325,34 +348,46 @@ export class HttpRequestService {
 		const timeout = args.timeout ?? 5000;
 
 		const controller = new AbortController();
-		setTimeout(() => {
-			controller.abort();
-		}, timeout);
+		const timer = setTimeout(() => controller.abort(), timeout);
+		let res: Response | undefined;
+		try {
+			const isLocalAddressAllowed = args.isLocalAddressAllowed ?? false;
 
-		const isLocalAddressAllowed = args.isLocalAddressAllowed ?? false;
+			res = await fetch(url, {
+				method: args.method ?? 'GET',
+				headers: {
+					'User-Agent': this.config.userAgent,
+					...(args.headers ?? {}),
+				},
+				body: args.body,
+				size: args.size ?? 10 * 1024 * 1024,
+				agent: (url) => this.getAgentByUrl(url, false, isLocalAddressAllowed),
+				signal: controller.signal,
+			});
 
-		const res = await fetch(url, {
-			method: args.method ?? 'GET',
-			headers: {
-				'User-Agent': this.config.userAgent,
-				...(args.headers ?? {}),
-			},
-			body: args.body,
-			size: args.size ?? 10 * 1024 * 1024,
-			agent: (url) => this.getAgentByUrl(url, false, isLocalAddressAllowed),
-			signal: controller.signal,
-		});
-
-		if (!res.ok && extra.throwErrorWhenResponseNotOk) {
-			throw new StatusError(`${res.status} ${res.statusText}`, res.status, res.statusText);
-		}
-
-		if (res.ok) {
-			for (const validator of (extra.validators ?? [])) {
-				validator(res);
+			if (!res.ok && extra.throwErrorWhenResponseNotOk) {
+				throw new StatusError(`${res.status} ${res.statusText}`, res.status, res.statusText);
 			}
-		}
 
-		return res;
+			if (res.ok) {
+				for (const validator of (extra.validators ?? [])) {
+					validator(res);
+				}
+			}
+
+			// Keep the deadline active while the caller reads the body.
+			const body = res.body;
+			if (body instanceof stream.Readable && !body.closed) {
+				body.once('close', () => clearTimeout(timer));
+			} else {
+				clearTimeout(timer);
+			}
+
+			return res;
+		} catch (error) {
+			clearTimeout(timer);
+			if (res) discardResponseBody(res);
+			throw error;
+		}
 	}
 }

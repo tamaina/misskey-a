@@ -3,9 +3,10 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 
+import { cpus } from 'node:os';
 import { Inject, Injectable } from '@nestjs/common';
 import Xev from 'xev';
-import * as osUtils from 'os-utils';
+import { GlobalEventService } from '@features/runtime/backend/services/GlobalEventService.js';
 import { bindThis } from '@features/runtime/backend/decorators.js';
 import { MiMeta } from '@features/persistence/backend/repositories/models.js';
 import { DI } from '@/di-symbols.js';
@@ -28,6 +29,8 @@ export class ServerStatsService implements OnApplicationShutdown {
 	constructor(
 		@Inject(DI.meta)
 		private meta: MiMeta,
+
+		private globalEventService: GlobalEventService,
 	) {
 	}
 
@@ -69,6 +72,7 @@ export class ServerStatsService implements OnApplicationShutdown {
 			};
 			if (this.disposing) return;
 			ev.emit('serverStats', stats);
+			this.globalEventService.publishStatisticsStream('serverStats', stats);
 			log.unshift(stats);
 			if (log.length > 200) log.pop();
 		};
@@ -104,12 +108,24 @@ export class ServerStatsService implements OnApplicationShutdown {
 }
 
 // CPU STAT
-function cpuUsage(): Promise<number> {
-	return new Promise((res, rej) => {
-		osUtils.cpuUsage((cpuUsage) => {
-			res(cpuUsage);
-		});
-	});
+function getCpuTimes() {
+	let idle = 0;
+	let total = 0;
+	for (const { times } of cpus()) {
+		idle += times.idle;
+		total += times.user + times.nice + times.sys + times.idle + times.irq;
+	}
+	return { idle, total };
+}
+
+async function cpuUsage(): Promise<number> {
+	const start = getCpuTimes();
+	await new Promise((res) => setTimeout(res, 1000));
+	const end = getCpuTimes();
+	const total = end.total - start.total;
+	const idle = end.idle - start.idle;
+	if (total <= 0 || idle < 0 || idle > total) return 0;
+	return 1 - idle / total;
 }
 
 // MEMORY STAT

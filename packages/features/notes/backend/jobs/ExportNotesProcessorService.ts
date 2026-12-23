@@ -6,7 +6,7 @@
 import { ReadableStream, TextEncoderStream } from 'node:stream/web';
 import { Inject, Injectable } from '@nestjs/common';
 import { MoreThan } from 'typeorm';
-import { format as dateFormat } from 'date-fns';
+import { formatDateTimeForFilename } from '@/misc/format-date.js';
 import { DI } from '@/di-symbols.js';
 import type { NotesRepository, PollsRepository, UsersRepository } from '@features/persistence/backend/repositories/models.js';
 import type { Logger } from '@features/runtime/backend/logging/logger.js';
@@ -16,7 +16,7 @@ import type { MiPoll } from '../models/Poll.js';
 import type { MiNote } from '../models/Note.js';
 import { bindThis } from '@features/runtime/backend/decorators.js';
 import { DriveFileEntityService } from '@features/drive/backend/serializers/DriveFileEntityService.js';
-import { Packed } from '@features/index/contract/packed.js';
+import { Packed } from '@features/index/backend/packed.schema.js';
 import { IdService } from '@features/runtime/backend/services/IdService.js';
 import { NotificationService } from '@features/notifications/backend/services/NotificationService.js';
 import { JsonArrayStream } from '@features/runtime/backend/io/JsonArrayStream.js';
@@ -150,7 +150,7 @@ export class ExportNotesProcessorService {
 
 			this.logger.succ(`Exported to: ${path}`);
 
-			const fileName = 'notes-' + dateFormat(new Date(), 'yyyy-MM-dd-HH-mm-ss') + '.json';
+			const fileName = 'notes-' + formatDateTimeForFilename(new Date()) + '.json';
 			const driveFile = await this.driveService.addFile({ user, path, name: fileName, force: true, ext: 'json' });
 
 			this.logger.succ(`Exported to: ${driveFile.id}`);

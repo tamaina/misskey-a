@@ -4,19 +4,12 @@
  */
 
 import { randomUUID } from 'node:crypto';
-import * as fs from 'node:fs';
 import { Inject, Injectable } from '@nestjs/common';
 import sharp from 'sharp';
-import type { Sharp } from 'sharp';
 import { sharpBmp } from '@misskey-dev/sharp-read-bmp';
 import { In, IsNull } from 'typeorm';
-import { DeleteObjectCommandInput, PutObjectCommandInput, NoSuchKey } from '@aws-sdk/client-s3';
-import { DI } from '@/di-symbols.js';
-import type { DriveFilesRepository, UsersRepository, DriveFoldersRepository, UserProfilesRepository, MiMeta } from '@features/persistence/backend/repositories/models.js';
-import type { Config } from '@/config.js';
+import type { DeleteObjectCommandInput, PutObjectCommandInput } from '@aws-sdk/client-s3';
 import { Logger } from '@features/runtime/backend/logging/logger.js';
-import type { MiRemoteUser, MiUser } from '@features/users/backend/models/User.js';
-import { MiDriveFile } from '../models/DriveFile.js';
 import { IdService } from '@features/runtime/backend/services/IdService.js';
 import { isDuplicateKeyValueError } from '@features/persistence/backend/utility/is-duplicate-key-value-error.js';
 import { FILE_TYPE_BROWSERSAFE } from '@features/drive/backend/file-types.js';
@@ -25,17 +18,14 @@ import { contentDisposition } from '@features/drive/backend/utility/content-disp
 import { GlobalEventService } from '@features/runtime/backend/services/GlobalEventService.js';
 import { VideoProcessingService } from '@features/drive/backend/services/VideoProcessingService.js';
 import { ImageProcessingService } from '@features/drive/backend/services/ImageProcessingService.js';
-import type { IImage } from '@features/drive/backend/services/ImageProcessingService.js';
 import { QueueService } from '@features/runtime/backend/services/QueueService.js';
-import type { MiDriveFolder } from '../models/DriveFolder.js';
 import { createTemp } from '@features/runtime/backend/io/create-temp.js';
 import { DriveChart } from '@features/statistics/backend/charts/drive.js';
 import { PerUserDriveChart } from '@features/statistics/backend/charts/per-user-drive.js';
 import { InstanceChart } from '@features/statistics/backend/charts/instance.js';
 import { DownloadService } from '@features/runtime/backend/services/DownloadService.js';
-import { S3Service } from '@features/runtime/backend/services/S3Service.js';
+import { S3Service, type S3UploadSource } from '@features/runtime/backend/services/S3Service.js';
 import { InternalStorageService } from '@features/runtime/backend/services/InternalStorageService.js';
-import { DriveFileEntityService } from '../serializers/DriveFileEntityService.js';
 import { UserEntityService } from '@features/users/backend/serializers/UserEntityService.js';
 import { FileInfoService } from '@features/drive/backend/services/FileInfoService.js';
 import { bindThis } from '@features/runtime/backend/decorators.js';
@@ -44,6 +34,15 @@ import { correctFilename } from '@features/drive/backend/utility/correct-filenam
 import { isMimeImage } from '@features/drive/backend/utility/is-mime-image.js';
 import { ModerationLogService } from '@features/moderation/backend/services/ModerationLogService.js';
 import { UtilityService } from '@features/federation/backend/services/UtilityService.js';
+import type { Config } from '@/config.js';
+import { DI } from '@/di-symbols.js';
+import { DriveFileEntityService } from '../serializers/DriveFileEntityService.js';
+import { MiDriveFile } from '../models/DriveFile.js';
+import type { MiDriveFolder } from '../models/DriveFolder.js';
+import type { IImage } from '@features/drive/backend/services/ImageProcessingService.js';
+import type { MiRemoteUser, MiUser } from '@features/users/backend/models/User.js';
+import type { DriveFilesRepository, UsersRepository, DriveFoldersRepository, UserProfilesRepository, MiMeta } from '@features/persistence/backend/repositories/models.js';
+import type { Sharp } from 'sharp';
 
 type AddFileArgs = {
 	/** User who wish to add file */
@@ -70,7 +69,7 @@ type AddFileArgs = {
 	ext?: string | null;
 
 	requestIp?: string | null;
-	requestHeaders?: Record<string, string> | null;
+	requestHeaders?: Record<string, string | string[] | undefined> | null;
 };
 
 type UploadFromUrlArgs = {
@@ -83,7 +82,7 @@ type UploadFromUrlArgs = {
 	isLink?: boolean;
 	comment?: string | null;
 	requestIp?: string | null;
-	requestHeaders?: Record<string, string> | null;
+	requestHeaders?: Record<string, string | string[] | undefined> | null;
 };
 
 @Injectable()
@@ -152,6 +151,8 @@ export class DriveService {
 		const alts = await this.generateAlts(path, type, !file.uri);
 
 		if (this.meta.useObjectStorage) {
+			// Upload and rollback must share one destination even when settings reload.
+			const storageMeta = { ...this.meta };
 		//#region ObjectStorage params
 			let [ext] = (name.match(/\.([a-zA-Z0-9_-]+)$/) ?? ['']);
 
@@ -170,11 +171,11 @@ export class DriveService {
 				ext = '';
 			}
 
-			const baseUrl = this.meta.objectStorageBaseUrl
-				?? `${ this.meta.objectStorageUseSSL ? 'https' : 'http' }://${ this.meta.objectStorageEndpoint }${ this.meta.objectStoragePort ? `:${this.meta.objectStoragePort}` : '' }/${ this.meta.objectStorageBucket }`;
+			const baseUrl = storageMeta.objectStorageBaseUrl
+				?? `${ storageMeta.objectStorageUseSSL ? 'https' : 'http' }://${ storageMeta.objectStorageEndpoint }${ storageMeta.objectStoragePort ? `:${storageMeta.objectStoragePort}` : '' }/${ storageMeta.objectStorageBucket }`;
 
 			// for original
-			const prefix = this.meta.objectStoragePrefix ? `${this.meta.objectStoragePrefix}/` : '';
+			const prefix = storageMeta.objectStoragePrefix ? `${storageMeta.objectStoragePrefix}/` : '';
 			const key = `${prefix}${randomUUID()}${ext}`;
 			const url = `${ baseUrl }/${ key }`;
 
@@ -188,7 +189,7 @@ export class DriveService {
 			//#region Uploads
 			this.registerLogger.info(`uploading original: ${key}`);
 			const uploads = [
-				this.upload(key, fs.createReadStream(path), type, null, name),
+				this.upload(storageMeta, key, { path, size }, type, null, name),
 			];
 
 			if (alts.webpublic) {
@@ -196,7 +197,7 @@ export class DriveService {
 				webpublicUrl = `${ baseUrl }/${ webpublicKey }`;
 
 				this.registerLogger.info(`uploading webpublic: ${webpublicKey}`);
-				uploads.push(this.upload(webpublicKey, alts.webpublic.data, alts.webpublic.type, alts.webpublic.ext, name));
+				uploads.push(this.upload(storageMeta, webpublicKey, alts.webpublic.data, alts.webpublic.type, alts.webpublic.ext, name));
 			}
 
 			if (alts.thumbnail) {
@@ -204,10 +205,24 @@ export class DriveService {
 				thumbnailUrl = `${ baseUrl }/${ thumbnailKey }`;
 
 				this.registerLogger.info(`uploading thumbnail: ${thumbnailKey}`);
-				uploads.push(this.upload(thumbnailKey, alts.thumbnail.data, alts.thumbnail.type, alts.thumbnail.ext, `${name}.thumbnail`));
+				uploads.push(this.upload(storageMeta, thumbnailKey, alts.thumbnail.data, alts.thumbnail.type, alts.thumbnail.ext, `${name}.thumbnail`));
 			}
 
-			await Promise.all(uploads);
+			// Wait for sibling uploads before the caller releases the shared temporary file.
+			const results = await Promise.allSettled(uploads);
+			const failure = results.find(result => result.status === 'rejected');
+			if (failure) {
+				// A request can reject after the server has already stored the object.
+				const attemptedKeys = [key, webpublicKey, thumbnailKey].filter(k => k !== null);
+				await Promise.all(attemptedKeys.map(async attemptedKey => {
+					try {
+						await this.deleteObjectStorageFile(attemptedKey, storageMeta);
+					} catch (err) {
+						this.deleteLogger.warn({ message: `Failed to clean up ${attemptedKey}`, error: err });
+					}
+				}));
+				throw failure.reason;
+			}
 			//#endregion
 
 			file.url = url;
@@ -373,17 +388,16 @@ export class DriveService {
 	 * Upload to ObjectStorage
 	 */
 	@bindThis
-	private async upload(key: string, stream: fs.ReadStream | Buffer, type: string, ext?: string | null, filename?: string) {
+	private async upload(storageMeta: MiMeta, key: string, source: S3UploadSource, type: string, ext?: string | null, filename?: string) {
 		if (type === 'image/apng') type = 'image/png';
 		if (!FILE_TYPE_BROWSERSAFE.includes(type)) type = 'application/octet-stream';
 
-		const params = {
-			Bucket: this.meta.objectStorageBucket,
+		const params: Omit<PutObjectCommandInput, 'Body'> = {
+			Bucket: storageMeta.objectStorageBucket ?? undefined,
 			Key: key,
-			Body: stream,
 			ContentType: type,
 			CacheControl: 'max-age=31536000, immutable',
-		} as PutObjectCommandInput;
+		};
 
 		if (filename) params.ContentDisposition = contentDisposition(
 			'inline',
@@ -391,22 +405,10 @@ export class DriveService {
 			// 許可されているファイル形式でしか拡張子をつけない
 			ext ? correctFilename(filename, ext) : filename,
 		);
-		if (this.meta.objectStorageSetPublicRead) params.ACL = 'public-read';
+		if (storageMeta.objectStorageSetPublicRead) params.ACL = 'public-read';
 
-		await this.s3Service.upload(this.meta, params)
-			.then(
-				result => {
-					if ('Bucket' in result) { // CompleteMultipartUploadCommandOutput
-						this.registerLogger.debug(`Uploaded: ${result.Bucket}/${result.Key} => ${result.Location}`);
-					} else { // AbortMultipartUploadCommandOutput
-						this.registerLogger.error(`Upload Result Aborted: key = ${key}, filename = ${filename}`);
-					}
-				})
-			.catch(
-				err => {
-					this.registerLogger.error(`Upload Failed: key = ${key}, filename = ${filename}`, err);
-				},
-			);
+		await this.s3Service.upload(storageMeta, params, source);
+		this.registerLogger.debug(`Uploaded: ${params.Bucket}/${key}`);
 	}
 
 	// Expire oldest file (without avatar or banner) of remote user
@@ -496,6 +498,16 @@ export class DriveService {
 			ext ?? info.type.ext,
 		);
 
+		const folder = folderId
+			? await this.driveFoldersRepository.findOneBy({
+				id: folderId,
+				userId: user ? user.id : IsNull(),
+			})
+			: null;
+		if (folderId && folder == null) {
+			throw new IdentifiableError('b9adda75-abe9-4c6d-bf12-b5575833960d', 'No such folder.');
+		}
+
 		if (user && !force) {
 		// Check if there is a file with the same hash
 			const matched = await this.driveFilesRepository.findOneBy({
@@ -559,21 +571,6 @@ export class DriveService {
 		}
 		//#endregion
 
-		const fetchFolder = async () => {
-			if (!folderId) {
-				return null;
-			}
-
-			const driveFolder = await this.driveFoldersRepository.findOneBy({
-				id: folderId,
-				userId: user ? user.id : IsNull(),
-			});
-
-			if (driveFolder == null) throw new Error('folder-not-found');
-
-			return driveFolder;
-		};
-
 		const properties: {
 			width?: number;
 			height?: number;
@@ -589,8 +586,6 @@ export class DriveService {
 		}
 
 		const profile = user ? await this.userProfilesRepository.findOneBy({ userId: user.id }) : null;
-
-		const folder = await fetchFolder();
 
 		let file = new MiDriveFile();
 		file.id = this.idService.gen();
@@ -855,14 +850,14 @@ export class DriveService {
 	}
 
 	@bindThis
-	public async deleteObjectStorageFile(key: string) {
+	public async deleteObjectStorageFile(key: string, storageMeta: MiMeta = this.meta) {
 		try {
 			const param = {
-				Bucket: this.meta.objectStorageBucket,
+				Bucket: storageMeta.objectStorageBucket,
 				Key: key,
 			} as DeleteObjectCommandInput;
 
-			await this.s3Service.delete(this.meta, param);
+			await this.s3Service.delete(storageMeta, param);
 		} catch (err: any) {
 			if (err.name === 'NoSuchKey') {
 				this.deleteLogger.warn(`The object storage had no such key to delete: ${key}. Skipping this.`, err as Error);

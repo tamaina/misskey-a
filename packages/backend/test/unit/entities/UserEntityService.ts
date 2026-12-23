@@ -33,7 +33,9 @@ import { RoleService } from '@features/roles/backend/services/RoleService.js';
 import { FederatedInstanceService } from '@features/federation/backend/services/FederatedInstanceService.js';
 import { IdService } from '@features/runtime/backend/services/IdService.js';
 import { ModerationLogService } from '@features/moderation/backend/services/ModerationLogService.js';
+import { UserSuspendService } from '@features/moderation/backend/services/UserSuspendService.js';
 import { GlobalEventService } from '@features/runtime/backend/services/GlobalEventService.js';
+import { HttpRequestService } from '@features/runtime/backend/services/HttpRequestService.js';
 import { DriveFileEntityService } from '@features/drive/backend/serializers/DriveFileEntityService.js';
 import { MetaService } from '@features/instance/backend/services/MetaService.js';
 import { FetchInstanceMetadataService } from '@features/federation/backend/services/FetchInstanceMetadataService.js';
@@ -67,7 +69,7 @@ describe('UserEntityService', () => {
 		let mutingRepository: MutingsRepository;
 		let renoteMutingsRepository: RenoteMutingsRepository;
 
-		async function createUser(userData: Partial<MiUser> = {}, profileData: Partial<MiUserProfile> = {}) {
+		async function createUser(userData: Partial<MiUser> = {}, profileData: Partial<Pick<MiUserProfile, 'birthday' | 'achievements'>> = {}) {
 			const un = secureRndstr(16);
 			const user = await usersRepository
 				.insert({
@@ -143,6 +145,7 @@ describe('UserEntityService', () => {
 			const services = [
 				UserEntityService,
 				ApPersonService,
+				UserSuspendService,
 				NoteEntityService,
 				CustomEmojiService,
 				RoleService,
@@ -152,6 +155,7 @@ describe('UserEntityService', () => {
 				UtilityService,
 				ModerationLogService,
 				GlobalEventService,
+				HttpRequestService,
 				DriveFileEntityService,
 				MetaService,
 				FetchInstanceMetadataService,
@@ -257,6 +261,22 @@ describe('UserEntityService', () => {
 			expect(actual.birthday).toBe('2000-01-01');
 			// is detail and me
 			expect(actual.achievements).toEqual(achievements);
+		});
+
+		test('packManyにIDを渡したとき、渡した順序で結果が返る', async () => {
+			const me = await createUser();
+			const users: MiUser[] = [];
+			for (let i = 0; i < 5; i++) {
+				users.push(await createUser());
+			}
+
+			const ordered = [users[3], users[0], users[4], users[2], users[1]].map(x => x.id);
+			const fromIds = await service.packMany(ordered, me, { schema: 'UserLite' });
+			expect(fromIds.map(x => x.id)).toEqual(ordered);
+
+			// IDとエンティティの混在、重複したID、存在しないID
+			const fromMixed = await service.packMany([users[3].id, users[0], 'notexists', users[3].id, users[2].id], me, { schema: 'UserLite' });
+			expect(fromMixed.map(x => x.id)).toEqual([users[3].id, users[0].id, users[2].id]);
 		});
 
 		test('alsoKnownAs as string does not throw', async () => {

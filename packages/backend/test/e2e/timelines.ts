@@ -3027,6 +3027,27 @@ describe('Timelines', () => {
 				assert.deepStrictEqual(res.body, [note3, note2, note1]);
 			});
 
+			test('FTT: withReplies で通常ノートのキャッシュが返信のキャッシュより先に尽きても、返信だけのページを返さない', async () => {
+				const [alice, bob] = await Promise.all([signup(), signup()]);
+				const bobNote = await post(bob, { text: 'bob' });
+				const normalNote1 = await post(alice, { text: 'n1' });
+				const replyNote1 = await post(alice, { text: 'r1', replyId: bobNote.id });
+				const normalNote2 = await post(alice, { text: 'n2' });
+				const replyNote2 = await post(alice, { text: 'r2', replyId: bobNote.id });
+				const normalNote3 = await post(alice, { text: 'n3' });
+				await waitForPushToTl();
+				// userTimeline のキャッシュが normalNote3 までしかなく、返信のキャッシュだけが古い状態を作る
+				await redisForTimelines.del('list:userTimeline:' + alice.id);
+				await redisForTimelines.del('list:userTimelineWithReplies:' + alice.id);
+				await redisForTimelines.lpush('list:userTimeline:' + alice.id, normalNote3.id);
+				await redisForTimelines.lpush('list:userTimelineWithReplies:' + alice.id, replyNote1.id, replyNote2.id);
+
+				const res = await api('users/notes', { userId: alice.id, withReplies: true, limit: 2, untilId: normalNote3.id }, alice);
+
+				assert.strictEqual(res.body.some(note => note.id === normalNote2.id), true);
+				assert.strictEqual(res.body.some(note => note.id === replyNote2.id), true);
+			});
+
 			describe('Channel', () => {
 				test('チャンネルミュートなし　＝　TLに流れる', async () => {
 					const [alice, bob] = await Promise.all([signup(), signup()]);

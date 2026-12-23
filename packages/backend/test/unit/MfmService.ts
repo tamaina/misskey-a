@@ -11,6 +11,7 @@ import { Test } from '@nestjs/testing';
 import { CoreModule } from '@features/boot/backend/assembly/CoreModule.js';
 import { MfmService } from '@features/markup/backend/services/MfmService.js';
 import { GlobalModule } from '@features/boot/backend/assembly/GlobalModule.js';
+import {factory} from "typescript";
 
 describe('MfmService', () => {
 	let mfmService: MfmService;
@@ -132,7 +133,34 @@ describe('MfmService', () => {
 		});
 
 		test('hashtag', () => {
-			assert.deepStrictEqual(mfmService.fromHtml('<p>a <a href="https://example.com/tags/a">#a</a> d</p>', ['#a']), 'a #a d');
+			assert.deepStrictEqual(mfmService.fromHtml('<p>a <a href="https://example.com/tags/a">#a</a> d</p>', { hashtagNames: ['#a'] }), 'a #a d');
+		});
+
+		test('quote-like but misskey does not recognize', () => {
+			assert.deepStrictEqual(mfmService.fromHtml('<p class="quote-inline">RE: <a href="https://example.com/notes/id">https://example.com/notes/id</a></p><p>Note Content</p>', { hasQuote: false }), 'RE: https://example.com/notes/id\n\nNote Content');
+		});
+
+		test('quote that misskey recognizes', () => {
+			assert.deepStrictEqual(mfmService.fromHtml('<p class="quote-inline">RE: <a href="https://example.com/notes/id">https://example.com/notes/id</a></p><p>Note Content</p>', { hasQuote: true }), 'Note Content');
+		});
+
+		test('quote (real mastodon toot)', () => {
+			// mastodon quotes their toot https://mstdn.virtecam.net/@YTJVDCM/117512986116956890
+			assert.deepStrictEqual(mfmService.fromHtml('<p class="quote-inline">RE: <a href="https://mstdn.virtecam.net/@YTJVDCM/117512985585506708" target="_blank" rel="nofollow noopener" translate="no"><span class="invisible">https://</span><span class="ellipsis">mstdn.virtecam.net/@YTJVDCM/11</span><span class="invisible">7512985585506708</span></a></p><p>ここに引用先を挿入</p>', { hasQuote: true }), 'ここに引用先を挿入');
+		});
+
+		test('malformed html', () => {
+			// ブラウザと同じく、壊れた HTML も解釈する
+			assert.deepStrictEqual(mfmService.fromHtml('<p><A HREF="https://example.com/b">c</A></p>'), '[c](https://example.com/b)');
+			assert.deepStrictEqual(mfmService.fromHtml('<p>a</br>b</p>'), 'a\nb');
+			assert.deepStrictEqual(mfmService.fromHtml('<p>a<!-- c -->b<![CDATA[x]]>c</p>'), 'abc');
+			assert.deepStrictEqual(mfmService.fromHtml('<p>a <!-- b <b>c</b></p>'), 'a');
+		});
+
+		test('pre without code', () => {
+			assert.deepStrictEqual(mfmService.fromHtml('<pre>a <b>b</b> &lt;c&gt;</pre>'), 'a **b** <c>');
+			// エスケープされた <code> は文字列として扱う
+			assert.deepStrictEqual(mfmService.fromHtml('<pre>&lt;code&gt;a&lt;/code&gt;</pre>'), '<code>a</code>');
 		});
 	});
 });

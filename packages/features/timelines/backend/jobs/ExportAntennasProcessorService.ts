@@ -5,7 +5,7 @@
 
 import fs from 'node:fs';
 import { Inject, Injectable } from '@nestjs/common';
-import { format as DateFormat } from 'date-fns';
+import { formatDateTimeForFilename } from '@/misc/format-date.js';
 import { In } from 'typeorm';
 import { DI } from '@/di-symbols.js';
 import type { AntennasRepository, UsersRepository, UserListMembershipsRepository, MiUser } from '@features/persistence/backend/repositories/models.js';
@@ -15,7 +15,7 @@ import { bindThis } from '@features/runtime/backend/decorators.js';
 import { createTemp } from '@features/runtime/backend/io/create-temp.js';
 import { UtilityService } from '@features/federation/backend/services/UtilityService.js';
 import { NotificationService } from '@features/notifications/backend/services/NotificationService.js';
-import type { ExportedAntenna } from '../../contract/antenna-export.js';
+import type { ExportedAntenna } from '@features/portability/backend/antenna-artifact.schema.js';
 import { QueueLoggerService } from '@features/runtime/backend/queue/QueueLoggerService.js';
 import type { DBExportAntennasData } from '@features/runtime/backend/queue/types.js';
 import type * as Bull from 'bullmq';
@@ -96,7 +96,7 @@ export class ExportAntennasProcessorService {
 			write(']');
 			stream.end();
 
-			const fileName = 'antennas-' + DateFormat(new Date(), 'yyyy-MM-dd-HH-mm-ss') + '.json';
+			const fileName = 'antennas-' + formatDateTimeForFilename(new Date()) + '.json';
 			const driveFile = await this.driveService.addFile({ user, path, name: fileName, force: true, ext: 'json' });
 			this.logger.succ('Exported to: ' + driveFile.id);
 

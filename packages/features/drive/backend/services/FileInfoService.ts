@@ -9,7 +9,8 @@ import { join } from 'node:path';
 import * as stream from 'node:stream/promises';
 import { FSWatcher } from 'chokidar';
 import isSvg from 'is-svg';
-import probeImageSize from 'probe-image-size';
+// HTTP 用の依存（needle、iconv-lite）を読み込まないようストリーム版を使う
+import probeImageSize from 'probe-image-size/stream.js';
 import { sharpBmp } from '@misskey-dev/sharp-read-bmp';
 import * as blurhash from 'blurhash';
 import FFmpeg from 'fluent-ffmpeg';

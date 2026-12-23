@@ -3,11 +3,11 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 
-import QRCodeStyling from 'qr-code-styling';
 import { url } from '@features/boot/frontend/shared/config.js';
 import ExifReader from 'exifreader';
 import { FN_frame } from './frame.js';
 import { ImageCompositor } from '@features/drive/frontend/utility/ImageCompositor.js';
+import { qrOptions, qrcodeImageBitmap } from '@features/share/frontend/utility/qr-code.js';
 import { ensureSignin } from '@features/auth/frontend/i.js';
 
 const $i = ensureSignin();
@@ -29,7 +29,7 @@ export type ImageFrameParams = {
 	bgColor: [r: number, g: number, b: number];
 	fgColor: [r: number, g: number, b: number];
 	font: 'serif' | 'sans-serif';
-	borderRadius: number; // TODO
+	borderRadius: number;
 };
 
 export type ImageFramePreset = {
@@ -110,15 +110,15 @@ export class ImageFrameRenderer {
 				case '0hour': return meta_date.split(' ')[1].split(':')[0];
 				case '0minute': return meta_date.split(' ')[1].split(':')[1];
 				case '0second': return meta_date.split(' ')[1].split(':')[2];
-				case 'camera_model': return Model ?? '?';
-				case 'camera_lens_model': return LensModel ?? '?';
+				case 'camera_model': return String(Model ?? '?');
+				case 'camera_lens_model': return String(LensModel ?? '?');
 				case 'camera_mm': return FocalLength?.replace(' mm', '').replace('mm', '') ?? '?';
 				case 'camera_mm_35': return FocalLengthIn35mmFilm?.replace(' mm', '').replace('mm', '') ?? '?';
 				case 'camera_f': return FNumber?.replace('f/', '') ?? '?';
-				case 'camera_s': return ExposureTime ?? '?';
-				case 'camera_iso': return ISOSpeedRatings ?? '?';
-				case 'gps_lat': return GPSLatitude ?? '?';
-				case 'gps_long': return GPSLongitude ?? '?';
+				case 'camera_s': return String(ExposureTime ?? '?');
+				case 'camera_iso': return String(ISOSpeedRatings ?? '?');
+				case 'gps_lat': return String(GPSLatitude ?? '?');
+				case 'gps_long': return String(GPSLongitude ?? '?');
 				default: return '?';
 			}
 		});
@@ -164,44 +164,12 @@ export class ImageFrameRenderer {
 
 		if (withQrCode) {
 			try {
-				const qrCodeInstance = new QRCodeStyling({
-					width: labelCanvasCtx.canvas.height,
-					height: labelCanvasCtx.canvas.height,
-					margin: 0,
-					type: 'canvas',
-					data: `${url}/users/${$i.id}`,
-					//image: $i.avatarUrl,
-					qrOptions: {
-						typeNumber: 0,
-						mode: 'Byte',
-						errorCorrectionLevel: 'H',
-					},
-					imageOptions: {
-						hideBackgroundDots: true,
-						imageSize: 0.3,
-						margin: 16,
-						crossOrigin: 'anonymous',
-					},
-					dotsOptions: {
-						type: 'dots',
-						roundSize: false,
-						color: `rgb(${Math.floor(fgColor[0] * 255)}, ${Math.floor(fgColor[1] * 255)}, ${Math.floor(fgColor[2] * 255)})`,
-					},
-					backgroundOptions: {
-						color: 'transparent',
-					},
-					cornersDotOptions: {
-						type: 'dot',
-					},
-					cornersSquareOptions: {
-						type: 'extra-rounded',
-					},
+				const qrImageBitmap = await qrcodeImageBitmap(`${url}/users/${$i.id}`, {
+					...qrOptions,
+					size: labelCanvasCtx.canvas.height,
+					color: `rgb(${Math.floor(fgColor[0] * 255)}, ${Math.floor(fgColor[1] * 255)}, ${Math.floor(fgColor[2] * 255)})`,
+					background: 'transparent',
 				});
-
-				const blob = await qrCodeInstance.getRawData('png') as Blob | null;
-				if (blob == null) throw new Error('Failed to generate QR code');
-
-				const qrImageBitmap = await window.createImageBitmap(blob);
 
 				labelCanvasCtx.drawImage(
 					qrImageBitmap,
@@ -266,6 +234,7 @@ export class ImageFrameRenderer {
 				paddingRight: paddingRight / renderWidth,
 				paddingTop: paddingTop / renderHeight,
 				paddingBottom: paddingBottom / renderHeight,
+				borderRadius: params.borderRadius,
 				bg: params.bgColor,
 			},
 		}]);
