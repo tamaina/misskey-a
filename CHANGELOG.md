@@ -7,7 +7,7 @@
 -
 
 ### Server
--
+- MCP の `tools/list` が `cacheScope` と `ttlMs` を返すようにしました（MCP 2026-07-28 仕様）。Hermes など新しい MCP クライアントから接続できない問題を修正します。
 
 
 ## 9000.0.0
