@@ -1,32 +1,32 @@
-# misskey.js
-**Strongly-typed official Misskey SDK for browsers/Node.js.**
+# @aqz/misskey-9k-sdk
 
-[![Test](https://github.com/misskey-dev/misskey.js/actions/workflows/test.yml/badge.svg)](https://github.com/misskey-dev/misskey.js/actions/workflows/test.yml)
-[![codecov](https://codecov.io/gh/misskey-dev/misskey.js/branch/develop/graph/badge.svg?token=PbrTtk3nVD)](https://codecov.io/gh/misskey-dev/misskey.js)
+**Misskey 9000（9k）の TypeScript SDK（ブラウザ / Node.js 用）。**
 
-[![NPM](https://nodei.co/npm/misskey-js.png?downloads=true&downloadRank=true&stars=true)](https://www.npmjs.com/package/misskey-js)
+本家 Misskey の公式 SDK [misskey.js](https://github.com/misskey-dev/misskey.js) をもとに、Misskey 9000 の API 契約・型定義に合わせて生成・公開しています。
 
-JavaScript(TypeScript)用の公式MisskeySDKです。ブラウザ/Node.js上で動作します。
+- パッケージ: `@aqz/misskey-9k-sdk`
+- ソース: [tamaina/misskey-a](https://github.com/tamaina/misskey-a) の `packages/misskey-js`
+- 対応バージョン: Misskey 9000（9000.x）— バージョンは Misskey 9000 本体のリリースに追従します
+- ライセンス: MIT
 
 以下が提供されています:
 - ユーザー認証
 - APIリクエスト
 - ストリーミング
 - ユーティリティ関数
-- Misskeyの各種型定義
-
-対応するMisskeyのバージョンは12以上です。
+- Misskey 9000の各種型定義
 
 ## Install
 ```
-npm i misskey-js
+npm i @aqz/misskey-9k-sdk
 ```
+
 
 # Usage
 インポートは以下のようにまとめて行うと便利です。
 
 ``` ts
-import * as Misskey from 'misskey-js';
+import * as Misskey from '@aqz/misskey-9k-sdk';
 ```
 
 便宜上、以後のコード例は上記のように`* as Misskey`としてインポートしている前提のものになります。
@@ -34,7 +34,7 @@ import * as Misskey from 'misskey-js';
 ただし、このインポート方法だとTree-Shakingできなくなるので、コードサイズが重要なユースケースでは以下のような個別インポートをお勧めします。
 
 ``` ts
-import { api as misskeyApi } from 'misskey-js';
+import { api as misskeyApi } from '@aqz/misskey-9k-sdk';
 ```
 
 ## Authenticate
@@ -55,7 +55,7 @@ const meta = await cli.request('meta', { detail: true });
 `request`の第一引数には呼び出すエンドポイント名、第二引数にはパラメータオブジェクトを渡します。レスポンスはPromiseとして返ります。
 
 ## Streaming
-misskey.jsのストリーミングでは、二つのクラスが提供されます。
+SDKのストリーミングでは、二つのクラスが提供されます。
 ひとつは、ストリーミングのコネクション自体を司る`Stream`クラスと、もうひとつはストリーミング上のチャンネルの概念を表す`Channel`クラスです。
 ストリーミングを利用する際は、まず`Stream`クラスのインスタンスを初期化し、その後で`Stream`インスタンスのメソッドを利用して`Channel`クラスのインスタンスを取得する形になります。
 
@@ -153,6 +153,4 @@ stream.on('_disconnected_', () => {
 
 ---
 
-<div align="center">
-	<a href="https://github.com/misskey-dev/misskey/blob/develop/CONTRIBUTING.md"><img src="https://assets.misskey-hub.net/public/i-want-you.png" width="300"></a>
-</div>
+不具合・要望は [tamaina/misskey-a の Issues](https://github.com/tamaina/misskey-a/issues) へ。

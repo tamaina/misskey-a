@@ -145,7 +145,8 @@ export function registerMcpTransport(app: FastifyInstance, service: McpApiServic
 					} else if (['events/list', 'events/subscribe', 'events/unsubscribe'].includes(message.method)) result = await Promise.race([track(prepared.events(message.method, message.params, abort.signal)), cancelled]);
 					else if (message.method === 'tools/list') {
 						if (Object.keys(message.params).length) throw new McpEventError(-32602, 'Unexpected list arguments');
-						result = await listTools();
+						// MCP 2026-07-28 ListToolsResult requires both cache fields on the wire.
+						result = { ...await listTools(), cacheScope: 'private', ttlMs: 0 };
 					} else if (message.method === 'tools/call') {
 						const parsed = CallToolRequestSchema.safeParse({ jsonrpc: '2.0', id, method: 'tools/call', params: message.params });
 						if (!parsed.success) throw new McpEventError(-32602, 'Invalid tool arguments');
