@@ -1,0 +1,29 @@
+name: Merge PR (app)
+
+on:
+  workflow_dispatch:
+    inputs:
+      pr_number:
+        description: 'PR number to merge'
+        required: true
+        type: string
+      method:
+        description: 'merge method (merge/squash/rebase)'
+        required: false
+        default: merge
+        type: string
+
+jobs:
+  merge:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/create-github-app-token@v1
+        id: app
+        with:
+          app-id: ${{ secrets.RELEASE_APP_ID }}
+          private-key: ${{ secrets.RELEASE_APP_PRIVATE_KEY }}
+      - env:
+          GH_TOKEN: ${{ steps.app.outputs.token }}
+          PR: ${{ inputs.pr_number }}
+          METHOD: ${{ inputs.method }}
+        run: gh pr merge "$PR" --repo "$GITHUB_REPOSITORY" --"$METHOD" --admin
