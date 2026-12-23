@@ -32,7 +32,10 @@ it('serves modern discovery, events and tools on the same authenticated endpoint
 		const response = await request(method, { synthetic: true }); expect(response.statusCode).toBe(200); expect(response.json().result.resultType).toBe('complete');
 		expect(events).toHaveBeenCalledWith(method, { synthetic: true }, expect.any(AbortSignal));
 	}
-	expect((await request('tools/list')).json().result.tools.map((tool: { name: string }) => tool.name)).toEqual(['list_my_notes', 'list_api_endpoints', 'call_api_general']);
+	const listed = (await request('tools/list')).json().result;
+	// MCP 2026-07-28 ListToolsResult requires both cache fields on the wire.
+	expect(listed).toMatchObject({ resultType: 'complete', cacheScope: 'private', ttlMs: 0 });
+	expect(listed.tools.map((tool: { name: string }) => tool.name)).toEqual(['list_my_notes', 'list_api_endpoints', 'call_api_general']);
 	expect((await request('tools/call', { name: 'list_my_notes', arguments: {} }, { 'mcp-name': 'list_my_notes' })).json().result.resultType).toBe('complete'); expect(invoke).toHaveBeenCalled();
 });
 it('rejects mirrored-header mismatch and missing authorization without executing events', async () => {
