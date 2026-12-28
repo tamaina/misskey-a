@@ -156,24 +156,13 @@ export class CacheService implements OnApplicationShutdown {
 							this.uriPersonCache.set(k, user);
 						}
 					}
-					// A Redis invalidation failure must not prevent updating the account's suspension state above.
-					if (type === 'userChangeSuspendedState') await this.userFollowingsCache.delete(body.id);
-					break;
+					if (this.userEntityService.isLocalUser(user)) {
+						this.localUserByNativeTokenCache.set(user.token!, user);
+						this.localUserByIdCache.set(user.id, user);
+					}
 				}
-				case 'userTokenRegenerated': {
-					const user = await this.usersRepository.findOneByOrFail({ id: body.id }) as MiLocalUser;
-					this.localUserByNativeTokenCache.delete(body.oldToken);
-					this.localUserByNativeTokenCache.set(body.newToken, user);
-					break;
-				}
-				case 'follow': {
-					const follower = this.userByIdCache.get(body.followerId);
-					if (follower) follower.followingCount++;
-					const followee = this.userByIdCache.get(body.followeeId);
-					if (followee) followee.followersCount++;
-					this.userFollowingsCache.delete(body.followerId);
-					break;
-				}
+				// A Redis invalidation failure must not prevent updating the account's suspension state above.
+				if (type === 'userChangeSuspendedState') await this.userFollowingsCache.delete(body.id);
 				break;
 			}
 			case 'userTokenRegenerated': {
