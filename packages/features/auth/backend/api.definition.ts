@@ -176,16 +176,6 @@ export const AuthSessionUserkeyContract = oc.$meta({
 	"user": packedUserDetailedNotMeSchema,
 }));
 
-export const EmailAddressAvailableContract = oc.$meta({
-	requestName: 'email-address/available',
-	requireCredential: false,
-} as const satisfies Meta & ApiProcedureMetadata).route({ method: 'POST', path: '/email-address/available', tags: ['users'] }).errors({ ...commonErrors }).input(objectInput({
-	"emailAddress": v.string(),
-})).output(v.strictObject({
-	"available": v.boolean(),
-	"reason": v.nullable(v.string()),
-}));
-
 export const I2faDoneContract = oc.$meta({
 	requestName: 'i/2fa/done',
 	requireCredential: true,
@@ -509,7 +499,6 @@ export const authContract = {
 	'auth/session/generate': AuthSessionGenerateContract,
 	'auth/session/show': AuthSessionShowContract,
 	'auth/session/userkey': AuthSessionUserkeyContract,
-	'email-address/available': EmailAddressAvailableContract,
 	'i/2fa/done': I2faDoneContract,
 	'i/2fa/key-done': I2faKeyDoneContract,
 	'i/2fa/password-less': I2faPasswordLessContract,

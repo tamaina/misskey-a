@@ -35,8 +35,6 @@ import { createAuthSessionShowProcedure } from './endpoints/auth/session/show.js
 import type { AuthSessionShowDependencies } from './endpoints/auth/session/show.js';
 import { createAuthSessionUserkeyProcedure } from './endpoints/auth/session/userkey.js';
 import type { AuthSessionUserkeyDependencies } from './endpoints/auth/session/userkey.js';
-import { createEmailAddressAvailableProcedure } from './endpoints/email-address/available.js';
-import type { EmailAddressAvailableDependencies } from './endpoints/email-address/available.js';
 import { createI2faDoneProcedure } from './endpoints/i/2fa/done.js';
 import type { I2faDoneDependencies } from './endpoints/i/2fa/done.js';
 import { createI2faKeyDoneProcedure } from './endpoints/i/2fa/key-done.js';
@@ -167,7 +165,6 @@ export interface AuthRouterDependencies {
 	'auth/session/generate': AuthSessionGenerateDependencies;
 	'auth/session/show': AuthSessionShowDependencies;
 	'auth/session/userkey': AuthSessionUserkeyDependencies;
-	'email-address/available': EmailAddressAvailableDependencies;
 	'i/2fa/done': I2faDoneDependencies;
 	'i/2fa/key-done': I2faKeyDoneDependencies;
 	'i/2fa/password-less': I2faPasswordLessDependencies;
@@ -227,7 +224,6 @@ export function createAuthRouter(deps: AuthRouterDependencies) {
 		'auth/session/generate': createAuthSessionGenerateProcedure(deps['auth/session/generate']),
 		'auth/session/show': createAuthSessionShowProcedure(deps['auth/session/show']),
 		'auth/session/userkey': createAuthSessionUserkeyProcedure(deps['auth/session/userkey']),
-		'email-address/available': createEmailAddressAvailableProcedure(deps['email-address/available']),
 		'i/2fa/done': i2faDone,
 		'i/2fa/key-done': i2faKeyDone,
 		'i/2fa/password-less': i2faPasswordLess,
@@ -292,7 +288,6 @@ export class AuthApiProvider {
 			'auth/session/generate': { config: this.moduleRef.get<AuthSessionGenerateDependencies['config']>(DI.config, { strict: false }), appsRepository: this.moduleRef.get<AuthSessionGenerateDependencies['appsRepository']>(DI.appsRepository, { strict: false }), authSessionsRepository: this.moduleRef.get<AuthSessionGenerateDependencies['authSessionsRepository']>(DI.authSessionsRepository, { strict: false }), idService: this.moduleRef.get<AuthSessionGenerateDependencies['idService']>(IdService, { strict: false }) },
 			'auth/session/show': { authSessionsRepository: this.moduleRef.get<AuthSessionShowDependencies['authSessionsRepository']>(DI.authSessionsRepository, { strict: false }), authSessionEntityService: this.moduleRef.get<AuthSessionShowDependencies['authSessionEntityService']>(AuthSessionEntityService, { strict: false }) },
 			'auth/session/userkey': { appsRepository: this.moduleRef.get<AuthSessionUserkeyDependencies['appsRepository']>(DI.appsRepository, { strict: false }), authSessionsRepository: this.moduleRef.get<AuthSessionUserkeyDependencies['authSessionsRepository']>(DI.authSessionsRepository, { strict: false }), accessTokensRepository: this.moduleRef.get<AuthSessionUserkeyDependencies['accessTokensRepository']>(DI.accessTokensRepository, { strict: false }), userEntityService: this.moduleRef.get<AuthSessionUserkeyDependencies['userEntityService']>(UserEntityService, { strict: false }) },
-			'email-address/available': { emailService: this.moduleRef.get<EmailAddressAvailableDependencies['emailService']>(EmailService, { strict: false }) },
 			'i/2fa/done': { db: this.moduleRef.get<I2faDoneDependencies['db']>(DI.db, { strict: false }), userProfilesRepository: this.moduleRef.get<I2faDoneDependencies['userProfilesRepository']>(DI.userProfilesRepository, { strict: false }), userEntityService: this.moduleRef.get<I2faDoneDependencies['userEntityService']>(UserEntityService, { strict: false }), userAuthService: this.moduleRef.get<I2faDoneDependencies['userAuthService']>(UserAuthService, { strict: false }), globalEventService: this.moduleRef.get<I2faDoneDependencies['globalEventService']>(GlobalEventService, { strict: false }) },
 			'i/2fa/key-done': { db: this.moduleRef.get<I2faKeyDoneDependencies['db']>(DI.db, { strict: false }), userProfilesRepository: this.moduleRef.get<I2faKeyDoneDependencies['userProfilesRepository']>(DI.userProfilesRepository, { strict: false }), userSecurityKeysRepository: this.moduleRef.get<I2faKeyDoneDependencies['userSecurityKeysRepository']>(DI.userSecurityKeysRepository, { strict: false }), webAuthnService: this.moduleRef.get<I2faKeyDoneDependencies['webAuthnService']>(WebAuthnService, { strict: false }), userAuthService: this.moduleRef.get<I2faKeyDoneDependencies['userAuthService']>(UserAuthService, { strict: false }), userEntityService: this.moduleRef.get<I2faKeyDoneDependencies['userEntityService']>(UserEntityService, { strict: false }), globalEventService: this.moduleRef.get<I2faKeyDoneDependencies['globalEventService']>(GlobalEventService, { strict: false }) },
 			'i/2fa/password-less': { db: this.moduleRef.get<I2faPasswordLessDependencies['db']>(DI.db, { strict: false }), userProfilesRepository: this.moduleRef.get<I2faPasswordLessDependencies['userProfilesRepository']>(DI.userProfilesRepository, { strict: false }), userSecurityKeysRepository: this.moduleRef.get<I2faPasswordLessDependencies['userSecurityKeysRepository']>(DI.userSecurityKeysRepository, { strict: false }), userEntityService: this.moduleRef.get<I2faPasswordLessDependencies['userEntityService']>(UserEntityService, { strict: false }), globalEventService: this.moduleRef.get<I2faPasswordLessDependencies['globalEventService']>(GlobalEventService, { strict: false }) },
