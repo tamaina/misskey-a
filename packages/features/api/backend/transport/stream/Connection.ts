@@ -209,11 +209,6 @@ export default class Connection {
 		if (!await this.checkBrowserSession()) return;
 		if (this.user != null) {
 			await this.fetch();
-			if (this.disposed) return;
-
-			if (!this.fetchIntervalId) {
-				this.fetchIntervalId = setInterval(this.fetch, 1000 * 10);
-			}
 		}
 	}
 
@@ -232,6 +227,12 @@ export default class Connection {
 
 		this.subscriber.on('broadcast', this.onBroadcastMessage);
 		this.listeningBroadcast = true;
+
+		// 接続が成立しないと dispose が呼ばれないため、定期取得は listen で開始する
+		if (this.user != null && !this.fetchIntervalId) {
+			this.fetchIntervalId = setInterval(this.fetch, 1000 * 10);
+		}
+
 		await this.checkBrowserSession();
 	}
 
@@ -310,8 +311,7 @@ export default class Connection {
 				this.browserSessionInputs.shift();
 				this.browserSessionInputBytes -= frame.byteLength;
 			}
-		} finally { this.drainingBrowserSessionInputs = false; }
-	}
+		} finally { this.drainingBrowserSessionInputs = false; }	}
 
 	/**
 	 * クライアントからメッセージ受信時
