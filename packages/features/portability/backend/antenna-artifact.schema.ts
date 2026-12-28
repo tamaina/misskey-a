@@ -6,6 +6,7 @@
 import * as v from 'valibot';
 import { packedJsonValueSchema, toPackedJsonValue, type PackedJsonValue } from '../../users/backend/json-value.schema.js';
 import { objectInput } from '../../api/backend/transport/input.schema.js';
+import { antennaKeywordsInputSchema, antennaUsersInputSchema } from '../../timelines/backend/antenna.schema.js';
 
 /** Imported file JSON is queued before antenna domain validation. */
 export type AntennaArtifact = PackedJsonValue;
@@ -19,10 +20,10 @@ export function parseAntennaArtifact(text: string): AntennaArtifact {
 export const importedAntennaSchema = objectInput({
 	name: v.pipe(v.string(), v.minCodePoints(1), v.maxCodePoints(100)),
 	src: v.picklist(['home', 'all', 'users', 'list', 'users_blacklist']),
-	userListAccts: v.optional(v.nullable(v.array(v.string()))),
-	keywords: v.array(v.array(v.string())),
-	excludeKeywords: v.array(v.array(v.string())),
-	users: v.array(v.string()),
+	userListAccts: v.optional(v.nullable(antennaUsersInputSchema)),
+	keywords: antennaKeywordsInputSchema,
+	excludeKeywords: antennaKeywordsInputSchema,
+	users: antennaUsersInputSchema,
 	caseSensitive: v.boolean(),
 	localOnly: v.optional(v.boolean()),
 	excludeBots: v.optional(v.boolean()),
