@@ -25,6 +25,7 @@ import { bindThis } from '@features/runtime/backend/decorators.js';
 import { IdService } from '@features/runtime/backend/services/IdService.js';
 import { AuthenticateService } from '../transport/AuthenticateService.js';
 import { CacheService } from '@features/users/backend/services/CacheService.js';
+import { GlobalEventService } from '@features/runtime/backend/services/GlobalEventService.js';
 import { RoleService } from '@features/roles/backend/services/RoleService.js';
 import { LoggerService } from '@features/runtime/backend/services/LoggerService.js';
 import { Logger } from '@features/runtime/backend/logging/logger.js';
@@ -516,6 +517,7 @@ export class OAuth2ProviderService implements OnApplicationShutdown {
 		private readonly authenticateService: AuthenticateService,
 		@Inject(SudoService) private readonly local: CredentialIssuanceAuthorization,
 		private rateLimiterService: RateLimiterService,
+		private globalEventService: GlobalEventService,
 	) {
 		this.#state = new OAuthStateStore(redis);
 		this.#logger = loggerService.getLogger('oauth');
@@ -619,6 +621,14 @@ export class OAuth2ProviderService implements OnApplicationShutdown {
 			codeChallengeMethod: seed.codeChallengeMethod,
 			resource: seed.resource,
 		};
+	}
+
+	async #deleteAccessTokenAndNotify(id: string): Promise<void> {
+		const token = await this.accessTokensRepository.findOneBy({ id });
+		await this.accessTokensRepository.delete({ id });
+		if (token != null) {
+			this.globalEventService.publishInternalEvent('accessTokenRevoked', { id: token.id, userId: token.userId });
+		}
 	}
 
 	async #findUserByLoginToken(loginToken: string): Promise<{ user: MiLocalUser; identity: SudoIdentity }> {
@@ -841,7 +851,7 @@ export class OAuth2ProviderService implements OnApplicationShutdown {
 
 				const claim = await this.#state.claimCode<AuthorizationCodeGrant>(code);
 				if (!claim.claimed || !claim.grant) {
-					if (claim.replayTokenId) await this.accessTokensRepository.delete({ id: claim.replayTokenId });
+					if (claim.replayTokenId) await this.deleteAccessTokenAndNotify(claim.replayTokenId);
 					throw new InvalidGrantError('grant request is invalid');
 				}
 				const granted = claim.grant;
@@ -887,7 +897,7 @@ export class OAuth2ProviderService implements OnApplicationShutdown {
 				try {
 					if (!await this.#state.publishToken(code, tokenId)) throw new InvalidGrantError('grant request is invalid');
 				} catch (error) {
-					await this.accessTokensRepository.delete({ id: tokenId });
+					await this.deleteAccessTokenAndNotify(tokenId);
 					throw error;
 				}
 				this.#logger.info('Generated OAuth access token');

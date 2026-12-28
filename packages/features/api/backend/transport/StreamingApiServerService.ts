@@ -12,6 +12,7 @@ import { DI } from '@/di-symbols.js';
 import type { MiAccessToken } from '@features/persistence/backend/repositories/models.js';
 import { bindThis } from '@features/runtime/backend/decorators.js';
 import type { MiLocalUser } from '@features/users/backend/models/User.js';
+import type { GlobalEvents } from '@features/runtime/backend/services/GlobalEventService.js';
 import { UserService } from '@features/users/backend/services/UserService.js';
 import { AuthenticateService, AuthenticationError } from '@features/auth/backend/transport/AuthenticateService.js';
 import MainStreamConnection, { ConnectionRequest } from './stream/Connection.js';
@@ -30,6 +31,7 @@ export class StreamingApiServerService {
 	#connections = new Map<WebSocket.WebSocket, number>();
 	#cleanConnectionsIntervalId: NodeJS.Timeout | null = null;
 	#activeUsers = new Map<MiLocalUser['id'], { connections: number; intervalId: NodeJS.Timeout; }>();
+	#userConnections = new Map<MiLocalUser['id'], Map<WebSocket.WebSocket, { user: MiLocalUser; app: MiAccessToken | null; }>>();
 
 	constructor(
 		@Inject(DI.redisForSub)
@@ -91,7 +93,7 @@ export class StreamingApiServerService {
 
 			if (this.#stopping) { socket.destroy(); return; }
 
-			if (user?.isSuspended) {
+			if (user?.isSuspended || user?.isDeleted) {
 				socket.write('HTTP/1.1 403 Forbidden\r\n\r\n');
 				socket.destroy();
 				return;
@@ -102,6 +104,7 @@ export class StreamingApiServerService {
 				user,
 				token: app,
 				browserSession,
+				credential: token,
 			}, contextId);
 			const stream = await this.moduleRef.create(MainStreamConnection, contextId);
 
@@ -130,6 +133,9 @@ export class StreamingApiServerService {
 
 		const onGlobalMessage = (_: string, data: string) => {
 			const parsed = JSON.parse(data);
+			if (parsed.channel === 'internal') {
+				this.onInternalEvent(parsed.message);
+			}
 			fanout.dispatch(parsed.channel, parsed.message);
 		};
 		this.redisForSub.on('message', onGlobalMessage);
@@ -140,7 +146,7 @@ export class StreamingApiServerService {
 			user: MiLocalUser | null;
 			app: MiAccessToken | null
 		}) => {
-			const { stream, user } = ctx;
+			const { stream, user, app } = ctx;
 
 			const ev = new EventEmitter();
 
@@ -149,14 +155,14 @@ export class StreamingApiServerService {
 
 			this.#connections.set(connection, Date.now());
 
-			if (user) this.onUserConnected(user);
+			if (user) this.onUserConnected(user, connection, app);
 
 			connection.once('close', () => {
 				ev.removeAllListeners();
 				stream.dispose();
 				detachFromFanout();
 				this.#connections.delete(connection);
-				if (user) this.onUserDisconnected(user);
+				if (user) this.onUserDisconnected(user, connection);
 			});
 
 			await stream.listen(ev, connection);
@@ -181,7 +187,59 @@ export class StreamingApiServerService {
 	}
 
 	@bindThis
-	private onUserConnected(user: MiLocalUser): void {
+	private onInternalEvent(message: GlobalEvents['internal']['payload']): void {
+		switch (message.type) {
+			case 'userChangeSuspendedState': {
+				if (message.body.isSuspended) {
+					this.closeUserConnections(message.body.id, () => true);
+				}
+				break;
+			}
+			case 'userChangeDeletedState': {
+				if (message.body.isDeleted) {
+					this.closeUserConnections(message.body.id, () => true);
+				}
+				break;
+			}
+			case 'userTokenRegenerated': {
+				// ネイティブトークンで認証された接続をすべて切断する
+				this.closeUserConnections(message.body.id, ({ app }) => app == null);
+				break;
+			}
+			case 'accessTokenRevoked': {
+				const { id } = message.body;
+				this.closeUserConnections(message.body.userId, ({ app }) => app != null && app.id === id);
+				break;
+			}
+			default:
+				break;
+		}
+	}
+
+	@bindThis
+	private closeUserConnections(
+		userId: MiLocalUser['id'],
+		predicate: (ctx: { user: MiLocalUser; app: MiAccessToken | null; }) => boolean,
+	): void {
+		const connections = this.#userConnections.get(userId);
+		if (!connections) return;
+
+		for (const [connection, ctx] of connections) {
+			if (!predicate(ctx)) continue;
+			// close 後 (CLOSING) は ws が送信を破棄し、受信は Connection 側の readyState チェックで無視される
+			connection.close(1008);
+		}
+	}
+
+	@bindThis
+	private onUserConnected(user: MiLocalUser, connection: WebSocket.WebSocket, app: MiAccessToken | null): void {
+		let connections = this.#userConnections.get(user.id);
+		if (!connections) {
+			connections = new Map();
+			this.#userConnections.set(user.id, connections);
+		}
+		connections.set(connection, { user, app });
+
 		const activeUser = this.#activeUsers.get(user.id);
 		if (activeUser) {
 			activeUser.connections++;
@@ -198,7 +256,13 @@ export class StreamingApiServerService {
 	}
 
 	@bindThis
-	private onUserDisconnected(user: MiLocalUser): void {
+	private onUserDisconnected(user: MiLocalUser, connection: WebSocket.WebSocket): void {
+		const connections = this.#userConnections.get(user.id);
+		if (connections) {
+			connections.delete(connection);
+			if (connections.size === 0) this.#userConnections.delete(user.id);
+		}
+
 		const activeUser = this.#activeUsers.get(user.id);
 		if (!activeUser) return;
 

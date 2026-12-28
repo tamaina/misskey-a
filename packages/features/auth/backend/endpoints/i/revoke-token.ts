@@ -43,6 +43,7 @@ export const meta = {
 } as const;
 export interface IRevokeTokenDependencies {
 	accessTokensRepository: TokenRevocationRepository;
+	globalEventService: { publishInternalEvent(type: 'accessTokenRevoked', value: { id: MiAccessToken['id']; userId: MiLocalUser['id'] }): void };
 }
 export function createIRevokeTokenProcedure(deps: IRevokeTokenDependencies) {
 	return createApiProcedure<MiLocalUser>()(IRevokeTokenContract).handler(async ({ input, context }) => {
@@ -70,6 +71,8 @@ export function createIRevokeTokenProcedure(deps: IRevokeTokenDependencies) {
 			}
 
 			await deps.accessTokensRepository.delete({ id: target.id });
+
+			deps.globalEventService.publishInternalEvent('accessTokenRevoked', { id: target.id, userId: target.userId });
 		})();
 		return result;
 	});

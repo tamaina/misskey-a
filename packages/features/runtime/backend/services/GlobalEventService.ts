@@ -10,6 +10,7 @@ import * as Redis from 'ioredis';
 import * as Reversi from 'misskey-reversi';
 import type { MiChannel } from '@features/channels/backend/models/Channel.js';
 import type { MiUser } from '@features/users/backend/models/User.js';
+import type { MiAccessToken } from '@features/auth/backend/models/AccessToken.js';
 import type { MiUserProfile } from '@features/users/backend/models/UserProfile.js';
 import type { MiNote } from '@features/notes/backend/models/Note.js';
 import type { MiAntenna } from '@features/timelines/backend/models/Antenna.js';
@@ -242,6 +243,7 @@ export interface InternalEventTypes {
 	userChangeSuspendedState: { id: MiUser['id']; isSuspended: MiUser['isSuspended']; } | { id: MiUser['id']; isRemoteSuspended: MiUser['isRemoteSuspended']; };
 	userChangeDeletedState: { id: MiUser['id']; isDeleted: MiUser['isDeleted']; };
 	userTokenRegenerated: { id: MiUser['id']; oldToken: string; newToken: string; };
+	accessTokenRevoked: { id: MiAccessToken['id']; userId: MiUser['id']; };
 	remoteUserUpdated: { id: MiUser['id']; };
 	localUserUpdated: { id: MiUser['id']; };
 	follow: { followerId: MiUser['id']; followeeId: MiUser['id']; };
