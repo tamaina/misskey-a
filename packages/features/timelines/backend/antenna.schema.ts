@@ -4,7 +4,12 @@
  */
 
 import * as v from 'valibot';
-import { ANTENNA_KEYWORD_GROUPS_MAX, ANTENNA_KEYWORDS_PER_GROUP_MAX, ANTENNA_KEYWORD_LENGTH_MAX, ANTENNA_USERS_MAX } from './models/Antenna.js';
+
+// アンテナはすべての新着ノートに対して評価されるため、キーワードやユーザーの指定数に上限を設ける
+export const ANTENNA_KEYWORD_GROUPS_MAX = 100;
+export const ANTENNA_KEYWORDS_PER_GROUP_MAX = 16;
+export const ANTENNA_KEYWORD_LENGTH_MAX = 128;
+export const ANTENNA_USERS_MAX = 1000;
 
 export const antennaKeywordsInputSchema = v.pipe(
 	v.array(v.pipe(v.array(v.pipe(v.string(), v.maxLength(ANTENNA_KEYWORD_LENGTH_MAX))), v.maxLength(ANTENNA_KEYWORDS_PER_GROUP_MAX))),

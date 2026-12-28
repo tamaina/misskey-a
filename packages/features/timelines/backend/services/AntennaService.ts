@@ -15,7 +15,7 @@ import { DI } from '@/di-symbols.js';
 import * as Acct from '@features/federation/backend/utility/acct.js';
 import type { Packed } from '@features/index/backend/packed.schema.js';
 import type { AntennasRepository, UserListMembershipsRepository } from '@features/persistence/backend/repositories/models.js';
-import { ANTENNA_KEYWORD_GROUPS_MAX, ANTENNA_KEYWORD_LENGTH_MAX, ANTENNA_KEYWORDS_PER_GROUP_MAX, ANTENNA_USERS_MAX } from '../models/Antenna.js';
+import { ANTENNA_KEYWORD_GROUPS_MAX, ANTENNA_KEYWORD_LENGTH_MAX, ANTENNA_KEYWORDS_PER_GROUP_MAX, ANTENNA_USERS_MAX } from '../antenna.schema.js';
 import type { MiAntenna } from '../models/Antenna.js';
 import type { MiNote } from '@features/notes/backend/models/Note.js';
 import type { MiUser } from '@features/users/backend/models/User.js';
