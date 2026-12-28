@@ -9,11 +9,12 @@ import * as Redis from 'ioredis';
 import { ModuleRef } from '@nestjs/core';
 import type { UserListMembershipsRepository } from '@features/persistence/backend/repositories/models.js';
 import type { MiUser } from '@features/users/backend/models/User.js';
-import type { MiUserList } from '../models/UserList.js';
-import type { MiUserListMembership } from '../models/UserListMembership.js';
 import { IdService } from '@features/runtime/backend/services/IdService.js';
 import type { GlobalEvents } from '@features/runtime/backend/services/GlobalEventService.js';
 import { GlobalEventService } from '@features/runtime/backend/services/GlobalEventService.js';
+import type { MiUserList } from '@features/relationships/backend/models/UserList.js';
+import type { MiUserListMembership } from '@features/relationships/backend/models/UserListMembership.js';
+import { GlobalEventSubscriber, type InternalEvent } from '@features/runtime/backend/services/GlobalEventSubscriber.js';
 import { DI } from '@/di-symbols.js';
 import { UserEntityService } from '@features/users/backend/serializers/UserEntityService.js';
 import { bindThis } from '@features/runtime/backend/decorators.js';
@@ -24,6 +25,7 @@ import { SystemAccountService } from '@features/users/backend/services/SystemAcc
 
 @Injectable()
 export class UserListService implements OnApplicationShutdown, OnModuleInit {
+	private readonly unsubscribe: () => void;
 	public static TooManyUsersError = class extends Error {};
 
 	public membersCache: RedisKVCache<Set<string>>;
@@ -35,9 +37,6 @@ export class UserListService implements OnApplicationShutdown, OnModuleInit {
 		@Inject(DI.redis)
 		private redisClient: Redis.Redis,
 
-		@Inject(DI.redisForSub)
-		private redisForSub: Redis.Redis,
-
 		@Inject(DI.userListMembershipsRepository)
 		private userListMembershipsRepository: UserListMembershipsRepository,
 
@@ -46,6 +45,7 @@ export class UserListService implements OnApplicationShutdown, OnModuleInit {
 		private globalEventService: GlobalEventService,
 		private queueService: QueueService,
 		private systemAccountService: SystemAccountService,
+		globalEventSubscriber: GlobalEventSubscriber,
 	) {
 		this.membersCache = new RedisKVCache<Set<string>>(this.redisClient, 'userListMembers', {
 			lifetime: 1000 * 60 * 30, // 30m
@@ -58,7 +58,7 @@ export class UserListService implements OnApplicationShutdown, OnModuleInit {
 			fromRedisConverter: (value) => new Set(JSON.parse(value)),
 		});
 
-		this.redisForSub.on('message', this.onMessage);
+		this.unsubscribe = globalEventSubscriber.subscribeInternal(this.onInternalEvent);
 	}
 
 	async onModuleInit() {
@@ -66,20 +66,15 @@ export class UserListService implements OnApplicationShutdown, OnModuleInit {
 	}
 
 	@bindThis
-	private async onMessage(_: string, data: string): Promise<void> {
-		const obj = JSON.parse(data);
-
-		if (obj.channel === 'internal') {
-			const { type, body } = obj.message as GlobalEvents['internal']['payload'];
-			switch (type) {
-				case 'userListMemberAdded':
-				case 'userListMemberRemoved': {
-					await this.membersCache.delete(body.userListId);
-					break;
-				}
-				default:
-					break;
+	private async onInternalEvent({ type, body }: InternalEvent): Promise<void> {
+		switch (type) {
+			case 'userListMemberAdded':
+			case 'userListMemberRemoved': {
+				await this.membersCache.delete(body.userListId);
+				break;
 			}
+			default:
+				break;
 		}
 	}
 
@@ -252,7 +247,7 @@ export class UserListService implements OnApplicationShutdown, OnModuleInit {
 
 	@bindThis
 	public dispose(): void {
-		this.redisForSub.off('message', this.onMessage);
+		this.unsubscribe();
 		this.membersCache.dispose();
 	}
 

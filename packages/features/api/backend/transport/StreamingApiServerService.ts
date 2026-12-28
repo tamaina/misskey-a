@@ -15,6 +15,7 @@ import type { MiLocalUser } from '@features/users/backend/models/User.js';
 import type { GlobalEvents } from '@features/runtime/backend/services/GlobalEventService.js';
 import { UserService } from '@features/users/backend/services/UserService.js';
 import { AuthenticateService, AuthenticationError } from '@features/auth/backend/transport/AuthenticateService.js';
+import { GlobalEventSubscriber, type InternalEvent } from '@features/runtime/backend/services/GlobalEventSubscriber.js';
 import MainStreamConnection, { ConnectionRequest } from './stream/Connection.js';
 import { StreamingChannelFanout } from './stream/StreamingChannelFanout.js';
 import type * as http from 'node:http';
@@ -34,9 +35,7 @@ export class StreamingApiServerService {
 	#userConnections = new Map<MiLocalUser['id'], Map<WebSocket.WebSocket, { user: MiLocalUser; app: MiAccessToken | null; }>>();
 
 	constructor(
-		@Inject(DI.redisForSub)
-		private redisForSub: Redis.Redis,
-
+		private globalEventSubscriber: GlobalEventSubscriber,
 		private moduleRef: ModuleRef,
 		private authenticateService: AuthenticateService,
 		private usersService: UserService,
@@ -44,7 +43,7 @@ export class StreamingApiServerService {
 	}
 
 	@bindThis
-	public attach(server: http.Server): void {
+	public async attach(server: http.Server): Promise<void> {
 		const wss = this.#wss = new WebSocket.WebSocketServer({
 			noServer: true,
 			maxPayload: 1024 * 1024, // 1MiB
@@ -131,15 +130,12 @@ export class StreamingApiServerService {
 
 		const fanout = new StreamingChannelFanout();
 
-		const onGlobalMessage = (_: string, data: string) => {
-			const parsed = JSON.parse(data);
-			if (parsed.channel === 'internal') {
-				this.onInternalEvent(parsed.message);
+		this.#stopRedis = await this.globalEventSubscriber.subscribe(({ channel, message }) => {
+			if (channel === 'internal') {
+				this.onInternalEvent(message as InternalEvent);
 			}
-			fanout.dispatch(parsed.channel, parsed.message);
-		};
-		this.redisForSub.on('message', onGlobalMessage);
-		this.#stopRedis = () => this.redisForSub.off('message', onGlobalMessage);
+			fanout.dispatch(channel, message);
+		}, channel => fanout.getSubscriberCount(channel) > 0);
 
 		wss.on('connection', async (connection: WebSocket.WebSocket, request: http.IncomingMessage, ctx: {
 			stream: MainStreamConnection,
@@ -187,7 +183,7 @@ export class StreamingApiServerService {
 	}
 
 	@bindThis
-	private onInternalEvent(message: GlobalEvents['internal']['payload']): void {
+	private onInternalEvent(message: InternalEvent): void {
 		switch (message.type) {
 			case 'userChangeSuspendedState': {
 				if (message.body.isSuspended) {

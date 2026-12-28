@@ -24,7 +24,6 @@ import type { TransformResult } from 'rolldown';
 import path from 'node:path';
 import { hash, toBase62 } from '../vite.config';
 import { minimatch } from 'minimatch';
-import {
 	type AttributeNode,
 	type DirectiveNode,
 	type ElementNode,

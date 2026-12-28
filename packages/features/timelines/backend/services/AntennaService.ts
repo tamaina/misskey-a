@@ -21,6 +21,17 @@ import type { MiNote } from '@features/notes/backend/models/Note.js';
 import type { MiUser } from '@features/users/backend/models/User.js';
 import { CacheService } from '@features/users/backend/services/CacheService.js';
 import type { OnApplicationShutdown } from '@nestjs/common';
+import { GlobalEventSubscriber, type InternalEvent } from '@features/runtime/backend/services/GlobalEventSubscriber.js';
+import type { DeepReadonly } from '@features/runtime/backend/types.js';
+
+type NoteUser = Pick<MiUser, 'id' | 'username' | 'host' | 'isBot'>;
+type CachedAntenna = DeepReadonly<MiAntenna>;
+
+type NoteMatchCache = {
+	rawText?: string;
+	lowerText?: string;
+	userAcct?: string;
+};
 
 /**
  * 文字列を先頭から maxLength 文字 (コードポイント単位、API の maxLength と同じ数え方) までに切り詰める。
@@ -39,20 +50,18 @@ function truncateByCodePoints(str: string, maxLength: number): string {
 
 @Injectable()
 export class AntennaService implements OnApplicationShutdown {
+	private readonly unsubscribe: () => void;
 	private antennasFetched: boolean;
-	private antennas: MiAntenna[];
+	private antennas: CachedAntenna[];
 	// ノートごとに users をパースし直さないよう、アンテナ (のオブジェクト) ごとに正規化済みの acct を保持する
 	// アンテナが更新されるとオブジェクトごと差し替えられるので、WeakMap で古いものは自然に破棄される
-	private antennaUserAcctsCache = new WeakMap<MiAntenna, Set<string>>();
+	private antennaUserAcctsCache = new WeakMap<CachedAntenna, Set<string>>();
 	// 同様に、ノートごとにキーワードを正規化し直さないよう、アンテナごとに正規化済みのキーワードを保持する
-	private antennaKeywordsCache = new WeakMap<MiAntenna, { keywords: string[][]; excludeKeywords: string[][] }>();
+	private antennaKeywordsCache = new WeakMap<CachedAntenna, { keywords: string[][]; excludeKeywords: string[][] }>();
 
 	constructor(
 		@Inject(DI.redisForTimelines)
 		private redisForTimelines: Redis.Redis,
-
-		@Inject(DI.redisForSub)
-		private redisForSub: Redis.Redis,
 
 		@Inject(DI.antennasRepository)
 		private antennasRepository: AntennasRepository,
@@ -64,59 +73,55 @@ export class AntennaService implements OnApplicationShutdown {
 		private utilityService: UtilityService,
 		private globalEventService: GlobalEventService,
 		private fanoutTimelineService: FanoutTimelineService,
+		globalEventSubscriber: GlobalEventSubscriber,
 	) {
 		this.antennasFetched = false;
 		this.antennas = [];
 
-		this.redisForSub.on('message', this.onRedisMessage);
+		this.unsubscribe = globalEventSubscriber.subscribeInternal(this.onInternalEvent);
 	}
 
 	@bindThis
-	private async onRedisMessage(_: string, data: string): Promise<void> {
-		const obj = JSON.parse(data);
-
-		if (obj.channel === 'internal') {
-			const { type, body } = obj.message as GlobalEvents['internal']['payload'];
-			switch (type) {
-				case 'antennaCreated':
+	private onInternalEvent({ type, body }: InternalEvent): void {
+		switch (type) {
+			case 'antennaCreated':
+				this.antennas.push({ // TODO: このあたりのデシリアライズ処理は各modelファイル内に関数としてexportしたい
+					...body,
+					lastUsedAt: new Date(body.lastUsedAt),
+					user: null, // joinなカラムは通常取ってこないので
+					userList: null, // joinなカラムは通常取ってこないので
+				});
+				break;
+			case 'antennaUpdated': {
+				const idx = this.antennas.findIndex(a => a.id === body.id);
+				if (idx >= 0) {
+					this.antennas[idx] = { // TODO: このあたりのデシリアライズ処理は各modelファイル内に関数としてexportしたい
+						...body,
+						lastUsedAt: new Date(body.lastUsedAt),
+						user: null, // joinなカラムは通常取ってこないので
+						userList: null, // joinなカラムは通常取ってこないので
+					};
+				} else {
+					// サーバ起動時にactiveじゃなかった場合、リストに持っていないので追加する必要あり
 					this.antennas.push({ // TODO: このあたりのデシリアライズ処理は各modelファイル内に関数としてexportしたい
 						...body,
 						lastUsedAt: new Date(body.lastUsedAt),
 						user: null, // joinなカラムは通常取ってこないので
 						userList: null, // joinなカラムは通常取ってこないので
 					});
-					break;
-				case 'antennaUpdated': {
-					const idx = this.antennas.findIndex(a => a.id === body.id);
-					if (idx >= 0) {
-						this.antennas[idx] = { // TODO: このあたりのデシリアライズ処理は各modelファイル内に関数としてexportしたい
-							...body,
-							lastUsedAt: new Date(body.lastUsedAt),
-							user: null, // joinなカラムは通常取ってこないので
-							userList: null, // joinなカラムは通常取ってこないので
-						};
-					} else {
-						// サーバ起動時にactiveじゃなかった場合、リストに持っていないので追加する必要あり
-						this.antennas.push({ // TODO: このあたりのデシリアライズ処理は各modelファイル内に関数としてexportしたい
-							...body,
-							lastUsedAt: new Date(body.lastUsedAt),
-							user: null, // joinなカラムは通常取ってこないので
-							userList: null, // joinなカラムは通常取ってこないので
-						});
-					}
 				}
-					break;
-				case 'antennaDeleted':
-					this.antennas = this.antennas.filter(a => a.id !== body.id);
-					break;
-				default:
-					break;
 			}
+				break;
+			case 'antennaDeleted':
+				this.antennas = this.antennas.filter(a => a.id !== body.id);
+				break;
+			default:
+				break;
 		}
 	}
 
 	@bindThis
-	public async addNoteToAntennas(note: MiNote, noteUser: { id: MiUser['id']; username: string; host: string | null; isBot: boolean; }): Promise<MiAntenna[]> {
+	public async addNoteToAntennas(note: MiNote, noteUser: NoteUser): Promise<CachedAntenna[]> {
 		const antennas = await this.getAntennas();
 		const antennasWithMatchResult = await Promise.all(antennas.map(antenna => this.checkHitAntenna(antenna, note, noteUser).then(hit => [antenna, hit] as const)));
 		const matchedAntennas = antennasWithMatchResult.filter(([, hit]) => hit).map(([antenna]) => antenna);
@@ -135,7 +140,7 @@ export class AntennaService implements OnApplicationShutdown {
 	// NOTE: フォローしているユーザーのノート、リストのユーザーのノート、グループのユーザーのノート指定はパフォーマンス上の理由で無効になっている
 
 	@bindThis
-	public async checkHitAntenna(antenna: MiAntenna, note: (MiNote | Packed<'Note'>), noteUser: { id: MiUser['id']; username: string; host: string | null; isBot: boolean; }): Promise<boolean> {
+	public async checkHitAntenna(antenna: CachedAntenna, note: MiNote | Packed<'Note'>, noteUser: NoteUser, noteCache: NoteMatchCache = {}): Promise<boolean> {
 		if (antenna.excludeNotesInSensitiveChannel && note.channel?.isSensitive) return false;
 
 		if (antenna.excludeBots && noteUser.isBot) return false;
@@ -202,7 +207,7 @@ export class AntennaService implements OnApplicationShutdown {
 	}
 
 	@bindThis
-	private getAntennaKeywords(antenna: MiAntenna): { keywords: string[][]; excludeKeywords: string[][] } {
+	private getAntennaKeywords(antenna: CachedAntenna): { keywords: string[][]; excludeKeywords: string[][] } {
 		let cached = this.antennaKeywordsCache.get(antenna);
 		if (cached == null) {
 			cached = {
@@ -216,7 +221,7 @@ export class AntennaService implements OnApplicationShutdown {
 
 	// 上限の導入前に保存されたものなど、上限を超える指定があっても評価する数・長さは上限までに抑える
 	@bindThis
-	private normalizeKeywords(keywords: string[][], caseSensitive: boolean): string[][] {
+	private normalizeKeywords(keywords: CachedAntenna['keywords'], caseSensitive: boolean): string[][] {
 		const result: string[][] = [];
 
 		for (const group of keywords) {
@@ -241,7 +246,7 @@ export class AntennaService implements OnApplicationShutdown {
 	}
 
 	@bindThis
-	private getAntennaUserAccts(antenna: MiAntenna): Set<string> {
+	private getAntennaUserAccts(antenna: CachedAntenna): Set<string> {
 		let accts = this.antennaUserAcctsCache.get(antenna);
 		if (accts == null) {
 			accts = new Set(antenna.users.slice(0, ANTENNA_USERS_MAX).map(x => {
@@ -312,7 +317,7 @@ export class AntennaService implements OnApplicationShutdown {
 
 	@bindThis
 	public dispose(): void {
-		this.redisForSub.off('message', this.onRedisMessage);
+		this.unsubscribe();
 	}
 
 	@bindThis

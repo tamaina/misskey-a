@@ -355,6 +355,10 @@ export type ModerationLogPayloads = {
 	};
 };
 
+export type DeepReadonly<T> = T extends Date ? T : T extends object ? {
+	readonly [K in keyof T]: DeepReadonly<T[K]>;
+} : T;
+
 export type Serialized<T> = {
 	[K in keyof T]:
 	// Empty JSON objects use never-valued indexes; never must not become a date string.

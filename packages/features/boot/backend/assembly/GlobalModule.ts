@@ -13,7 +13,7 @@ import { Config, loadConfig } from '@/config.js';
 import { createPostgresDataSource } from '@features/persistence/backend/postgres.js';
 import { RepositoryModule } from '@features/persistence/backend/repositories/RepositoryModule.js';
 import { allSettled } from '@features/runtime/backend/async/promise-tracker.js';
-import { GlobalEvents } from '@features/runtime/backend/services/GlobalEventService.js';
+import { GlobalEventSubscriber } from '@features/runtime/backend/services/GlobalEventSubscriber.js';
 import type { Provider, OnApplicationShutdown } from '@nestjs/common';
 
 const $config: Provider = {
@@ -73,9 +73,16 @@ const $redisForPub: Provider = {
 
 const $redisForSub: Provider = {
 	provide: DI.redisForSub,
-	useFactory: (config: Config) => {
+	useFactory: async (config: Config) => {
 		const redis = new Redis.Redis(config.redisForPubsub);
-		redis.subscribe(config.host);
+		// サーバーとキューワーカーに共通の内部イベントだけを購読する
+		try {
+			// サーバーとキューワーカーに共通の内部イベントと、9k の MCP ストリーム購読が読む互換チャンネルを購読する
+			await redis.subscribe(config.redisEventChannels.internal, config.host);
+		} catch (err) {
+			redis.disconnect();
+			throw err;
+		}
 		return redis;
 	},
 	inject: [DI.config],
@@ -99,7 +106,7 @@ const $redisForReactions: Provider = {
 
 const $meta: Provider = {
 	provide: DI.meta,
-	useFactory: async (db: DataSource, redisForSub: Redis.Redis) => {
+	useFactory: async (db: DataSource, globalEventSubscriber: GlobalEventSubscriber) => {
 		const meta = await db.transaction(async transactionalEntityManager => {
 			// 過去のバグでレコードが複数出来てしまっている可能性があるので新しいIDを優先する
 			const metas = await transactionalEntityManager.find(MiMeta, {
@@ -128,37 +135,23 @@ const $meta: Provider = {
 			}
 		});
 
-		async function onMessage(_: string, data: string): Promise<void> {
-			const obj = JSON.parse(data);
-
-			if (obj.channel === 'internal') {
-				const { type, body } = obj.message as GlobalEvents['internal']['payload'];
-				switch (type) {
-					case 'metaUpdated': {
-						for (const key in body.after) {
-							(meta as any)[key] = (body.after as any)[key];
-						}
-						meta.rootUser = null; // joinなカラムは通常取ってこないので
-						break;
-					}
-					default:
-						break;
-				}
+		globalEventSubscriber.subscribeInternal(({ type, body }) => {
+			if (type === 'metaUpdated') {
+				Object.assign(meta, body.after);
+				meta.rootUser = null; // joinなカラムは通常取ってこないので
 			}
-		}
-
-		redisForSub.on('message', onMessage);
+		});
 
 		return meta;
 	},
-	inject: [DI.db, DI.redisForSub],
+	inject: [DI.db, GlobalEventSubscriber],
 };
 
 @Global()
 @Module({
 	imports: [RepositoryModule],
-	providers: [$config, $db, $meta, $meilisearch, $redis, $redisForPub, $redisForSub, $redisForTimelines, $redisForReactions],
-	exports: [$config, $db, $meta, $meilisearch, $redis, $redisForPub, $redisForSub, $redisForTimelines, $redisForReactions, RepositoryModule],
+	providers: [$config, $db, $meta, $meilisearch, $redis, $redisForPub, $redisForSub, $redisForTimelines, $redisForReactions, GlobalEventSubscriber],
+	exports: [$config, $db, $meta, $meilisearch, $redis, $redisForPub, $redisForSub, $redisForTimelines, $redisForReactions, GlobalEventSubscriber, RepositoryModule],
 })
 export class GlobalModule implements OnApplicationShutdown {
 	private disposing: Promise<void> | undefined;
