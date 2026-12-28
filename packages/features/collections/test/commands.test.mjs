@@ -73,7 +73,7 @@ test('native commands require the authenticated actor; request fields cannot spo
 		}
 		await invoke(feature, route, { ...validInputs[route], actor: { id: 'request-spoof' } }, { id: 'trusted-id', extra: 'trusted entity field' });
 	}
-	assert.deepEqual(calls.map(call => call[1]), Object.keys(validInputs).map(() => ({ id: 'trusted-id', isSuspended: false, isDeleted: false, movedToUri: null, extra: 'trusted entity field' })));
+	assert.deepEqual(calls.map(call => call[1]), Object.keys(validInputs).map(() => ({ id: 'trusted-id', isSuspended: false, movedToUri: null, extra: 'trusted entity field' })));
 });
 
 test('only actual domain errors mapped by each native route become its corresponding API error', async () => {

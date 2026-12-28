@@ -785,9 +785,9 @@ describe('RoleService', () => {
 	describe('conditional role', () => {
 		test('～かつ～', async () => {
 			const [user1, user2, user3, user4] = await Promise.all([
-				createUser({ isBot: true, isCat: false, isSuspended: false, isDeleted: false }),
-				createUser({ isBot: false, isCat: true, isSuspended: false, isDeleted: false }),
-				createUser({ isBot: true, isCat: true, isSuspended: false, isDeleted: false }),
+				createUser({ isBot: true, isCat: false, isSuspended: false }),
+				createUser({ isBot: false, isCat: true, isSuspended: false }),
+				createUser({ isBot: true, isCat: true, isSuspended: false }),
 				createUser({ isBot: false, isCat: false, isSuspended: true }),
 			]);
 			const role1 = await createConditionalRole({
@@ -820,9 +820,9 @@ describe('RoleService', () => {
 
 		test('～または～', async () => {
 			const [user1, user2, user3, user4] = await Promise.all([
-				createUser({ isBot: true, isCat: false, isSuspended: false, isDeleted: false }),
-				createUser({ isBot: false, isCat: true, isSuspended: false, isDeleted: false }),
-				createUser({ isBot: true, isCat: true, isSuspended: false, isDeleted: false }),
+				createUser({ isBot: true, isCat: false, isSuspended: false }),
+				createUser({ isBot: false, isCat: true, isSuspended: false }),
+				createUser({ isBot: true, isCat: true, isSuspended: false }),
 				createUser({ isBot: false, isCat: false, isSuspended: true }),
 			]);
 			const role1 = await createConditionalRole({
@@ -855,9 +855,9 @@ describe('RoleService', () => {
 
 		test('～ではない', async () => {
 			const [user1, user2, user3] = await Promise.all([
-				createUser({ isBot: true, isCat: false, isSuspended: false, isDeleted: false }),
-				createUser({ isBot: false, isCat: true, isSuspended: false, isDeleted: false }),
-				createUser({ isBot: true, isCat: true, isSuspended: false, isDeleted: false }),
+				createUser({ isBot: true, isCat: false, isSuspended: false }),
+				createUser({ isBot: false, isCat: true, isSuspended: false }),
+				createUser({ isBot: true, isCat: true, isSuspended: false }),
 			]);
 			const role1 = await createConditionalRole({
 				id: aidx(),
@@ -938,7 +938,7 @@ describe('RoleService', () => {
 
 		test('サスペンド済みユーザである', async () => {
 			const [user1, user2] = await Promise.all([
-				createUser({ isSuspended: false, isDeleted: false }),
+				createUser({ isSuspended: false }),
 				createUser({ isSuspended: true }),
 			]);
 			const role = await createConditionalRole({

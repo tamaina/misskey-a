@@ -318,7 +318,9 @@ export class ApDbResolverService implements OnApplicationShutdown {
 
 	@bindThis
 	private async onMessage(_: string, data: string): Promise<void> {
-		const obj = JSON.parse(data);
+		// 9k: 同一の購読接続は streaming チャンネル（LF 区切り形式）にも入るため、封筒形式でないメッセージは無視する
+		let obj: any;
+		try { obj = JSON.parse(data); } catch { return; }
 		if (obj.channel === 'internal') {
 			const { type, body } = obj.message as GlobalEvents['internal']['payload'];
 			switch (type) {
