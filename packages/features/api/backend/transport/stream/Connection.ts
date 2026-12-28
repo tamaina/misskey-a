@@ -237,7 +237,7 @@ export default class Connection {
 	}
 
 	/** Internal outbound seam. Channel initialization still owns authorization and filtering. */
-	public attachNativeOutput(subscriber: StreamEventEmitter, output: NativeStreamOutput, routes: { channels: readonly NativeOutputChannel[]; broadcast?: boolean }) {
+	public attachNativeOutput(subscriber: StreamEventEmitter, output: NativeStreamOutput, routes: { channels: readonly NativeOutputChannel[]; broadcast?: boolean; periodicFetch?: boolean }) {
 		if (this.disposed || this.wsConnection || this.output) throw new Error('Connection already attached');
 		this.subscriber = subscriber;
 		this.output = output;
@@ -249,8 +249,8 @@ export default class Connection {
 			this.subscriber.on('broadcast', this.onBroadcastMessage);
 			this.listeningBroadcast = true;
 		}
-		// 9k: native pilot は listen() を通らないため、定期取得をここで開始する
-		if (this.user != null && !this.fetchIntervalId) {
+		// 9k: native pilot は listen() を通らないため、明示された場合のみ定期取得をここで開始する（短命な再生では動かさない）
+		if (routes.periodicFetch && this.user != null && !this.fetchIntervalId) {
 			this.fetchIntervalId = setInterval(this.fetch, 1000 * 10);
 		}
 	}

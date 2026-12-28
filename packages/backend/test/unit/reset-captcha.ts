@@ -43,7 +43,7 @@ describe('reset-captcha maintenance command', () => {
 		await subscriber.connect();
 		await admin.connect();
 		subscriber.on('message', (_, value: string) => { events.push(JSON.parse(value)); });
-		await subscriber.subscribe(config.host);
+		await subscriber.subscribe(config.redisEventChannels.internal);
 	});
 
 	afterAll(async () => {

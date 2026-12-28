@@ -77,8 +77,7 @@ const $redisForSub: Provider = {
 		const redis = new Redis.Redis(config.redisForPubsub);
 		// サーバーとキューワーカーに共通の内部イベントだけを購読する
 		try {
-			// サーバーとキューワーカーに共通の内部イベントと、9k の MCP ストリーム購読が読む互換チャンネルを購読する
-			await redis.subscribe(config.redisEventChannels.internal, config.host);
+			await redis.subscribe(config.redisEventChannels.internal);
 		} catch (err) {
 			redis.disconnect();
 			throw err;

@@ -49,7 +49,7 @@ export async function openNativeStreamPilot(
 				try { await onEvent(frame); } finally { pending--; }
 			},
 			failed: error => { stop({ reason: 'sink_failed', error }); },
-		}, { channels: ['main'], broadcast: params.broadcast });
+		}, { channels: ['main'], broadcast: params.broadcast, periodicFetch: true });
 		params.signal?.addEventListener('abort', close, { once: true });
 		await connection.init();
 		params.signal?.throwIfAborted();

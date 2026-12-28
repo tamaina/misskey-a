@@ -12,10 +12,13 @@ import type { DeepReadonly } from '@features/runtime/backend/types.js';
 import type { GlobalEvents } from './GlobalEventService.js';
 import type { Redis } from 'ioredis';
 
-type GlobalEvent = {
+export type GlobalEvent = {
 	[K in keyof GlobalEvents]: {
 		readonly channel: GlobalEvents[K]['name'];
 		readonly message: DeepReadonly<GlobalEvents[K]['payload']>;
+		/** 9k: streaming チャンネルのみ。発行ごとの識別子と発行時刻 (internal は持たない) */
+		readonly occurrenceId?: string;
+		readonly createdAt?: number;
 	};
 }[keyof GlobalEvents];
 
@@ -108,9 +111,12 @@ export class GlobalEventSubscriber implements OnApplicationShutdown {
 				if (hasSubscribers && !hasSubscribers(channel)) continue;
 				// 最初の配信先が見つかったときだけ本文をデコード・解析し、以降の配信先でも共有する
 				if (event == null) {
-					const message = parseJson(data, end + 1);
-					if (message == null || typeof message !== 'object') return;
-					event = { channel, message } as GlobalEvent;
+					const payload = parseJson(data, end + 1);
+					if (payload == null || typeof payload !== 'object') return;
+					// 9k: streaming の本文は { message, occurrenceId, createdAt }
+					const { message, occurrenceId, createdAt } = payload as { message?: unknown; occurrenceId?: unknown; createdAt?: unknown };
+					if (message == null || typeof occurrenceId !== 'string' || typeof createdAt !== 'number') return;
+					event = { channel, message, occurrenceId, createdAt } as GlobalEvent;
 				}
 				listener(event)?.catch(this.onError);
 			} catch (err) {

@@ -14,7 +14,8 @@ import { RedisKVCache, MemoryKVCache } from '@features/runtime/backend/cache/cac
 import type { MiUserKeypair } from '../models/UserKeypair.js';
 import { DI } from '@/di-symbols.js';
 import { bindThis } from '@features/runtime/backend/decorators.js';
-import { GlobalEventService, GlobalEvents } from '@features/runtime/backend/services/GlobalEventService.js';
+import { GlobalEventService } from '@features/runtime/backend/services/GlobalEventService.js';
+import { GlobalEventSubscriber, type InternalEvent } from '@features/runtime/backend/services/GlobalEventSubscriber.js';
 import { UserEntityService } from '@features/users/backend/serializers/UserEntityService.js';
 import * as slacc from 'slacc';
 import { createSlaccSigningKey } from '@misskey-dev/node-http-message-signatures/node/slacc';
@@ -26,17 +27,17 @@ type CachedSigningKey = { identity: string; key: CustomSigningKey };
 export class UserKeypairService implements OnApplicationShutdown {
 	private keypairEntityCache: RedisKVCache<MiUserKeypair>;
 	private privateKeyObjectCache: MemoryKVCache<CachedSigningKey>;
+	private readonly unsubscribe: () => void;
 
 	constructor(
 		@Inject(DI.redis)
 		private redisClient: Redis.Redis,
-		@Inject(DI.redisForSub)
-		private redisForSub: Redis.Redis,
 		@Inject(DI.userKeypairsRepository)
 		private userKeypairsRepository: UserKeypairsRepository,
 
 		private globalEventService: GlobalEventService,
 		private userEntityService: UserEntityService,
+		globalEventSubscriber: GlobalEventSubscriber,
 	) {
 		this.keypairEntityCache = new RedisKVCache<MiUserKeypair>(this.redisClient, 'userKeypair:v3', {
 			lifetime: 1000 * 60 * 60 * 24, // 24h
@@ -47,7 +48,7 @@ export class UserKeypairService implements OnApplicationShutdown {
 		});
 		this.privateKeyObjectCache = new MemoryKVCache<CachedSigningKey>(1000 * 60 * 60 * 1, 10000);
 
-		this.redisForSub.on('message', this.onMessage);
+		this.unsubscribe = globalEventSubscriber.subscribeInternal(this.onInternalEvent);
 	}
 
 	@bindThis
@@ -170,24 +171,17 @@ export class UserKeypairService implements OnApplicationShutdown {
 	}
 
 	@bindThis
-	private async onMessage(_: string, data: string): Promise<void> {
-		// 9k: 同一の購読接続は streaming チャンネル（LF 区切り形式）にも入るため、封筒形式でないメッセージは無視する
-		let obj: any;
-		try { obj = JSON.parse(data); } catch { return; }
-
-		if (obj.channel === 'internal') {
-			const { type, body } = obj.message as GlobalEvents['internal']['payload'];
-			switch (type) {
-				case 'userKeypairUpdated': {
-					await this.refresh(body.userId);
-					break;
-				}
+	private async onInternalEvent({ type, body }: InternalEvent): Promise<void> {
+		switch (type) {
+			case 'userKeypairUpdated': {
+				await this.refresh(body.userId);
+				break;
 			}
 		}
 	}
 	@bindThis
 	public dispose(): void {
-		this.redisForSub.off('message', this.onMessage);
+		this.unsubscribe();
 		this.keypairEntityCache.dispose();
 		this.privateKeyObjectCache.dispose();
 	}
