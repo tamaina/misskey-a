@@ -462,7 +462,7 @@ describe('ApDeliverManagerService (SQL)', () => {
 				username: 'activefollower',
 				inbox: 'https://active.example.com/inbox',
 				sharedInbox: 'https://active.example.com/shared-inbox',
-				isSuspended: false, isDeleted: false,
+				isSuspended: false,
 			});
 
 			const suspendedFollower = await createUser({
@@ -478,7 +478,7 @@ describe('ApDeliverManagerService (SQL)', () => {
 				username: 'noshared',
 				inbox: 'https://noshared.example.com/inbox',
 				sharedInbox: null,
-				isSuspended: false, isDeleted: false,
+				isSuspended: false,
 			});
 
 			// Create following relationships
