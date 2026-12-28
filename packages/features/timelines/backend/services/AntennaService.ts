@@ -33,14 +33,6 @@ type NoteMatchCache = {
 	userAcct?: string;
 };
 
-type NoteUser = Pick<MiUser, 'id' | 'username' | 'host' | 'isBot'>;
-
-type NoteMatchCache = {
-	rawText?: string;
-	lowerText?: string;
-	userAcct?: string;
-};
-
 /**
  * 文字列を先頭から maxLength 文字 (コードポイント単位、API の maxLength と同じ数え方) までに切り詰める。
  * サロゲートペアの途中で切らないよう、コードユニット単位の slice は使わない
