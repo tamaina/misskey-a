@@ -38,7 +38,7 @@ it('reuses existing mention/reply selection, querying MCP state separately from 
 	const redis = mockDeep<Redis.Redis>(); const webhooks = mockDeep<WebhooksRepository>(); const queue = mockDeep<QueueService>();
 	const legacy = { ...mcp, mode: 'legacy' as const }; const ownMcp = { ...mcp, id: 'mcp' };
 	webhooks.findBy.mockImplementation(async where => typeof where === 'object' && 'mode' in where && where.mode === 'mcp' ? [ownMcp] : [legacy]);
-	const service = new UserWebhookService(redis, webhooks, queue);
+	const service = new UserWebhookService(webhooks, queue, { subscribeInternal: () => () => {} } as never);
 	await service.enqueueUserWebhook('account', 'mention', content);
 	expect(queue.userWebhookDeliver).toHaveBeenCalledWith(legacy, 'mention', content); expect(queue.userWebhookDeliver).toHaveBeenCalledWith(ownMcp, 'mention', content);
 	expect(webhooks.findBy).toHaveBeenCalledWith({ userId: 'account', mode: 'mcp', active: true });
@@ -81,7 +81,7 @@ it('selects MCP reaction subscriptions even when the recipient owns the reacted 
 	const redis = mockDeep<Redis.Redis>(); const webhooks = mockDeep<WebhooksRepository>(); const queue = mockDeep<QueueService>();
 	const row = { ...mcp, on: ['reaction'] } as MiWebhook;
 	webhooks.findBy.mockResolvedValue([row]);
-	const service = new UserWebhookService(redis, webhooks, queue);
+	const service = new UserWebhookService(webhooks, queue, { subscribeInternal: () => () => {} } as never);
 	const payload = { note: { ...content.note, userId: 'account' }, user: { id: 'reactor' }, reaction: '👍' } as UserWebhookPayload<'reaction'>;
 	await service.enqueueUserWebhook('account', 'reaction', payload);
 	expect(queue.userWebhookDeliver).toHaveBeenCalledWith(row, 'reaction', payload); service.dispose();

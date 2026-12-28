@@ -106,7 +106,7 @@ async function setup() {
 	templates.getCommonData.mockResolvedValue({ config, instanceUrl: issuer, langs: [], frontendViteFiles: { entryJs: null, css: [], modulePreloads: [] } } as unknown as Awaited<ReturnType<HtmlTemplateService['getCommonData']>>);
 	const httpServices = [mockDeep<HttpRequestService>(), mockDeep<HttpRequestService>()];
 	const providers = [0, 1].map(index => {
-		const provider = new OAuth2ProviderService(config, f.tokens, f.users, ids, httpServices[index], f.cache, templates, loggers, f.module.get(RoleService), redis, f.module.get(AuthenticateService), local);
+		const provider = new OAuth2ProviderService(config, f.tokens, f.users, ids, httpServices[index], f.cache, templates, loggers, f.module.get(RoleService), redis, f.module.get(AuthenticateService), local, mockDeep(), mockDeep());
 		vi.spyOn(provider, 'fetchClientMetadata').mockImplementation(async () => new MetadataResponse(JSON.stringify({
 			client_id: clientId, client_name: 'Synthetic public client', redirect_uris: [redirectUri],
 			grant_types: ['authorization_code'], response_types: ['code'],

@@ -150,7 +150,7 @@ it.each(['mention', 'reply'] as const)('filters self %s only from MCP fanout, pr
 		if (Array.isArray(where)) return [];
 		return where.mode === 'legacy' ? [legacy, otherLegacy] : subscriptions.filter(row => row.userId === where.userId);
 	});
-	const producer = new UserWebhookService(redis, deps.webhooks, queue);
+	const producer = new UserWebhookService(deps.webhooks, queue, { subscribeInternal: () => () => {} } as never);
 	const content = { note: { id: 'note', userId: 'account', mentions: ['account', 'other'] } } as UserWebhookPayload<'mention'>;
 	await producer.enqueueUserWebhook('account', type, content);
 	await producer.enqueueUserWebhook('other', type, content);

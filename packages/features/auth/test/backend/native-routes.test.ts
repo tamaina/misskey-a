@@ -104,7 +104,7 @@ test('malformed HTTP inputs fail authentication and secure-token policy before i
 
 test('token revocation preserves manual credentials, own-token restriction and competing selector precedence', async () => {
 	const repository = mockDeep<TokenRevocationRepository>();
-	const operation = createIRevokeTokenProcedure({ accessTokensRepository: repository });
+	const operation = createIRevokeTokenProcedure({ accessTokensRepository: repository, globalEventService: { publishInternalEvent: () => {} } });
 	const me = mockDeep<MiLocalUser>({ id: actor.id, isSuspended: false, movedToUri: null });
 	await expect(call(operation, { token: null }, { context: testContext(null, null) })).rejects.toMatchObject({ code: 'CREDENTIAL_REQUIRED', data: { id: '6f1f0d3a-3d5b-4b1f-9c3e-2a6d1e5b8c47' } });
 	repository.findOneBy.mockResolvedValue(null);
