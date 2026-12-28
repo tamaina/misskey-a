@@ -17,7 +17,7 @@ const inputs = {
 	'users/lists/update-membership': { listId: 'list123', userId: 'user123' },
 };
 
-const actor = { id: 'trusted-owner', isSuspended: false, movedToUri: null, moderator: { audit: 'retained' } };
+const actor = { id: 'trusted-owner', isSuspended: false, isDeleted: false, movedToUri: null, moderator: { audit: 'retained' } };
 const list = { id: 'list123', ownerId: 'trusted-owner' };
 const user = { id: 'user123', profile: { details: true } };
 const favorite = { id: 'favorite123' };
@@ -164,7 +164,7 @@ test('push checks reverse blocking before membership, skips self-block lookup, a
 	await assert.rejects(invoke(duplicate.feature, 'users/lists/push'), error => error.code === 'ALREADY_ADDED');
 	assert.deepEqual(duplicateCalls, [['membership', list.id, user.id]]);
 
-	const self = { id: user.id, isSuspended: false, movedToUri: null, full: 'actor context' };
+	const self = { id: user.id, isSuspended: false, isDeleted: false, movedToUri: null, full: 'actor context' };
 	const selfCalls = [];
 	const selfPush = createFixture({
 		getUser: async () => user,

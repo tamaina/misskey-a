@@ -14,7 +14,7 @@ import { composeNativeTestRouter, nativeTestDependencies } from './native-router
 import { createRouterClient } from '@orpc/server';
 import { withStagedUpload, requestRoutes } from '../../../backend/built/features/api/pilot.js';
 
-const actor = { id: 'alice', isSuspended: false, movedToUri: null };
+const actor = { id: 'alice', isSuspended: false, isDeleted: false, movedToUri: null };
 const serverInfo = { machine: '?', cpu: { model: '?', cores: 0 }, mem: { total: 0 }, fs: { total: 0, used: 0 } };
 const file = {
 	id: 'file1', createdAt: '2026-10-08T00:00:00.000Z', name: 'image.png', type: 'image/png',

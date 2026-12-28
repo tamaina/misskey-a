@@ -43,7 +43,7 @@ function createFeature(overrides = {}) {
 }
 
 function invoke(dependencies, route, input = validInputs[route], actor = { id: 'actor-1' }, options = {}) {
-	const principal = options.missingContext || actor === null ? null : { isSuspended: false, movedToUri: null, ...actor };
+	const principal = options.missingContext || actor === null ? null : { isSuspended: false, isDeleted: false, movedToUri: null, ...actor };
 	const client = createRouterClient(createCollectionsRouter(dependencies), { context: {
 		credential: 'session', ip: '192.0.2.1', headers: {},
 		services: { authenticate: async () => [principal, null], limitActor: () => null, rateLimitFactor: async () => 1, limit: async () => null },
@@ -73,7 +73,7 @@ test('native commands require the authenticated actor; request fields cannot spo
 		}
 		await invoke(feature, route, { ...validInputs[route], actor: { id: 'request-spoof' } }, { id: 'trusted-id', extra: 'trusted entity field' });
 	}
-	assert.deepEqual(calls.map(call => call[1]), Object.keys(validInputs).map(() => ({ id: 'trusted-id', isSuspended: false, movedToUri: null, extra: 'trusted entity field' })));
+	assert.deepEqual(calls.map(call => call[1]), Object.keys(validInputs).map(() => ({ id: 'trusted-id', isSuspended: false, isDeleted: false, movedToUri: null, extra: 'trusted entity field' })));
 });
 
 test('only actual domain errors mapped by each native route become its corresponding API error', async () => {

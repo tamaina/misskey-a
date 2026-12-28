@@ -29,7 +29,7 @@ function parseBirthday(value: unknown) { return v.parse(birthdayInput, { birthda
 
 function validBirthday(value: unknown) { return v.safeParse(birthdayInput, { birthday: value }).success; }
 
-const actor = mockDeep<MiLocalUser>({ id: 'actor123', isSuspended: false, movedToUri: null });
+const actor = mockDeep<MiLocalUser>({ id: 'actor123', isSuspended: false, isDeleted: false, movedToUri: null });
 
 function harness(principal: MiLocalUser | null = actor) {
 	const services = mockDeep<ApiServices<MiLocalUser>>();

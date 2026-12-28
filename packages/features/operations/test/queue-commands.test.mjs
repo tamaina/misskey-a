@@ -8,7 +8,7 @@ import assert from 'node:assert/strict';
 import { createRouterClient } from '@orpc/server';
 import { createOperationsRouter } from '../../../backend/built/features/operations/backend.js';
 
-const actor = { id: 'moderator', isSuspended: false, movedToUri: null };
+const actor = { id: 'moderator', isSuspended: false, isDeleted: false, movedToUri: null };
 const commands = ['Pause', 'Resume', 'Clear', 'PromoteJobs', 'RetryJob', 'RemoveJob'];
 const inputFor = command => ({ queue: 'system', ...(command === 'Clear' ? { state: '*' } : command === 'RetryJob' || command === 'RemoveJob' ? { jobId: 'job-1' } : {}) });
 

@@ -28,7 +28,7 @@ import type { MiWebhook, NotesRepository, WebhooksRepository, AccessTokensReposi
 import type { Packed } from '@features/index/backend/packed.schema.js';
 
 function fixture() {
-	const actor = { id: 'owner', host: null, isSuspended: false } as MiLocalUser;
+	const actor = { id: 'owner', host: null, isSuspended: false, isDeleted: false } as MiLocalUser;
 	const token = { id: 'grant', userId: actor.id, permission: ['access:mcp', 'read:account', 'read:chat', 'read:notifications'] } as MiAccessToken;
 	const tokens = mockDeep<AccessTokensRepository>(); tokens.findOneBy.mockResolvedValue(token);
 	const users = mockDeep<UsersRepository>(); users.findOneBy.mockResolvedValue(actor);

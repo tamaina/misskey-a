@@ -15,7 +15,7 @@ import type { ApiContext } from '@features/api/backend/transport/context.js';
 afterEach(() => vi.restoreAllMocks());
 
 test('relationships HTTP explicitly selects outer and nested following fields without validating outputs', async () => {
-	const principal = mockDeep<MiLocalUser>({ id: 'viewer123', isSuspended: false, movedToUri: null });
+	const principal = mockDeep<MiLocalUser>({ id: 'viewer123', isSuspended: false, isDeleted: false, movedToUri: null });
 	const service = mockDeep<RelationshipsDependencies['userEntityService']>();
 	const following = {
 		id: 'relation123', followeeId: 'author123', followerId: principal.id,

@@ -21,7 +21,7 @@ function fixture() {
 	deps.apDbResolverService.getUserFromApId.mockResolvedValue(null);
 	deps.apDbResolverService.getNoteFromApId.mockResolvedValue(null);
 	deps.usersRepository.findOneBy.mockResolvedValue(null);
-	const context = testContext(mockDeep<MiLocalUser>({ id: 'viewer', isSuspended: false }));
+	const context = testContext(mockDeep<MiLocalUser>({ id: 'viewer', isSuspended: false, isDeleted: false }));
 	const invoke = (uri: string) => call(createApShowProcedure<MiLocalUser>(deps), { uri }, { context });
 	return { deps, invoke };
 }

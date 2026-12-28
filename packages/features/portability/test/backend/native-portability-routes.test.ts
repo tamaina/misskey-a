@@ -16,7 +16,7 @@ import { createIImportFollowingProcedure } from '../../backend/endpoints/i/impor
 import { importedAntennaSchema, parseAntennaArtifact } from '../../backend/antenna-artifact.schema.js';
 import type { ApiActor, ApiServices, ApiAuthorization, ApiContext } from '@features/api/backend/transport/context.js';
 type ImportedFile = { id: string; size: number; url: string };
-const actor: ApiActor = { id: 'owner1', isSuspended: false, movedToUri: null };
+const actor: ApiActor = { id: 'owner1', isSuspended: false, isDeleted: false, movedToUri: null };
 
 function fixture() {
 	const dependencies = mockDeep<PortabilityDependencies<ApiActor, ImportedFile>>();

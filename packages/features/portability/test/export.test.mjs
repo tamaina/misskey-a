@@ -30,7 +30,7 @@ function makeDependencies(overrides = {}) {
 }
 
 async function call(feature, route, input = {}, actorId = 'trusted-user') {
-	const client = createRouterClient(feature, { context: nativeContext({ id: actorId, isSuspended: false, movedToUri: null }) });
+	const client = createRouterClient(feature, { context: nativeContext({ id: actorId, isSuspended: false, isDeleted: false, movedToUri: null }) });
 	return client[route](input);
 }
 

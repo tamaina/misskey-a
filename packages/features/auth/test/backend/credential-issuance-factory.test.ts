@@ -24,7 +24,7 @@ import { UsersApiProvider } from '../../../users/backend/api.implementation.js';
 
 test('native credential approval uses canonical shared sudo and the authenticated individual session', async () => {
 	const moduleRef = mockDeep<ModuleRef>(); const sudo = mockDeep<CredentialIssuanceAuthorization>();
-	const actor = mockDeep<MiLocalUser>({ id: 'syntheticowner', isSuspended: false, movedToUri: null });
+	const actor = mockDeep<MiLocalUser>({ id: 'syntheticowner', isSuspended: false, isDeleted: false, movedToUri: null });
 	moduleRef.get.mockImplementation(token => {
 		if (token === SudoService) return sudo;
 		if (token === DI.config) return { url: 'https://synthetic.example' };
@@ -57,11 +57,11 @@ test('OAuth resolves the actual shared security graph across a Nest module expor
 	// Nest's explicit @Inject overrides supplement emitted constructor types.
 	const explicit = Reflect.getMetadata('self:paramtypes', OAuth2ProviderService) as { index: number; param: InjectionToken }[];
 	for (const { index, param } of explicit) tokens[index] = param;
-	expect(tokens.at(-1)).toBe(SudoService);
+	expect(tokens).toContain(SudoService);
 	class OAuthServerFixture {}
 	Module({
 		imports: [SecurityCoreFixture],
-		providers: [OAuth2ProviderService, ...tokens.slice(0, -1).map(provide => ({ provide, useValue: mockDeep() }))],
+		providers: [OAuth2ProviderService, ...tokens.filter(token => token !== SudoService).map(provide => ({ provide, useValue: mockDeep() }))],
 	})(OAuthServerFixture);
 	const module = await Test.createTestingModule({ imports: [OAuthServerFixture] }).compile();
 	try {

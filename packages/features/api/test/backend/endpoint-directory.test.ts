@@ -9,7 +9,7 @@ import type { AuthenticatedContext, ApiPolicy } from '../../backend/transport/mi
 import type { ApiActor } from '../../backend/transport/context.js';
 
 it('uses native secure, kindless, scope, account and role rules without consuming rate limits', async () => {
-	const principal: ApiActor = { id: 'user', isSuspended: false, movedToUri: null };
+	const principal: ApiActor = { id: 'user', isSuspended: false, isDeleted: false, movedToUri: null };
 	const context: AuthenticatedContext<ApiActor> = {
 		principal, token: { id: 'token', permission: ['read:account'] }, credential: 'synthetic', ip: '127.0.0.1', headers: {},
 		services: { authenticate: async () => [principal, null], limitActor: () => principal.id, rateLimitFactor: async () => 1, limit: vi.fn() },

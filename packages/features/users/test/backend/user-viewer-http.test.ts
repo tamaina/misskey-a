@@ -24,7 +24,7 @@ for (const viewer of ['anonymous', 'other', 'moderator', 'native-self', 'app-tok
 		const f = createUserSerializationFixture();
 		const self = viewer === 'native-self' || viewer === 'app-token-self';
 		const principal = viewer === 'anonymous' ? null : mockDeep<MiLocalUser>({
-			id: self ? f.user.id : `${viewer}123`, isSuspended: false, movedToUri: null,
+			id: self ? f.user.id : `${viewer}123`, isSuspended: false, isDeleted: false, movedToUri: null,
 		});
 		f.roles.isModerator.mockImplementation(async actor => actor?.id === 'moderator123');
 		// Viewer relation data comes from a service port; the serializer still decides visibility.

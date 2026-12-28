@@ -23,7 +23,7 @@ const flashUpdateInput = requiredSchema(flashUpdateContract['~orpc'].inputSchema
 
 function setup() {
 	const flash = mockDeep<MiFlash>({ id: 'flash1', userId: 'user1' });
-	const user = mockDeep<MiLocalUser>({ id: flash.userId, isSuspended: false, movedToUri: null });
+	const user = mockDeep<MiLocalUser>({ id: flash.userId, isSuspended: false, isDeleted: false, movedToUri: null });
 	const repository = mockDeep<FlashsRepository>();
 	repository.findOneBy.mockResolvedValue(flash);
 	const services = mockDeep<ApiServices<MiLocalUser>>();
@@ -90,7 +90,7 @@ test.each([
 
 test('flash/update refuses a different author without persisting any fields', async () => {
 	const { flash, repository, endpoint, services } = setup();
-	const otherUser = mockDeep<MiLocalUser>({ id: 'otherUser', isSuspended: false, movedToUri: null });
+	const otherUser = mockDeep<MiLocalUser>({ id: 'otherUser', isSuspended: false, isDeleted: false, movedToUri: null });
 	services.authenticate.mockResolvedValue([otherUser, null]);
 	await expect(endpoint({ flashId: flash.id })).rejects.toMatchObject({ code: flashUpdateErrors.accessDenied.code, data: { id: flashUpdateErrors.accessDenied.id } });
 	expect(repository.update).not.toHaveBeenCalled();

@@ -13,7 +13,7 @@ import { createISessionsProcedure, createISessionsRevokeProcedure, createISignou
 import type { BrowserSessionDependencies } from '../../backend/endpoints/i/sessions.js';
 
 function fixture(session: BrowserSessionIdentity | undefined, token: ApiToken | null = null) {
-	const user = mockDeep<MiLocalUser>({ id: 'alice', isSuspended: false });
+	const user = mockDeep<MiLocalUser>({ id: 'alice', isSuspended: false, isDeleted: false });
 	const context: ApiContext<MiLocalUser> = testContext(user, token);
 	context.services.authenticate = async () => [user, token, session];
 	context.response = mockDeep<NonNullable<ApiContext<MiLocalUser>['response']>>();

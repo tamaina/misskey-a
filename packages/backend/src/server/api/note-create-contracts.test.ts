@@ -96,7 +96,7 @@ test('native inference retains the complete Note and exact defaulted handler fie
 });
 
 function contextFixture() {
-	const actor = mockDeep<MiLocalUser>({ id: 'user123', isSuspended: false, movedToUri: null });
+	const actor = mockDeep<MiLocalUser>({ id: 'user123', isSuspended: false, isDeleted: false, movedToUri: null });
 	const context = mockDeep<ApiContext<MiLocalUser>>({ credential: 'fixture', ip: '127.0.0.1', headers: {} });
 	context.services.authenticate.mockResolvedValue([actor, null]);
 	context.services.limitActor.mockReturnValue(null);

@@ -48,7 +48,7 @@ let actor: MiLocalUser;
 let permission: string[];
 beforeEach(() => {
 	deps = stores(); Object.defineProperty(deps.antennas, 'target', { value: 'antenna' }); rows = new Map(); permission = ['access:mcp', 'read:notifications'];
-	actor = { id: 'account', host: null, isSuspended: false, movedToUri: null } as MiLocalUser;
+	actor = { id: 'account', host: null, isSuspended: false, isDeleted: false, movedToUri: null } as MiLocalUser;
 	deps.users.findOneBy.mockImplementation(async where => !Array.isArray(where) && where.id === actor.id ? actor : null);
 	deps.tokens.findOneBy.mockImplementation(async where => !Array.isArray(where) && where.id === 'grant' && where.userId === actor.id ? { id: 'grant', userId: actor.id, appId: null, permission } as never : null);
 	deps.roles.getUserPolicies.mockResolvedValue({ webhookLimit: 5 } as never);

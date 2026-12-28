@@ -53,7 +53,7 @@ test('users/show respects live visitor settings before resolving a remote accoun
 	await expect(fixture.operation(input)).rejects.toMatchObject({ code: 'NO_SUCH_USER', status: 404 });
 	expect(fixture.remote.resolveUser).not.toHaveBeenCalled();
 	fixture.settings.ugcVisibilityForVisitor = 'none';
-	fixture.remote.resolveUser.mockResolvedValue(mockDeep<MiRemoteUser>({ id: 'remote1', host: 'remote.example', uri: 'https://remote.example/users/remote1', isSuspended: false }));
+	fixture.remote.resolveUser.mockResolvedValue(mockDeep<MiRemoteUser>({ id: 'remote1', host: 'remote.example', uri: 'https://remote.example/users/remote1', isSuspended: false, isDeleted: false }));
 	const producer = createUserSerializationFixture();
 	fixture.serializer.pack.mockResolvedValue(await producer.service.pack(producer.user, null, { schema: 'UserDetailedNotMe', ...producer.hints }));
 	await fixture.operation(input);
@@ -63,7 +63,7 @@ test('users/show respects live visitor settings before resolving a remote accoun
 test('i includes self secrets only for a native session', async () => {
 	const profiles = mockDeep<UserProfilesRepository>();
 	const serializer = mockDeep<UserEntityService>();
-	const actor = mockDeep<MiLocalUser>({ id: 'local1', host: null, uri: null, isSuspended: false, movedToUri: null });
+	const actor = mockDeep<MiLocalUser>({ id: 'local1', host: null, uri: null, isSuspended: false, isDeleted: false, movedToUri: null });
 	profiles.findOne.mockResolvedValue(new MiUserProfile({ user: actor, loggedInDates: [] }));
 	const producer = createUserSerializationFixture();
 	serializer.packSelf.mockResolvedValue(await producer.service.packSelf(producer.user, { ...producer.hints, includeSecrets: true }));

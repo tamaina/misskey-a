@@ -22,7 +22,7 @@ test.each([
 	deps.queryService.makePaginationQuery.mockReturnValue(query);
 	query.andWhere.mockReturnValue(query); query.limit.mockReturnValue(query);
 	query.getMany.mockResolvedValue([]);
-	const context = testContext(mockDeep<MiLocalUser>({ id: 'alice', isSuspended: false }), null);
+	const context = testContext(mockDeep<MiLocalUser>({ id: 'alice', isSuspended: false, isDeleted: false }), null);
 	expect(await call(createISigninHistoryProcedure(deps), input, { context })).toEqual([]);
 	expect(query.andWhere).toHaveBeenCalledWith('signin.userId = :meId', { meId: 'alice' });
 	if (params) expect(query.andWhere).toHaveBeenCalledWith(clause, params);
@@ -49,7 +49,7 @@ test.each([undefined, 'signin8'])('collapsed history uses global latest signins 
 		id: 'sessiona', userId: 'alice', createdAt: date, lastUsedAt: date, revokedAt: null, sudoUntil: null,
 		lastIp: '192.0.2.4', lastUserAgent: 'Session UA',
 	}]);
-	const user = mockDeep<MiLocalUser>({ id: 'alice', isSuspended: false });
+	const user = mockDeep<MiLocalUser>({ id: 'alice', isSuspended: false, isDeleted: false });
 	const context = testContext(user);
 	context.services.authenticate = async () => [user, null, { id: 'sessiona', userId: 'alice' }];
 	const output = await call(createISigninHistoryProcedure(deps), { latestPerSession: true, limit: 3, ...(untilId ? { untilId } : {}) }, { context });

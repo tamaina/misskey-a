@@ -9,7 +9,7 @@ import * as v from 'valibot';
 import { createRouterClient } from '@orpc/server';
 import { createPortabilityRouter, portabilityApiContract } from '../../../backend/built/features/portability/backend.js';
 
-const actor = { id: 'trusted123', data: 'kept', isSuspended: false, movedToUri: null };
+const actor = { id: 'trusted123', data: 'kept', isSuspended: false, isDeleted: false, movedToUri: null };
 const file = { id: 'file123', size: 12, url: 'https://example.test/file' };
 
 function createFixture(overrides = {}) {

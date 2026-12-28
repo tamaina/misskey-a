@@ -15,7 +15,7 @@ import { misskeyErrorBody } from '../../backend/transport/orpc-error.js';
 import type { ApiActor, ApiServices } from '../../backend/transport/context.js';
 
 test.each(['bearer', 'field'] as const)('Drive multipart authorizes and charges once using %s credentials', async method => {
-	const identity: ApiActor = { id: 'alice', isSuspended: false, movedToUri: null };
+	const identity: ApiActor = { id: 'alice', isSuspended: false, isDeleted: false, movedToUri: null };
 	const authenticate = vi.fn<ApiServices<ApiActor>['authenticate']>().mockResolvedValue([identity, null]);
 	const limit = vi.fn<ApiServices<ApiActor>['limit']>().mockResolvedValue(null);
 	const handler = new OpenAPIHandler({ drive: { files: {

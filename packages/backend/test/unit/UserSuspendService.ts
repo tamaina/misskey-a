@@ -57,7 +57,7 @@ describe('UserSuspendService', () => {
 			username: secureRndstr(16),
 			usernameLower: secureRndstr(16).toLowerCase(),
 			host: null,
-			isSuspended: false,
+			isSuspended: false, isDeleted: false,
 			isRemoteSuspended: false,
 			...data,
 		} as MiUser;
@@ -297,7 +297,7 @@ describe('UserSuspendService', () => {
 
 			expect(globalEventService.publishInternalEvent).toHaveBeenCalledWith(
 				'userChangeSuspendedState',
-				{ id: user.id, isSuspended: false },
+				{ id: user.id, isSuspended: false, isDeleted: false },
 			);
 		});
 	});
@@ -399,7 +399,7 @@ describe('UserSuspendService', () => {
 			expect(apRendererService.renderDelete).not.toHaveBeenCalled();
 			expect(apRendererService.renderUndo).not.toHaveBeenCalled();
 			expect(apRendererService.addContext).toHaveBeenCalled();
-			expect(apRendererService.renderPerson).toHaveBeenCalledWith(expect.objectContaining({ id: localUser.id, isSuspended: false }));
+			expect(apRendererService.renderPerson).toHaveBeenCalledWith(expect.objectContaining({ id: localUser.id, isSuspended: false, isDeleted: false }));
 		});
 
 		test('should not deliver any activity on suspend of remote user', async () => {

@@ -249,6 +249,10 @@ export default class Connection {
 			this.subscriber.on('broadcast', this.onBroadcastMessage);
 			this.listeningBroadcast = true;
 		}
+		// 9k: native pilot は listen() を通らないため、定期取得をここで開始する
+		if (this.user != null && !this.fetchIntervalId) {
+			this.fetchIntervalId = setInterval(this.fetch, 1000 * 10);
+		}
 	}
 
 	/** In-process antenna-only pilot. No broadcast, raw note or socket handlers. */

@@ -58,7 +58,7 @@ test('detach closes an established WebSocket and removes the Redis listener', as
 
 test('carries browser-session identity and refuses a session revoked during initialization', async () => {
 	const browserSession = { id: 'session-a', userId: 'owner' };
-	const user = { id: 'owner', isSuspended: false };
+	const user = { id: 'owner', isSuspended: false, isDeleted: false };
 	const stream = { init: async () => {}, checkBrowserSession: async () => false, dispose: vi.fn() };
 	const moduleRef = { create: async () => stream, registerRequestByContextId: vi.fn() };
 	const unsubscribe = vi.fn(); const subscriber = { subscribe: async () => unsubscribe }; const server = new EventEmitter();
@@ -68,7 +68,7 @@ test('carries browser-session identity and refuses a session revoked during init
 	server.emit('upgrade', { url: '/streaming', headers: {} }, socket, Buffer.alloc(0));
 	try {
 		await vi.waitFor(() => { expect(socket.destroy).toHaveBeenCalledOnce(); });
-		expect(moduleRef.registerRequestByContextId).toHaveBeenCalledWith({ user, token: null, browserSession }, expect.anything());
+		expect(moduleRef.registerRequestByContextId).toHaveBeenCalledWith({ user, token: null, browserSession, credential: null }, expect.anything());
 		expect(stream.dispose).toHaveBeenCalledOnce();
 	} finally { await service.detach(); }
 });

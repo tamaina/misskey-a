@@ -8,7 +8,7 @@ import assert from 'node:assert/strict';
 import { createRouterClient } from '@orpc/server';
 import { createAvatarDecorationsRouter } from '../../../backend/built/features/avatar-decorations/backend.js';
 
-const actor = { id: 'alice', isSuspended: false, movedToUri: null };
+const actor = { id: 'alice', isSuspended: false, isDeleted: false, movedToUri: null };
 const decoration = {
 	id: 'decoration1', name: 'Crown', description: 'A crown', url: 'https://example.test/crown.png', category: null,
 	updatedAt: new Date('2026-10-09T10:00:00.000Z'), roleIdsThatCanBeUsedThisDecoration: ['public1', 'private1', 'deleted1'],

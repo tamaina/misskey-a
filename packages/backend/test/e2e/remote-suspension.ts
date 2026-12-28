@@ -35,8 +35,8 @@ describe('remote suspension API visibility', () => {
 		const moderatorRole = await role(root, { isModerator: true });
 		expect((await api('admin/roles/assign', { userId: moderator.id, roleId: moderatorRole.id }, root)).status).toBe(204);
 		// No remote network resolution: synthetic actors are looked up only by ID.
-		await users.update(remote.id, { host, isSuspended: false, isRemoteSuspended: true });
-		await users.update(available.id, { host, isSuspended: false, isRemoteSuspended: false });
+		await users.update(remote.id, { host, isSuspended: false, isDeleted: false, isRemoteSuspended: true });
+		await users.update(available.id, { host, isSuspended: false, isDeleted: false, isRemoteSuspended: false });
 		moderatorClient = new sdkApi.APIClient({ origin: `http://127.0.0.1:${port}`, credential: moderator.token });
 		ordinaryClient = new sdkApi.APIClient({ origin: `http://127.0.0.1:${port}`, credential: ordinary.token });
 	}, 120000);
@@ -72,7 +72,7 @@ describe('remote suspension API visibility', () => {
 
 	test('admin DTO distinguishes remote suspension and still enforces moderator permission', async () => {
 		const result = await moderatorClient.request('admin/show-user', { userId: remote.id });
-		expect(result).toMatchObject({ isSuspended: false, isRemoteSuspended: true });
+		expect(result).toMatchObject({ isSuspended: false, isDeleted: false, isRemoteSuspended: true });
 		expect(typeof result.isRemoteSuspended).toBe('boolean');
 		const forbidden = await api('admin/show-user', { userId: remote.id }, ordinary);
 		expect(forbidden.status).toBe(403);
