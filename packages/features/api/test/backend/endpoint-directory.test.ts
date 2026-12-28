@@ -25,6 +25,6 @@ it('uses native secure, kindless, scope, account and role rules without consumin
 	expect((await authorizedEndpoints(descriptors, context)).map(endpoint => endpoint.name)).toEqual(['public', 'read']);
 	expect(context.services.limit).not.toHaveBeenCalled();
 	principal.isSuspended = true; expect((await authorizedEndpoints(descriptors, context)).map(endpoint => endpoint.name)).toEqual(['public']);
-	principal.isSuspended = false; principal.movedToUri = 'https://elsewhere.invalid';
+	principal.isSuspended = false; principal.isDeleted = false; principal.movedToUri = 'https://elsewhere.invalid';
 	expect((await authorizedEndpoints(descriptors, context)).map(endpoint => endpoint.name)).toEqual(['public']);
 });

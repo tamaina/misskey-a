@@ -43,7 +43,7 @@ const pairs = [
 	['i/2fa/update-key', 'i/2fa/passkey/update'],
 	['i/2fa/password-less', 'i/2fa/passkey/password-less'],
 ] as const;
-const actor = mockDeep<MiLocalUser>({ id: 'synthetic-user', isSuspended: false, movedToUri: null });
+const actor = mockDeep<MiLocalUser>({ id: 'synthetic-user', isSuspended: false, isDeleted: false, movedToUri: null });
 
 function harness() {
 	const deps = mockDeep<AuthRouterDependencies>();

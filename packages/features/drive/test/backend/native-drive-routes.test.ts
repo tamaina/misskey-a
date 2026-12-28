@@ -107,7 +107,7 @@ test('admin stored header JSON retains reserved keys and omits absent header val
 });
 
 function apiTestContext(actor: MiLocalUser | null, ip = '127.0.0.1', headers: Record<string, string | string[] | undefined> = {}): ApiContext<MiLocalUser> {
-	if (actor !== null) { actor.isSuspended = false; actor.movedToUri = null; }
+	if (actor !== null) { actor.isSuspended = false; actor.isDeleted = false; actor.movedToUri = null; }
 	return {
 		credential: actor ? 'fixture' : null, ip, headers,
 		services: {

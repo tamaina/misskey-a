@@ -163,7 +163,7 @@ function requiredSchema<Schema>(schema: Schema | undefined): Schema {
 }
 
 function apiTestContext(actor: MiLocalUser | null, ip = '127.0.0.1', headers: Record<string, string | string[] | undefined> = {}): ApiContext<MiLocalUser> {
-	if (actor !== null) { actor.isSuspended = false; actor.movedToUri = null; }
+	if (actor !== null) { actor.isSuspended = false; actor.isDeleted = false; actor.movedToUri = null; }
 	const context = mockDeep<ApiContext<MiLocalUser>>({ credential: actor ? 'fixture' : null, ip, headers });
 	context.services.authenticate.mockResolvedValue([actor, null]);
 	context.services.limitActor.mockReturnValue(null);

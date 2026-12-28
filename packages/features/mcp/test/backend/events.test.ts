@@ -108,7 +108,7 @@ it('does not persist failed challenge, redirect or revocation during verificatio
 it('keeps scopes, account state and grant boundaries native', async () => {
 	permission = ['access:mcp']; await expect(subscribe()).rejects.toBeDefined();
 	permission = ['access:mcp', 'read:notifications']; actor.isSuspended = true; await expect(subscribe()).rejects.toBeDefined();
-	actor.isSuspended = false; actor.movedToUri = 'https://moved.example'; await expect(subscribe()).rejects.toBeDefined();
+	actor.isSuspended = false; actor.isDeleted = false; actor.movedToUri = 'https://moved.example'; await expect(subscribe()).rejects.toBeDefined();
 	expect(subscriptionId('account', 'grant', input.delivery.url, input.name)).not.toBe(subscriptionId('account', 'other-grant', input.delivery.url, input.name));
 });
 it('suppresses unsubscribe/expiry/recreation, current note visibility, deletion, ownership and lost permissions', async () => {
@@ -356,7 +356,7 @@ it('retains current grant and account-state checks when listing events', async (
 	permission = ['access:mcp', 'read:account'];
 	actor.isSuspended = true;
 	await expect(service.invoke('events/list', {}, context())).rejects.toMatchObject({ code: 'YOUR_ACCOUNT_SUSPENDED' });
-	actor.isSuspended = false; actor.movedToUri = 'https://moved.example';
+	actor.isSuspended = false; actor.isDeleted = false; actor.movedToUri = 'https://moved.example';
 	await expect(service.invoke('events/list', {}, context())).rejects.toMatchObject({ code: 'YOUR_ACCOUNT_MOVED' });
 	actor.movedToUri = null; deps.tokens.findOneBy.mockResolvedValue(null);
 	await expect(service.invoke('events/list', {}, context())).rejects.toThrow('Event access denied');

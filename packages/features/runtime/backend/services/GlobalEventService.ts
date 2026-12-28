@@ -381,23 +381,23 @@ export class GlobalEventService {
 			{ type: type, body: value };
 
 		const channels = this.config.redisEventChannels;
-		if (channel === 'internal') {
-			this.redisForPub.publish(channels.internal, JSON.stringify({ channel, message }));
-		} else {
-			// 本文を文字列化する前に受信側で購読者の有無を判定できるよう、チャンネル名と JSON を LF で区切る
-			this.redisForPub.publish(channels.streaming, channel + '\n' + JSON.stringify(message));
+		if (channels != null) {
+			if (channel === 'internal') {
+				this.redisForPub.publish(channels.internal, JSON.stringify({ channel, message }));
+			} else {
+				// 本文を文字列化する前に受信側で購読者の有無を判定できるよう、チャンネル名と JSON を LF で区切る
+				this.redisForPub.publish(channels.streaming, channel + '\n' + JSON.stringify(message));
+			}
 		}
 
-		// 9k: MCP ストリーム購読 (McpStreamSubscriptionService) など従来の 'message' 購読者は封筒形式を読むので互換チャンネルにも流す
-		// (internal は内部チャンネルを直接購読する経路だけが使うため流さない)
-		if (channel !== 'internal') {
-			this.redisForPub.publish(this.config.host, JSON.stringify({
-				channel: channel,
-				message: message,
-				occurrenceId: randomUUID(),
-				createdAt: Date.now(),
-			}));
-		}
+		// 9k: MCP ストリーム購読 (McpStreamSubscriptionService) や AntennaEventSubscriptionService、
+		// UserKeypairService / ApDbResolverService など従来の 'message' 購読者は封筒形式を読むので互換チャンネルにも流す
+		this.redisForPub.publish(this.config.host, JSON.stringify({
+			channel: channel,
+			message: message,
+			occurrenceId: randomUUID(),
+			createdAt: Date.now(),
+		}));
 	}
 
 	/** One publisher identity per live sample, shared by all native observers. */
