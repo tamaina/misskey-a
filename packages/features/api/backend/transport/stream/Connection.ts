@@ -311,7 +311,8 @@ export default class Connection {
 				this.browserSessionInputs.shift();
 				this.browserSessionInputBytes -= frame.byteLength;
 			}
-		} finally { this.drainingBrowserSessionInputs = false; }	}
+		} finally { this.drainingBrowserSessionInputs = false; }
+	}
 
 	/**
 	 * クライアントからメッセージ受信時
