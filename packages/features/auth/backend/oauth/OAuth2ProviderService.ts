@@ -36,6 +36,9 @@ import { mcpResource, mcpScopes } from '@features/mcp/backend/discovery.js';
 import { DI } from '@/di-symbols.js';
 import type { Config } from '@/config.js';
 import { secureRndstr } from '../utility/secure-rndstr.js';
+import { truncate } from '@features/runtime/backend/formatting/truncate.js';
+import { getIpHash } from '../utility/get-ip-hash.js';
+import { RateLimiterService } from '@features/api/backend/transport/RateLimiterService.js';
 import { fetchOAuthClientMetadata } from './ClientMetadataFetcher.js';
 import { OAuthStateStore } from './OAuthStateStore.js';
 import { eligibleOAuthPermissions, selectedOAuthScopes, parsePermissionCustomization } from './scope-selection.js';
@@ -216,6 +219,9 @@ function parseMicroformats(doc: Document, baseUrl: string, id: string): { name: 
 	return { name, logo };
 }
 
+const CLIENT_NAME_MAX_LENGTH = 256;
+const CLIENT_LOGO_URL_MAX_LENGTH = 2048;
+
 async function discoverClientInformation(logger: Logger, httpRequestService: HttpRequestService, id: string, metadataFetcher?: typeof fetchOAuthClientMetadata, requireCimd = false): Promise<ClientInformation> {
 	try {
 		const res = await (metadataFetcher ? metadataFetcher(id) : httpRequestService.send(id, {
@@ -340,8 +346,8 @@ async function discoverClientInformation(logger: Logger, httpRequestService: Htt
 			id: cimd ? id : new URL(id).href,
 			cimd,
 			redirectUris: cimd ? redirectUris : redirectUris.map(uri => new URL(uri, res.url).toString()),
-			name: typeof name === 'string' ? name : id,
-			logo,
+			name: truncate(typeof name === 'string' ? name : id, CLIENT_NAME_MAX_LENGTH),
+			logo: logo != null && logo.length <= CLIENT_LOGO_URL_MAX_LENGTH ? logo : null,
 		};
 	} catch (err) {
 		logger.error('Error while fetching client information');
@@ -425,6 +431,14 @@ function createForbiddenAccessDenied(description: string): OAuthProviderError {
 	return error;
 }
 
+function createTooManyRequestsError(): OAuthProviderError {
+	const error = new OAuthProviderError('temporarily_unavailable', 'Too many requests. Try again later.');
+	error.allow_redirect = false;
+	error.status = 429;
+	error.statusCode = 429;
+	return error;
+}
+
 function normalizeOAuthProviderError(error: unknown): OAuthProviderError {
 	if (error instanceof OAuthProviderError) {
 		return error;
@@ -501,6 +515,7 @@ export class OAuth2ProviderService implements OnApplicationShutdown {
 		@Inject(DI.redis) redis: Redis.Redis,
 		private readonly authenticateService: AuthenticateService,
 		@Inject(SudoService) private readonly local: CredentialIssuanceAuthorization,
+		private rateLimiterService: RateLimiterService,
 	) {
 		this.#state = new OAuthStateStore(redis);
 		this.#logger = loggerService.getLogger('oauth');
@@ -657,6 +672,13 @@ export class OAuth2ProviderService implements OnApplicationShutdown {
 			let state: string | undefined;
 
 			try {
+				if (this.config.enableIpRateLimit) {
+					const rateLimit = await this.rateLimiterService.limit({ key: 'oauth-authorize', duration: 1000 * 60 * 10, max: 30 }, getIpHash(request.ip));
+					if (rateLimit != null) {
+						throw createTooManyRequestsError();
+					}
+				}
+
 				const seed = await this.#resolveAuthorizationRequest(request.query as OAuthRequestParameters);
 				const { clientInfo } = seed;
 				validatedRedirectUri = seed.redirectUri;
