@@ -83,6 +83,21 @@ async function setup() {
 		for (const [id, row] of f.rows) if (id === fields.id || row.token === fields.token) f.rows.delete(id);
 		return { raw: [], affected: 1 };
 	});
+	// 9k: トークン失効は DELETE ... RETURNING で行うため、削除した行を raw で返す
+	f.tokens.createQueryBuilder.mockImplementation(() => {
+		let id: string | undefined;
+		const qb = {
+			delete: () => qb,
+			where: (_condition: string, parameters: { id: string }) => { id = parameters.id; return qb; },
+			returning: () => qb,
+			execute: async () => {
+				const raw: { id: string; userId: string }[] = [];
+				for (const [rowId, row] of f.rows) if (rowId === id) { raw.push({ id: row.id, userId: row.userId }); f.rows.delete(rowId); }
+				return { raw, affected: raw.length };
+			},
+		};
+		return qb;
+	});
 	// Synthetic consent fixture: real BrowserSessionService validation, explicit local-sudo port,
 	// and a shared committed-receipt map. The dedicated PostgreSQL suite tests actual sudo/rollback.
 	const consentToken = `bs_${'a'.repeat(43)}`; const consentUntil = new Date(Date.now() + 300_000);
@@ -250,7 +265,7 @@ describe.skipIf(!socket)('synthetic OAuth discovery through native MCP (isolated
 		});
 		await expect(s.exchange(flow)).rejects.toBeDefined();
 		expect([...s.f.rows.values()].some(row => row.name === clientId)).toBe(false);
-		expect(s.f.tokens.delete).toHaveBeenCalled();
+		expect(s.f.tokens.createQueryBuilder).toHaveBeenCalled();
 	});
 
 	it.each(['/oauth/unknown', '/oauth/decision/', '/oauth/token/unknown'])('redacts sensitive payloads on OAuth fallback %s', async url => {
