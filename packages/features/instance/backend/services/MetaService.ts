@@ -13,7 +13,6 @@ import { GlobalEventService } from '@features/runtime/backend/services/GlobalEve
 import type { GlobalEvents } from '@features/runtime/backend/services/GlobalEventService.js';
 import { bindThis } from '@features/runtime/backend/decorators.js';
 import { FeaturedService } from '@features/discovery/backend/services/FeaturedService.js';
-import { MiMeta } from '@features/instance/backend/models/Meta.js';
 import { GlobalEventSubscriber, type InternalEvent } from '@features/runtime/backend/services/GlobalEventSubscriber.js';
 import type { DeepReadonly } from '@features/runtime/backend/types.js';
 

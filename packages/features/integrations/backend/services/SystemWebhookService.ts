@@ -10,7 +10,6 @@ import type { MiUser, SystemWebhooksRepository } from '@features/persistence/bac
 import { DI } from '@/di-symbols.js';
 import { bindThis } from '@features/runtime/backend/decorators.js';
 import { GlobalEvents, GlobalEventService } from '@features/runtime/backend/services/GlobalEventService.js';
-import { MiSystemWebhook, type SystemWebhookEventType } from '../models/SystemWebhook.js';
 import { IdService } from '@features/runtime/backend/services/IdService.js';
 import { QueueService } from '@features/runtime/backend/services/QueueService.js';
 import { ModerationLogService } from '@features/moderation/backend/services/ModerationLogService.js';
