@@ -186,7 +186,7 @@ export class StreamingApiServerService {
 	private onInternalEvent(message: InternalEvent): void {
 		switch (message.type) {
 			case 'userChangeSuspendedState': {
-				if (message.body.isSuspended) {
+				if ('isSuspended' in message.body && message.body.isSuspended) {
 					this.closeUserConnections(message.body.id, () => true);
 				}
 				break;

@@ -851,7 +851,7 @@ export class OAuth2ProviderService implements OnApplicationShutdown {
 
 				const claim = await this.#state.claimCode<AuthorizationCodeGrant>(code);
 				if (!claim.claimed || !claim.grant) {
-					if (claim.replayTokenId) await this.deleteAccessTokenAndNotify(claim.replayTokenId);
+					if (claim.replayTokenId) await this.#deleteAccessTokenAndNotify(claim.replayTokenId);
 					throw new InvalidGrantError('grant request is invalid');
 				}
 				const granted = claim.grant;
@@ -897,7 +897,7 @@ export class OAuth2ProviderService implements OnApplicationShutdown {
 				try {
 					if (!await this.#state.publishToken(code, tokenId)) throw new InvalidGrantError('grant request is invalid');
 				} catch (error) {
-					await this.deleteAccessTokenAndNotify(tokenId);
+					await this.#deleteAccessTokenAndNotify(tokenId);
 					throw error;
 				}
 				this.#logger.info('Generated OAuth access token');
