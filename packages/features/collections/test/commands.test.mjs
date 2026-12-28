@@ -43,7 +43,7 @@ function createFeature(overrides = {}) {
 }
 
 function invoke(dependencies, route, input = validInputs[route], actor = { id: 'actor-1' }, options = {}) {
-	const principal = options.missingContext || actor === null ? null : { isSuspended: false, isDeleted: false, movedToUri: null, ...actor };
+	const principal = options.missingContext || actor === null ? null : { isSuspended: false, movedToUri: null, ...actor };
 	const client = createRouterClient(createCollectionsRouter(dependencies), { context: {
 		credential: 'session', ip: '192.0.2.1', headers: {},
 		services: { authenticate: async () => [principal, null], limitActor: () => null, rateLimitFactor: async () => 1, limit: async () => null },
