@@ -33,6 +33,14 @@ type NoteMatchCache = {
 	userAcct?: string;
 };
 
+type NoteUser = Pick<MiUser, 'id' | 'username' | 'host' | 'isBot'>;
+
+type NoteMatchCache = {
+	rawText?: string;
+	lowerText?: string;
+	userAcct?: string;
+};
+
 /**
  * 文字列を先頭から maxLength 文字 (コードポイント単位、API の maxLength と同じ数え方) までに切り詰める。
  * サロゲートペアの途中で切らないよう、コードユニット単位の slice は使わない
@@ -123,7 +131,9 @@ export class AntennaService implements OnApplicationShutdown {
 	@bindThis
 	public async addNoteToAntennas(note: MiNote, noteUser: NoteUser): Promise<CachedAntenna[]> {
 		const antennas = await this.getAntennas();
-		const antennasWithMatchResult = await Promise.all(antennas.map(antenna => this.checkHitAntenna(antenna, note, noteUser).then(hit => [antenna, hit] as const)));
+		// 本文と投稿者の acct は必要になった時点で正規化し、このノートの判定中だけ共有する
+		const noteCache: NoteMatchCache = {};
+		const antennasWithMatchResult = await Promise.all(antennas.map(antenna => this.checkHitAntenna(antenna, note, noteUser, noteCache).then(hit => [antenna, hit] as const)));
 		const matchedAntennas = antennasWithMatchResult.filter(([, hit]) => hit).map(([antenna]) => antenna);
 
 		const redisPipeline = this.redisForTimelines.pipeline();
@@ -172,10 +182,10 @@ export class AntennaService implements OnApplicationShutdown {
 				},
 			});
 			if (!exists) return false;
-		} else if (antenna.src === 'users') {
-			if (!this.getAntennaUserAccts(antenna).has(this.utilityService.getFullApAccount(noteUser.username, noteUser.host).toLowerCase())) return false;
-		} else if (antenna.src === 'users_blacklist') {
-			if (this.getAntennaUserAccts(antenna).has(this.utilityService.getFullApAccount(noteUser.username, noteUser.host).toLowerCase())) return false;
+		} else if (antenna.src === 'users' || antenna.src === 'users_blacklist') {
+			noteCache.userAcct ??= this.utilityService.getFullApAccount(noteUser.username, noteUser.host).toLowerCase();
+			const isListed = this.getAntennaUserAccts(antenna).has(noteCache.userAcct);
+			if (antenna.src === 'users' ? !isListed : isListed) return false;
 		}
 
 		const { keywords, excludeKeywords } = this.getAntennaKeywords(antenna);
@@ -183,16 +193,16 @@ export class AntennaService implements OnApplicationShutdown {
 		if (keywords.length > 0 || excludeKeywords.length > 0) {
 			if (note.text == null && note.cw == null) return false;
 
-			const rawText = (note.text ?? '') + '\n' + (note.cw ?? '');
-			const _text = antenna.caseSensitive ? rawText : rawText.toLowerCase();
+			noteCache.rawText ??= (note.text ?? '') + '\n' + (note.cw ?? '');
+			const text = antenna.caseSensitive ? noteCache.rawText : (noteCache.lowerText ??= noteCache.rawText.toLowerCase());
 
 			if (keywords.length > 0) {
-				const matched = keywords.some(and => and.every(keyword => _text.includes(keyword)));
+				const matched = keywords.some(and => and.every(keyword => text.includes(keyword)));
 				if (!matched) return false;
 			}
 
 			if (excludeKeywords.length > 0) {
-				const matched = excludeKeywords.some(and => and.every(keyword => _text.includes(keyword)));
+				const matched = excludeKeywords.some(and => and.every(keyword => text.includes(keyword)));
 				if (matched) return false;
 			}
 		}
