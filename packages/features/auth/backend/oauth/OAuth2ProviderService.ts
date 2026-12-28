@@ -174,7 +174,8 @@ interface AuthorizationRequestSeed {
 }
 
 interface AuthorizationTransaction {
-	client: ClientInformation;
+	// 本家と同じく redirectUris は保存しない（同意画面で使う識別子・名前・ロゴだけを保持する）
+	client: Pick<ClientInformation, 'id' | 'cimd' | 'name' | 'logo'>;
 	request: AuthorizationRequest;
 }
 
@@ -624,9 +625,13 @@ export class OAuth2ProviderService implements OnApplicationShutdown {
 	}
 
 	async #deleteAccessTokenAndNotify(id: string): Promise<void> {
-		const token = await this.accessTokensRepository.findOneBy({ id });
-		await this.accessTokensRepository.delete({ id });
-		if (token != null) {
+		// 事前検索に依存せず、削除した行を RETURNING で受け取ってから失効を通知する（本家 #18299 と同じ）
+		const result = await this.accessTokensRepository.createQueryBuilder()
+			.delete()
+			.where('id = :id', { id })
+			.returning(['id', 'userId'])
+			.execute();
+		for (const token of result.raw as Pick<MiAccessToken, 'id' | 'userId'>[]) {
 			this.globalEventService.publishInternalEvent('accessTokenRevoked', { id: token.id, userId: token.userId });
 		}
 	}
@@ -697,7 +702,7 @@ export class OAuth2ProviderService implements OnApplicationShutdown {
 
 				const transactionId = secureRndstr(128);
 				await this.#state.putTransaction(transactionId, {
-					client: clientInfo,
+					client: { id: clientInfo.id, cimd: clientInfo.cimd, name: clientInfo.name, logo: clientInfo.logo },
 					request: authorizationRequest,
 				});
 

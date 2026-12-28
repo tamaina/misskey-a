@@ -103,7 +103,9 @@ export class StreamingApiServerService {
 				user,
 				token: app,
 				browserSession,
-				credential: token,
+				// 9k: ブラウザーセッション (bs_) のトークンはネイティブトークンとして再確認できないため、
+				// 定期再確認の対象にしない（失効は checkBrowserSession() と browserSessionRevoked で扱う）
+				credential: browserSession ? null : token,
 			}, contextId);
 			const stream = await this.moduleRef.create(MainStreamConnection, contextId);
 

@@ -9,7 +9,7 @@ import { DI } from '@/di-symbols.js';
 import { QueueService } from '@features/runtime/backend/services/QueueService.js';
 import { GlobalEventSubscriber, type GlobalEvent } from '@features/runtime/backend/services/GlobalEventSubscriber.js';
 import { McpStreamAccessService } from './McpStreamAccessService.js';
-import { acceptsSource, reduceOccurrence } from './stream-catalog.js';
+import { acceptsSource, isMappedSourceChannel, reduceOccurrence } from './stream-catalog.js';
 import { isJsonObject } from '@features/runtime/backend/formatting/json-value.js';
 import type { WebhooksRepository } from '@features/persistence/backend/repositories/models.js';
 import type { StreamOccurrence } from './stream-types.js';
@@ -52,7 +52,7 @@ export class McpStreamSubscriptionService implements OnApplicationBootstrap, OnA
 	async onApplicationBootstrap(): Promise<void> {
 		if (this.stopping || this.listening) return;
 		this.listening = true;
-		const subscribing = this.globalEventSubscriber.subscribe(this.onEvent).then(unsubscribe => {
+		const subscribing = this.globalEventSubscriber.subscribe(this.onEvent, isMappedSourceChannel).then(unsubscribe => {
 			if (this.stopping) unsubscribe();
 			else this.unsubscribe = unsubscribe;
 		});

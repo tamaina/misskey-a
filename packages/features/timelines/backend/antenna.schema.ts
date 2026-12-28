@@ -11,12 +11,15 @@ export const ANTENNA_KEYWORDS_PER_GROUP_MAX = 16;
 export const ANTENNA_KEYWORD_LENGTH_MAX = 128;
 export const ANTENNA_USERS_MAX = 1000;
 
+/** 本家の JSON Schema (Ajv) と同じく、UTF-16 単位ではなく Unicode コードポイント数で数える。 */
+const maxCodePoints = (max: number) => v.check((value: string) => [...value].length <= max, `Expected at most ${max} Unicode code points`);
+
 export const antennaKeywordsInputSchema = v.pipe(
-	v.array(v.pipe(v.array(v.pipe(v.string(), v.maxLength(ANTENNA_KEYWORD_LENGTH_MAX))), v.maxLength(ANTENNA_KEYWORDS_PER_GROUP_MAX))),
+	v.array(v.pipe(v.array(v.pipe(v.string(), maxCodePoints(ANTENNA_KEYWORD_LENGTH_MAX))), v.maxLength(ANTENNA_KEYWORDS_PER_GROUP_MAX))),
 	v.maxLength(ANTENNA_KEYWORD_GROUPS_MAX),
 );
 export const antennaUsersInputSchema = v.pipe(
-	v.array(v.pipe(v.string(), v.maxLength(1024))),
+	v.array(v.pipe(v.string(), maxCodePoints(1024))),
 	v.maxLength(ANTENNA_USERS_MAX),
 );
 
