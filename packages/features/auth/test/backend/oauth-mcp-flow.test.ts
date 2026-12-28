@@ -84,7 +84,7 @@ async function setup() {
 		return { raw: [], affected: 1 };
 	});
 	// 9k: トークン失効は DELETE ... RETURNING で行うため、削除した行を raw で返す
-	f.tokens.createQueryBuilder.mockImplementation(() => {
+	f.tokens.createQueryBuilder.mockImplementation((() => {
 		let id: string | undefined;
 		const qb = {
 			delete: () => qb,
@@ -97,7 +97,7 @@ async function setup() {
 			},
 		};
 		return qb;
-	});
+	}) as never);
 	// Synthetic consent fixture: real BrowserSessionService validation, explicit local-sudo port,
 	// and a shared committed-receipt map. The dedicated PostgreSQL suite tests actual sudo/rollback.
 	const consentToken = `bs_${'a'.repeat(43)}`; const consentUntil = new Date(Date.now() + 300_000);
