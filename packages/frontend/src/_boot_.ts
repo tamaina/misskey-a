@@ -6,12 +6,7 @@
 // https://vitejs.dev/config/build-options.html#build-modulepreload
 import 'vite/modulepreload-polyfill';
 
-if (import.meta.env.DEV) {
-	await import('@tabler/icons-webfont/dist/tabler-icons.scss');
-} else {
-	await import('icons-subsetter/built/tabler-icons-frontend.css');
-}
-
+import 'tabler-icons.css';
 import '@/style.scss';
 import { createInternationalization, setActiveInternationalization } from 'virtual:vite-vue-internationalization';
 import { startComponentLocales } from '@features/boot/frontend/index.js';
