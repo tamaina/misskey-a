@@ -74,7 +74,7 @@ describe.skipIf(!socket || !redisSocket)('actual HTTP, committed OAuth approval,
 		} }), { prefix: '/api' });
 		const logger = mockDeep<ConstructorParameters<typeof OAuth2ProviderService>[7]>(); logger.getLogger.mockReturnValue(mockDeep());
 		const templates = mockDeep<ConstructorParameters<typeof OAuth2ProviderService>[6]>(); templates.getCommonData.mockResolvedValue({ config: { url: origin }, instanceUrl: origin, langs: [], frontendViteFiles: { entryJs: null, css: [], modulePreloads: [] } } as never);
-		provider = new OAuth2ProviderService(mockDeep<ConstructorParameters<typeof OAuth2ProviderService>[0]>({ url: origin }), tokens() as never, db.getRepository(MiUser) as never, ids as never, mockDeep(), cache, templates, logger, mockDeep(), redis, authenticate, sudo);
+		provider = new OAuth2ProviderService(mockDeep<ConstructorParameters<typeof OAuth2ProviderService>[0]>({ url: origin }), tokens() as never, db.getRepository(MiUser) as never, ids as never, mockDeep(), cache, templates, logger, mockDeep(), redis, authenticate, sudo, mockDeep(), mockDeep());
 		await app.register(child => provider.createServer(child), { prefix: '/oauth' }); await app.register(child => provider.createTokenServer(child), { prefix: '/oauth/token' }); await app.ready();
 	});
 	afterAll(async () => { await app?.close(); authenticate?.dispose(); await redis?.quit(); if (db?.isInitialized) await db.destroy(); });

@@ -62,6 +62,8 @@ export async function regenerateToken(deps: TokenRegenerationDependencies, userI
 		return { oldToken, newToken };
 	});
 	deps.globalEventService.publishInternalEvent('browserSessionRevoked', { id: null, userId });
-	deps.globalEventService.publishInternalEvent('userTokenRegenerated', { id: userId, ...result });
+	// userTokenRegenerated を受けて旧トークンによるストリーミング接続が切断されるため、
+	// myTokenRegenerated が切断前にクライアントへ届くよう先に発行する
 	deps.globalEventService.publishMainStream(userId, 'myTokenRegenerated');
+	deps.globalEventService.publishInternalEvent('userTokenRegenerated', { id: userId, ...result });
 }

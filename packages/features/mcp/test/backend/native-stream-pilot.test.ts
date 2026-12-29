@@ -21,7 +21,7 @@ import type { StreamEventEmitter } from '@features/runtime/backend/services/Glob
 import type { Packed } from '@features/index/backend/packed.schema.js';
 
 function fixture() {
-	const actor = { id: 'owner', host: null, isSuspended: false } as MiLocalUser;
+	const actor = { id: 'owner', host: null, isSuspended: false, isDeleted: false } as MiLocalUser;
 	const token = { id: 'synthetic', permission: ['access:mcp', 'read:account'] } as MiAccessToken;
 	const authenticate = mockDeep<AuthenticateService>(); authenticate.authenticate.mockResolvedValue([actor, token]);
 	const cache = mockDeep<CacheService>(); cache.userProfileCache.fetch.mockResolvedValue({ mutedInstances: [] } as never);

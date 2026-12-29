@@ -23,7 +23,7 @@ export const driveFilesAttachedChatMessagesErrors = {
 export const driveFilesAttachedChatMessagesContract = oc.$meta({
 	requestName: 'drive/files/attached-chat-messages',
 	'requireCredential': true,
-	'kind': 'read:drive',
+	'kind': 'read:chat',
 } as const satisfies Meta & ApiProcedureMetadata)
 	.route({ method: 'POST', path: '/drive/files/attached-chat-messages', tags: ['drive', 'chat'], spec: current => ({ ...current, security: [{ bearerAuth: [] }] }) })
 	.errors({ ...commonErrors, NO_SUCH_FILE: { status: 400, data: apiErrorData } }).input(objectInput({

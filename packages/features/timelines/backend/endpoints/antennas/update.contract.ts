@@ -10,7 +10,7 @@ import * as v from 'valibot';
 import { commonErrors, apiErrorData } from '../../../../api/backend/transport/errors.schema.js';
 import { objectInput } from '../../../../api/backend/transport/input.schema.js';
 import { misskeyId, antennaName } from '../input.schema.js';
-import { packedAntennaSchema } from '../../antenna.schema.js';
+import { packedAntennaSchema, antennaKeywordsInputSchema, antennaUsersInputSchema } from '../../antenna.schema.js';
 
 export const antennasUpdateErrors = {
 	noSuchAntenna: { message: 'No such antenna.', code: 'NO_SUCH_ANTENNA', id: '10c673ac-8852-48eb-aa1f-f5b67f069290' },
@@ -32,9 +32,9 @@ export const antennasUpdateContract = oc.$meta({
 		'name': v.exactOptional(antennaName),
 		'src': v.exactOptional(v.picklist(['home', 'all', 'users', 'list', 'users_blacklist'])),
 		'userListId': v.exactOptional(v.nullable(misskeyId)),
-		'keywords': v.exactOptional(v.array(v.array(v.string()))),
-		'excludeKeywords': v.exactOptional(v.array(v.array(v.string()))),
-		'users': v.exactOptional(v.array(v.string())),
+		'keywords': v.exactOptional(antennaKeywordsInputSchema),
+		'excludeKeywords': v.exactOptional(antennaKeywordsInputSchema),
+		'users': v.exactOptional(antennaUsersInputSchema),
 		'caseSensitive': v.exactOptional(v.boolean()),
 		'localOnly': v.exactOptional(v.boolean()),
 		'excludeBots': v.exactOptional(v.boolean()),

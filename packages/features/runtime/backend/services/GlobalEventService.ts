@@ -10,6 +10,7 @@ import * as Redis from 'ioredis';
 import * as Reversi from 'misskey-reversi';
 import type { MiChannel } from '@features/channels/backend/models/Channel.js';
 import type { MiUser } from '@features/users/backend/models/User.js';
+import type { MiAccessToken } from '@features/auth/backend/models/AccessToken.js';
 import type { MiUserProfile } from '@features/users/backend/models/UserProfile.js';
 import type { MiNote } from '@features/notes/backend/models/Note.js';
 import type { MiAntenna } from '@features/timelines/backend/models/Antenna.js';
@@ -242,6 +243,7 @@ export interface InternalEventTypes {
 	userChangeSuspendedState: { id: MiUser['id']; isSuspended: MiUser['isSuspended']; } | { id: MiUser['id']; isRemoteSuspended: MiUser['isRemoteSuspended']; };
 	userChangeDeletedState: { id: MiUser['id']; isDeleted: MiUser['isDeleted']; };
 	userTokenRegenerated: { id: MiUser['id']; oldToken: string; newToken: string; };
+	accessTokenRevoked: { id: MiAccessToken['id']; userId: MiUser['id']; };
 	remoteUserUpdated: { id: MiUser['id']; };
 	localUserUpdated: { id: MiUser['id']; };
 	follow: { followerId: MiUser['id']; followeeId: MiUser['id']; };
@@ -378,12 +380,18 @@ export class GlobalEventService {
 			{ type: type, body: null } :
 			{ type: type, body: value };
 
-		this.redisForPub.publish(this.config.host, JSON.stringify({
-			channel: channel,
-			message: message,
-			occurrenceId: randomUUID(),
-			createdAt: Date.now(),
-		}));
+		const channels = this.config.redisEventChannels;
+		if (channel === 'internal') {
+			this.redisForPub.publish(channels.internal, JSON.stringify({ channel, message }));
+		} else {
+			// 本文を文字列化する前に受信側で購読者の有無を判定できるよう、チャンネル名と JSON を LF で区切る
+			// 9k: MCP ストリーム購読が同一イベントを識別できるよう、封筒に occurrenceId と createdAt を含める
+			this.redisForPub.publish(channels.streaming, channel + '\n' + JSON.stringify({
+				message,
+				occurrenceId: randomUUID(),
+				createdAt: Date.now(),
+			}));
+		}
 	}
 
 	/** One publisher identity per live sample, shared by all native observers. */

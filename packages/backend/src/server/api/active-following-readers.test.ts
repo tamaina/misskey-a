@@ -37,19 +37,17 @@ test('following cache excludes inactive rows and invalidates both suspension tra
 		set: vi.fn(async (key: string, value: string) => { stored.set(key, value); return 'OK'; }),
 		del: vi.fn(async (key: string) => Number(stored.delete(key))),
 	};
-	const subscriber = { on: vi.fn(), off: vi.fn() };
+	const subscriber = { subscribeInternal: vi.fn(() => () => {}) };
 	const users = { findOneBy: vi.fn(async () => ({ id: 'viewer', host: 'remote.example', isSuspended: suspended })) };
 	const following = { find: vi.fn(async ({ where }: { where: { isFollowerSuspended?: boolean } }) =>
 		where.isFollowerSuspended === false && suspended ? [] : [{ followeeId: 'author', withReplies: true }]) };
-	const dependencies = [redis, subscriber, users, {}, {}, {}, {}, following, { isLocalUser: () => false }] as unknown as ConstructorParameters<typeof CacheService>;
+	const dependencies = [redis, users, {}, {}, {}, {}, following, { isLocalUser: () => false }, subscriber] as unknown as ConstructorParameters<typeof CacheService>;
 	const service = new CacheService(...dependencies);
 	try {
 		expect(await service.userFollowingsCache.fetch('viewer')).toEqual({ author: { withReplies: true } });
 		for (const state of [true, false]) {
 			suspended = state;
-			await Reflect.get(service, 'onMessage')('internal', JSON.stringify({
-				channel: 'internal', message: { type: 'userChangeSuspendedState', body: { id: 'viewer', isSuspended: state } },
-			}));
+			await Reflect.get(service, 'onInternalEvent')({ type: 'userChangeSuspendedState', body: { id: 'viewer', isSuspended: state } });
 			expect(await service.userFollowingsCache.fetch('viewer')).toEqual(state ? {} : { author: { withReplies: true } });
 		}
 		expect(following.find).toHaveBeenLastCalledWith({
@@ -58,9 +56,7 @@ test('following cache excludes inactive rows and invalidates both suspension tra
 		expect(redis.del).toHaveBeenCalledWith('kvcache:activeUserFollowings:viewer');
 		suspended = true;
 		redis.del.mockRejectedValueOnce(new Error('Redis unavailable'));
-		await expect(Reflect.get(service, 'onMessage')('internal', JSON.stringify({
-			channel: 'internal', message: { type: 'userChangeSuspendedState', body: { id: 'viewer', isSuspended: true } },
-		}))).rejects.toThrow('Redis unavailable');
+		await expect(Reflect.get(service, 'onInternalEvent')({ type: 'userChangeSuspendedState', body: { id: 'viewer', isSuspended: true } })).rejects.toThrow('Redis unavailable');
 		expect(service.userByIdCache.get('viewer')?.isSuspended).toBe(true);
 	} finally {
 		service.dispose();
@@ -207,7 +203,7 @@ test('inactive reverse and moved-account relations cannot auto-approve a locked 
 		where.followerId !== 'actor' && where.isFollowerSuspended !== false);
 	const service = instance(UserFollowingService.prototype, {
 		usersRepository: { findOneByOrFail: async ({ id }: { id: string }) => id === 'actor'
-			? { id, host: 'remote.example', isSuspended: false }
+			? { id, host: 'remote.example', isSuspended: false, isDeleted: false }
 			: { id, host: null, isLocked: true } },
 		userEntityService: userEntityPredicates,
 		userBlockingService: { checkBlocked: async () => false },

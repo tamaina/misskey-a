@@ -42,7 +42,7 @@ test('real start endpoint retains password/2FA guards and selects finite produce
 	const profiles = mockDeep<Parameters<typeof createI2faRegisterKeyProcedure>[0]['userProfilesRepository']>();
 	const producer = mockDeep<WebAuthnService>();
 	const auth = mockDeep<Parameters<typeof createI2faRegisterKeyProcedure>[0]['userAuthService']>();
-	const me = mockDeep<MiLocalUser>({ id: 'user123', isSuspended: false, movedToUri: null });
+	const me = mockDeep<MiLocalUser>({ id: 'user123', isSuspended: false, isDeleted: false, movedToUri: null });
 	const profile = mockDeep<NonNullable<Awaited<ReturnType<Parameters<typeof createI2faRegisterKeyProcedure>[0]['userProfilesRepository']['findOne']>>>>({ userId: me.id, password: bcrypt.hashSync('password', 4), twoFactorEnabled: true, user: null });
 	profiles.findOne.mockResolvedValue(profile);
 	const endpoint = createI2faRegisterKeyProcedure({ userProfilesRepository: profiles, webAuthnService: producer, userAuthService: auth });

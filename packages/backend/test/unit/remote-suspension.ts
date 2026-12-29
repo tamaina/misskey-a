@@ -37,7 +37,7 @@ describe('suspended ActivityPub actors', () => {
 
 describe('remote suspension metadata', () => {
 	test.each([undefined, false, true])('Update Person suspended=%s preserves the state contract', async suspended => {
-		let current = { id: 'remote-user', uri, host: 'remote.example', isRemoteSuspended: true, isSuspended: false, movedToUri: null, movedAt: null } as MiRemoteUser;
+		let current = { id: 'remote-user', uri, host: 'remote.example', isRemoteSuspended: true, isSuspended: false, isDeleted: false, movedToUri: null, movedAt: null } as MiRemoteUser;
 		const update = vi.fn().mockImplementation(async (_criteria, changes) => {
 			current = { ...current, ...changes };
 			return { affected: 1 };

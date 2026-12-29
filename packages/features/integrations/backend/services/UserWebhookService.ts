@@ -13,6 +13,8 @@ import { bindThis } from '@features/runtime/backend/decorators.js';
 import { GlobalEvents } from '@features/runtime/backend/services/GlobalEventService.js';
 import type { Packed } from '@features/index/backend/packed.schema.js';
 import { QueueService } from '@features/runtime/backend/services/QueueService.js';
+import { GlobalEventSubscriber, type InternalEvent } from '@features/runtime/backend/services/GlobalEventSubscriber.js';
+import type { DeepReadonly } from '@features/runtime/backend/types.js';
 
 export type NotificationWebhookOccurrence = Pick<Packed<'Notification'>, 'id' | 'createdAt' | 'type'>;
 
@@ -32,17 +34,17 @@ export type UserWebhookPayload<T extends WebhookEventTypes> =
 
 @Injectable()
 export class UserWebhookService implements OnApplicationShutdown {
+	private readonly unsubscribe: () => void;
 	private activeWebhooksFetched = false;
-	private activeWebhooks: MiWebhook[] = [];
+	private activeWebhooks: DeepReadonly<MiWebhook>[] = [];
 
 	constructor(
-		@Inject(DI.redisForSub)
-		private redisForSub: Redis.Redis,
 		@Inject(DI.webhooksRepository)
 		private webhooksRepository: WebhooksRepository,
 		private queueService: QueueService,
+		globalEventSubscriber: GlobalEventSubscriber,
 	) {
-		this.redisForSub.on('message', this.onMessage);
+		this.unsubscribe = globalEventSubscriber.subscribeInternal(this.onInternalEvent);
 	}
 
 	@bindThis
@@ -108,13 +110,7 @@ export class UserWebhookService implements OnApplicationShutdown {
 	}
 
 	@bindThis
-	private async onMessage(_: string, data: string): Promise<void> {
-		const obj = JSON.parse(data);
-		if (obj.channel !== 'internal') {
-			return;
-		}
-
-		const { type, body } = obj.message as GlobalEvents['internal']['payload'];
+	private onInternalEvent({ type, body }: InternalEvent): void {
 		switch (type) {
 			case 'webhookCreated': {
 				if (body.active && body.mode !== 'mcp') {
@@ -164,7 +160,7 @@ export class UserWebhookService implements OnApplicationShutdown {
 
 	@bindThis
 	public dispose(): void {
-		this.redisForSub.off('message', this.onMessage);
+		this.unsubscribe();
 	}
 
 	@bindThis

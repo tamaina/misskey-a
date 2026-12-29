@@ -61,7 +61,7 @@ export async function fixture() {
 	browserSessions.findOne.mockResolvedValue(null);
 	browserSessions.existsBy.mockResolvedValue(false);
 	const browserSessionService = new BrowserSessionService(browserSessions, { gen: () => 'synthetic-browser-session-id' });
-	const own: MiLocalUser = Object.assign(new MiUser({}), { id: 'aaaaaaaaaaaaaaaa', host: null, uri: null, token: '0123456789abcdef', isSuspended: false, movedToUri: null });
+	const own: MiLocalUser = Object.assign(new MiUser({}), { id: 'aaaaaaaaaaaaaaaa', host: null, uri: null, token: '0123456789abcdef', isSuspended: false, isDeleted: false, movedToUri: null });
 	const otherId = 'bbbbbbbbbbbbbbbb';
 	const grant: MiAccessToken = Object.assign(new MiAccessToken(), { id: 'cccccccccccccccc', userId: own.id, token: 'synthetic-miauth-credential-32chars', hash: 'synthetic-miauth-credential-32chars', appId: null, permission: ['access:mcp'] });
 	const app = Object.assign(new MiApp(), { id: 'dddddddddddddddd', permission: ['read:account', 'access:mcp'] });

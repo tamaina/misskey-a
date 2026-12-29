@@ -139,7 +139,7 @@ function fixture() {
 		noteEntityService: { isVisibleForMe: async () => true }, noteCreateService: { create: created },
 		apAudienceService: { parseAudience: async () => ({ visibility: 'public', visibleUsers: [] }) },
 	});
-	const announcer = mock<MiRemoteUser>({ id: 'announcer', uri: 'https://relay.example/users/bob', lastFetchedAt: new Date(), isSuspended: false, isRemoteSuspended: false });
+	const announcer = mock<MiRemoteUser>({ id: 'announcer', uri: 'https://relay.example/users/bob', lastFetchedAt: new Date(), isSuspended: false, isDeleted: false, isRemoteSuspended: false });
 	const announce = { type: 'Announce', id: 'https://relay.example/activities/1', actor: announcer.uri, object: note.id };
 	return { person, show, auth, inbox, announcer, announce, rows, profiles, keys, published, control, keyRead, created };
 }

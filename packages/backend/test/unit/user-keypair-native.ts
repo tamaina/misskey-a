@@ -12,6 +12,7 @@ import type { CustomSigningKey } from '@misskey-dev/node-http-message-signatures
 import type * as Redis from 'ioredis';
 import { UserKeypairService } from '@features/federation/backend/services/UserKeypairService.js';
 import type { GlobalEventService } from '@features/runtime/backend/services/GlobalEventService.js';
+import type { GlobalEventSubscriber, InternalEvent } from '@features/runtime/backend/services/GlobalEventSubscriber.js';
 import type { UserEntityService } from '@features/users/backend/serializers/UserEntityService.js';
 import { MiUserKeypair } from '@features/federation/backend/models/UserKeypair.js';
 import type { UserKeypairsRepository } from '@features/persistence/backend/repositories/models.js';
@@ -37,7 +38,7 @@ async function sign(key: CustomSigningKey) {
 describe('native actor signing key cache', () => {
 	let service: UserKeypairService;
 	let entity: MiUserKeypair;
-	let subscriber: ReturnType<typeof mock<Redis.Redis>>;
+	let subscriber: ReturnType<typeof mock<GlobalEventSubscriber>>;
 
 	beforeEach(() => {
 		vi.mocked(createSlaccSigningKey).mockClear();
@@ -46,8 +47,8 @@ describe('native actor signing key cache', () => {
 		repository.findOneByOrFail.mockImplementation(async () => entity);
 		const users = mock<UserEntityService>();
 		users.genLocalUserUri.mockReturnValue('https://example.com/users/alice');
-		subscriber = mock<Redis.Redis>();
-		service = new UserKeypairService(mock<Redis.Redis>(), subscriber, repository, mock<GlobalEventService>(), users);
+		subscriber = mock<GlobalEventSubscriber>({ subscribeInternal: vi.fn(() => () => {}) });
+		service = new UserKeypairService(mock<Redis.Redis>(), repository, mock<GlobalEventService>(), users, subscriber);
 	});
 
 	afterEach(() => service.dispose());
@@ -99,8 +100,8 @@ describe('native actor signing key cache', () => {
 		const refreshedEd = await service.getLocalUserPrivateKey('alice', 'ed25519');
 		expect(refreshedRsa).not.toBe(firstRsa);
 		expect(refreshedEd).not.toBe(firstEd);
-		const listener = subscriber.on.mock.calls.find(([event]) => event === 'message')?.[1] as (channel: string, message: string) => Promise<void>;
-		await listener('internal', JSON.stringify({ channel: 'internal', message: { type: 'userKeypairUpdated', body: { userId: 'alice' } } }));
+		const listener = subscriber.subscribeInternal.mock.calls[0][0] as (event: InternalEvent) => Promise<void>;
+		await listener({ type: 'userKeypairUpdated', body: { userId: 'alice' } });
 		const eventRsa = await service.getLocalUserPrivateKey('alice');
 		expect(eventRsa).not.toBe(refreshedRsa);
 		expect(await service.getLocalUserPrivateKey('alice', 'ed25519')).not.toBe(refreshedEd);

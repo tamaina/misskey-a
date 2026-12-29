@@ -58,7 +58,8 @@ test('search markers preserve SFC locale references for the public VVI runtime',
 	const assigner = new MarkerIdAssigner();
 	assigner.processFile(serverRulesFile, transformedCode);
 	const plugin = pluginCreateSearchIndexVirtualModule(options, assigner);
-	const load = plugin.load;
+	const loadHook = plugin.load;
+	const load = typeof loadHook === 'function' ? loadHook : loadHook?.handler;
 	if (typeof load !== 'function') throw new Error('Expected a load hook');
 	const generated = await load.call({ addWatchFile: () => {} } as never, `search-index-individual:${serverRulesFile}.ts`, { rawId: `search-index-individual:${serverRulesFile}.ts`, attributes: {} });
 	expect(generated).not.toContain("import { i18n }");
@@ -130,7 +131,8 @@ test('migrated settings/admin search labels survive VVI and individual index gen
 			const sectionOptions = searchIndexes.find(item => item.mainVirtualModule === `search-index:${section}`);
 			if (!sectionOptions) throw new Error('Expected section search options');
 			const options = { ...sectionOptions, componentLocaleRoot: resolve('..') };
-			const load = pluginCreateSearchIndexVirtualModule(options, assigner).load;
+			const loadHook = pluginCreateSearchIndexVirtualModule(options, assigner).load;
+			const load = typeof loadHook === 'function' ? loadHook : loadHook?.handler;
 			if (typeof load !== 'function') throw new Error('Expected a load hook');
 			const generated = await load.call({ addWatchFile: () => {} } as never, `search-index-individual:${file}.ts`, { rawId: `search-index-individual:${file}.ts`, attributes: {} });
 			for (const label of expectedLabels) expect(generated, page).toContain(label);
@@ -169,7 +171,8 @@ for (const section of ['settings', 'admin']) {
 		}
 		for (const view of options.modulesToHmrOnUpdate) expect(existsSync(resolve(view))).toBe(true);
 		const plugin = pluginCreateSearchIndexVirtualModule(options, new MarkerIdAssigner());
-		const load = plugin.load;
+		const loadHook = plugin.load;
+		const load = typeof loadHook === 'function' ? loadHook : loadHook?.handler;
 		if (typeof load !== 'function') throw new Error('Expected a load hook');
 		const generated = await load.call({} as never, `\0${options.mainVirtualModule}`, { rawId: `\0${options.mainVirtualModule}`, attributes: {} });
 		for (const file of files) expect(generated).toContain(resolve(file));

@@ -34,7 +34,7 @@ test('native input and output infer their complete explicit properties', () => {
 	}
 });
 test('native procedure strips transport fields and uses the authenticated principal in repository queries', async () => {
-	const user = mockDeep<MiLocalUser>({ id: 'user123', isSuspended: false, movedToUri: null });
+	const user = mockDeep<MiLocalUser>({ id: 'user123', isSuspended: false, isDeleted: false, movedToUri: null });
 	const deps = mockDeep<Parameters<typeof createNotesStateProcedure>[0]>();
 	deps.notesRepository.findOneByOrFail.mockResolvedValue(mockDeep<MiNote>({ id: input.noteId, threadId: null }));
 	deps.noteFavoritesRepository.count.mockResolvedValue(1);
@@ -80,7 +80,7 @@ function requiredSchema<Schema>(schema: Schema | undefined): Schema {
 }
 
 function apiTestContext(actor: MiLocalUser | null): ApiContext<MiLocalUser> {
-	if (actor !== null) { actor.isSuspended = false; actor.movedToUri = null; }
+	if (actor !== null) { actor.isSuspended = false; actor.isDeleted = false; actor.movedToUri = null; }
 	const context = mockDeep<ApiContext<MiLocalUser>>({ credential: actor ? 'fixture' : null, ip: '127.0.0.1', headers: {} });
 	context.services.authenticate.mockResolvedValue([actor, null]);
 	context.services.limitActor.mockReturnValue(null);

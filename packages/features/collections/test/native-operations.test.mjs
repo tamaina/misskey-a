@@ -8,7 +8,7 @@ import assert from 'node:assert/strict';
 import { createRouterClient } from '@orpc/server';
 import { createCollectionsRouter } from '../../../backend/built/features/collections/backend.js';
 
-const actor = { id: 'alice', isSuspended: false, movedToUri: null };
+const actor = { id: 'alice', isSuspended: false, isDeleted: false, movedToUri: null };
 const privateClip = { id: 'clip1', userId: 'bob', isPublic: false };
 
 test('private clips are hidden from anonymous and unrelated callers before serialization or favorites', async () => {

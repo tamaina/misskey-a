@@ -48,7 +48,7 @@ let actor: MiLocalUser;
 let permission: string[];
 beforeEach(() => {
 	deps = stores(); Object.defineProperty(deps.antennas, 'target', { value: 'antenna' }); rows = new Map(); permission = ['access:mcp', 'read:notifications'];
-	actor = { id: 'account', host: null, isSuspended: false, movedToUri: null } as MiLocalUser;
+	actor = { id: 'account', host: null, isSuspended: false, isDeleted: false, movedToUri: null } as MiLocalUser;
 	deps.users.findOneBy.mockImplementation(async where => !Array.isArray(where) && where.id === actor.id ? actor : null);
 	deps.tokens.findOneBy.mockImplementation(async where => !Array.isArray(where) && where.id === 'grant' && where.userId === actor.id ? { id: 'grant', userId: actor.id, appId: null, permission } as never : null);
 	deps.roles.getUserPolicies.mockResolvedValue({ webhookLimit: 5 } as never);
@@ -108,7 +108,7 @@ it('does not persist failed challenge, redirect or revocation during verificatio
 it('keeps scopes, account state and grant boundaries native', async () => {
 	permission = ['access:mcp']; await expect(subscribe()).rejects.toBeDefined();
 	permission = ['access:mcp', 'read:notifications']; actor.isSuspended = true; await expect(subscribe()).rejects.toBeDefined();
-	actor.isSuspended = false; actor.movedToUri = 'https://moved.example'; await expect(subscribe()).rejects.toBeDefined();
+	actor.isSuspended = false; actor.isDeleted = false; actor.movedToUri = 'https://moved.example'; await expect(subscribe()).rejects.toBeDefined();
 	expect(subscriptionId('account', 'grant', input.delivery.url, input.name)).not.toBe(subscriptionId('account', 'other-grant', input.delivery.url, input.name));
 });
 it('suppresses unsubscribe/expiry/recreation, current note visibility, deletion, ownership and lost permissions', async () => {
@@ -150,7 +150,7 @@ it.each(['mention', 'reply'] as const)('filters self %s only from MCP fanout, pr
 		if (Array.isArray(where)) return [];
 		return where.mode === 'legacy' ? [legacy, otherLegacy] : subscriptions.filter(row => row.userId === where.userId);
 	});
-	const producer = new UserWebhookService(redis, deps.webhooks, queue);
+	const producer = new UserWebhookService(deps.webhooks, queue, { subscribeInternal: () => () => {} } as never);
 	const content = { note: { id: 'note', userId: 'account', mentions: ['account', 'other'] } } as UserWebhookPayload<'mention'>;
 	await producer.enqueueUserWebhook('account', type, content);
 	await producer.enqueueUserWebhook('other', type, content);
@@ -356,7 +356,7 @@ it('retains current grant and account-state checks when listing events', async (
 	permission = ['access:mcp', 'read:account'];
 	actor.isSuspended = true;
 	await expect(service.invoke('events/list', {}, context())).rejects.toMatchObject({ code: 'YOUR_ACCOUNT_SUSPENDED' });
-	actor.isSuspended = false; actor.movedToUri = 'https://moved.example';
+	actor.isSuspended = false; actor.isDeleted = false; actor.movedToUri = 'https://moved.example';
 	await expect(service.invoke('events/list', {}, context())).rejects.toMatchObject({ code: 'YOUR_ACCOUNT_MOVED' });
 	actor.movedToUri = null; deps.tokens.findOneBy.mockResolvedValue(null);
 	await expect(service.invoke('events/list', {}, context())).rejects.toThrow('Event access denied');

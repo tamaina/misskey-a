@@ -18,7 +18,7 @@ import type { MiLocalUser } from '../../../users/backend/models/User.js';
 import type { LegacyUserWebhookDeliverJobData } from '../../../runtime/backend/queue/types.js';
 import { testContext } from './native-context.js';
 
-const actor = { id: 'owner', isSuspended: false, movedToUri: null, host: null } as MiLocalUser;
+const actor = { id: 'owner', isSuspended: false, isDeleted: false, movedToUri: null, host: null } as MiLocalUser;
 const accountToken: ApiToken = { id: 'grant', permission: ['write:account'] };
 const chatToken: ApiToken = { id: 'grant', permission: ['write:account', 'read:chat'] };
 const input = { name: 'hook', url: 'https://example.com/hook', secret: 'secret', on: ['chatMessage'] as ['chatMessage'] };

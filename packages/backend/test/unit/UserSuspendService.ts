@@ -57,7 +57,7 @@ describe('UserSuspendService', () => {
 			username: secureRndstr(16),
 			usernameLower: secureRndstr(16).toLowerCase(),
 			host: null,
-			isSuspended: false,
+			isSuspended: false, isDeleted: false,
 			isRemoteSuspended: false,
 			...data,
 		} as MiUser;

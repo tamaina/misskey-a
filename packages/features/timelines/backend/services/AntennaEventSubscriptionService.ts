@@ -5,12 +5,12 @@
 
 import { Inject, Injectable } from '@nestjs/common';
 import type { OnApplicationBootstrap, OnApplicationShutdown } from '@nestjs/common';
-import type * as Redis from 'ioredis';
 import { MoreThan } from 'typeorm';
 import { DI } from '@/di-symbols.js';
 import type { WebhooksRepository } from '@features/persistence/backend/repositories/models.js';
 import { IdService } from '@features/runtime/backend/services/IdService.js';
 import { QueueService } from '@features/runtime/backend/services/QueueService.js';
+import { GlobalEventSubscriber, type GlobalEvent } from '@features/runtime/backend/services/GlobalEventSubscriber.js';
 
 function isObject(value: unknown): value is Record<string, unknown> {
 	return typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -21,17 +21,19 @@ function isObject(value: unknown): value is Record<string, unknown> {
 export class AntennaEventSubscriptionService implements OnApplicationBootstrap, OnApplicationShutdown {
 	private stopping = false;
 	private listening = false;
+	private unsubscribe: (() => void) | null = null;
+	private subscribing: Promise<void> | null = null;
 	private readonly pending = new Set<Promise<void>>();
 	constructor(
-		@Inject(DI.redisForSub) private readonly redis: Redis.Redis,
 		@Inject(DI.webhooksRepository) private readonly webhooks: WebhooksRepository,
 		private readonly queue: QueueService,
 		private readonly ids: IdService,
+		private readonly globalEventSubscriber: GlobalEventSubscriber,
 	) { }
 
-	private readonly onMessage = (_: string, data: string) => {
+	private readonly onEvent = (event: GlobalEvent) => {
 		if (this.stopping) return;
-		const task = this.receive(data);
+		const task = this.receiveEvent(event);
 		this.pending.add(task);
 		void task.then(() => this.pending.delete(task), () => {
 			this.pending.delete(task);
@@ -40,20 +42,40 @@ export class AntennaEventSubscriptionService implements OnApplicationBootstrap, 
 		});
 	};
 
-	onApplicationBootstrap() {
+	async onApplicationBootstrap(): Promise<void> {
 		if (this.stopping || this.listening) return;
-		this.listening = true; this.redis.on('message', this.onMessage);
+		this.listening = true;
+		const subscribing = this.globalEventSubscriber.subscribe(this.onEvent, channel => channel.startsWith('antennaStream:')).then(unsubscribe => {
+			if (this.stopping) unsubscribe();
+			else this.unsubscribe = unsubscribe;
+		});
+		this.subscribing = subscribing.catch(() => {});
+		try {
+			await subscribing;
+		} catch (err) {
+			// 購読に失敗した場合は起動を失敗させる（listening のまま復旧不能にしない）
+			this.listening = false;
+			this.subscribing = null;
+			throw err;
+		}
 	}
 
 	async receive(data: string): Promise<void> {
 		if (this.stopping) return;
 		let parsed: unknown;
 		try { parsed = JSON.parse(data); } catch { return; }
-		if (!isObject(parsed) || typeof parsed.channel !== 'string' || !parsed.channel.startsWith('antennaStream:')
-			|| !isObject(parsed.message) || parsed.message.type !== 'note' || !isObject(parsed.message.body)
-			|| typeof parsed.message.body.id !== 'string') return;
-		const antennaId = parsed.channel.slice('antennaStream:'.length);
-		const noteId = parsed.message.body.id;
+		if (!isObject(parsed) || typeof parsed.channel !== 'string' || !isObject(parsed.message)) return;
+		await this.receiveEvent({ channel: parsed.channel, message: parsed.message } as GlobalEvent);
+	}
+
+	private async receiveEvent(event: GlobalEvent): Promise<void> {
+		if (this.stopping) return;
+		const message = event.message as unknown;
+		if (typeof event.channel !== 'string' || !event.channel.startsWith('antennaStream:')
+			|| !isObject(message) || message.type !== 'note' || !isObject(message.body)
+			|| typeof message.body.id !== 'string') return;
+		const antennaId = event.channel.slice('antennaStream:'.length);
+		const noteId = message.body.id;
 		if (!antennaId || antennaId.length > 32 || !noteId || noteId.length > 32) return;
 		const createdAt = this.ids.parse(noteId).date.getTime();
 		if (!Number.isFinite(createdAt)) return;
@@ -67,7 +89,9 @@ export class AntennaEventSubscriptionService implements OnApplicationBootstrap, 
 
 	async onApplicationShutdown() {
 		this.stopping = true;
-		this.redis.off('message', this.onMessage);
+		await this.subscribing;
+		this.unsubscribe?.();
+		this.unsubscribe = null;
 		await Promise.allSettled([...this.pending]);
 	}
 }

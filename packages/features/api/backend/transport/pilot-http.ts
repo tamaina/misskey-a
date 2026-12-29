@@ -111,8 +111,7 @@ export function registerPilotHttp<Actor extends ApiActor, Context extends ApiCon
 					}
 					await run(upload, checked);
 				});
-			}
-			else await run();
+			} else await run();
 		} catch (error) {
 			if (error instanceof UploadRequestError) return reply.code(error.status).send();
 			if (route.multipart && error instanceof ORPCError) return reply.header('Connection', 'close').code(error.status).send(misskeyErrorBody(error));

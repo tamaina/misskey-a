@@ -145,6 +145,9 @@ export function getConfig(): UserConfig {
 				'/client-assets/': __dirname + '/assets/',
 				'/static-assets/': __dirname + '/../backend/assets/',
 				'/fluent-emoji/': fluentEmojiDirectory + '/',
+				'tabler-icons.css': process.env.NODE_ENV === 'production'
+					? 'icons-subsetter/built/tabler-icons-frontend.css'
+					: '@tabler/icons-webfont/dist/tabler-icons.scss',
 			},
 		},
 

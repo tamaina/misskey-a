@@ -20,6 +20,7 @@ import type { GlobalEvents, StreamEventEmitter } from '@features/runtime/backend
 import { MiFollowing, MiUserProfile } from '@features/persistence/backend/repositories/models.js';
 import type { MiMeta } from '@features/persistence/backend/repositories/models.js';
 import { CacheService } from '@features/users/backend/services/CacheService.js';
+import { AuthenticateService } from '@features/auth/backend/transport/AuthenticateService.js';
 import { bindThis } from '@features/runtime/backend/decorators.js';
 import { NotificationService } from '@features/notifications/backend/services/NotificationService.js';
 import type { MiAccessToken } from '@features/auth/backend/models/AccessToken.js';
@@ -50,6 +51,8 @@ import type { Channel } from './channel.js';
 import type { EventEmitter } from 'events';
 import type { StreamChannel } from '@features/mcp/backend/stream-types.js';
 
+// 接続時点のキャッシュが古かった場合も反映されるよう、キャッシュの有効期間 (5分) より後に一度だけ資格情報を確かめる
+export const CREDENTIAL_REVALIDATION_DELAY = 1000 * 60 * 6;
 const MAX_CHANNELS_PER_CONNECTION = 32;
 const MAX_SUBSCRIBING_NOTES_PER_CONNECTION = 1536;
 const MAX_PENDING_BROWSER_SESSION_OUTPUTS = 64;
@@ -72,6 +75,8 @@ export default class Connection {
 	private listeningBroadcast = false;
 	public get isNativeOutput() { return !!this.output; }
 	private disposed = false;
+	private readonly createdAt = Date.now();
+	private credential: string | null = null;
 	private cancelTokenExpiry: (() => void) | undefined;
 	private browserSession: ConnectionRequest['browserSession'];
 	private listeningSessionRevocation = false;
@@ -107,13 +112,15 @@ export default class Connection {
 		request: ConnectionRequest,
 		@Optional() private browserSessionService?: BrowserSessionService,
 		@Optional() private roleService?: RoleService,
+		@Optional() private authenticateService?: AuthenticateService,
 	) {
 		if (request.user) this.user = request.user;
 		if (request.token) this.token = request.token;
+		if (request.credential) this.credential = request.credential;
 		this.browserSession = request.browserSession;
 	}
 
-	/** No positive validity cache and no credential retained on the connection. */
+	/** No positive validity cache for browser sessions; the credential is kept only for a single revalidation after the cache lifetime. */
 	public async checkBrowserSession(): Promise<boolean> {
 		if (this.disposed) return false;
 		if (this.token && accessTokenExpired(this.token)) { this.closeRevokedSession('Access token expired'); return false; }
@@ -150,6 +157,11 @@ export default class Connection {
 	@bindThis
 	public async fetch(fresh = false) {
 		if (this.user == null) return;
+		if (this.credential != null && Date.now() - this.createdAt >= CREDENTIAL_REVALIDATION_DELAY) {
+			const credential = this.credential;
+			this.credential = null;
+			void this.revalidateCredential(credential);
+		}
 		const [
 			userProfile,
 			following,
@@ -177,16 +189,26 @@ export default class Connection {
 		this.userMutedInstances = new Set(userProfile.mutedInstances);
 	}
 
+	private async revalidateCredential(credential: string): Promise<void> {
+		if (this.user == null) return;
+		if (this.authenticateService == null) {
+			this.credential = credential;
+			return;
+		}
+		const valid = await this.authenticateService.isCredentialValid(credential, this.user.id, this.token ?? null).catch(() => null);
+		if (valid == null) {
+			// 確認できなかった場合は次回に再試行する
+			this.credential = credential;
+		} else if (!valid) {
+			this.closeRevokedSession('Credential no longer valid');
+		}
+	}
+
 	@bindThis
 	public async init() {
 		if (!await this.checkBrowserSession()) return;
 		if (this.user != null) {
 			await this.fetch();
-			if (this.disposed) return;
-
-			if (!this.fetchIntervalId) {
-				this.fetchIntervalId = setInterval(this.fetch, 1000 * 10);
-			}
 		}
 	}
 
@@ -205,11 +227,17 @@ export default class Connection {
 
 		this.subscriber.on('broadcast', this.onBroadcastMessage);
 		this.listeningBroadcast = true;
+
+		// 接続が成立しないと dispose が呼ばれないため、定期取得は listen で開始する
+		if (this.user != null && !this.fetchIntervalId) {
+			this.fetchIntervalId = setInterval(this.fetch, 1000 * 10);
+		}
+
 		await this.checkBrowserSession();
 	}
 
 	/** Internal outbound seam. Channel initialization still owns authorization and filtering. */
-	public attachNativeOutput(subscriber: StreamEventEmitter, output: NativeStreamOutput, routes: { channels: readonly NativeOutputChannel[]; broadcast?: boolean }) {
+	public attachNativeOutput(subscriber: StreamEventEmitter, output: NativeStreamOutput, routes: { channels: readonly NativeOutputChannel[]; broadcast?: boolean; periodicFetch?: boolean }) {
 		if (this.disposed || this.wsConnection || this.output) throw new Error('Connection already attached');
 		this.subscriber = subscriber;
 		this.output = output;
@@ -220,6 +248,10 @@ export default class Connection {
 		if (routes.broadcast) {
 			this.subscriber.on('broadcast', this.onBroadcastMessage);
 			this.listeningBroadcast = true;
+		}
+		// 9k: native pilot は listen() を通らないため、明示された場合のみ定期取得をここで開始する（短命な再生では動かさない）
+		if (routes.periodicFetch && this.user != null && !this.fetchIntervalId) {
+			this.fetchIntervalId = setInterval(this.fetch, 1000 * 10);
 		}
 	}
 
@@ -672,6 +704,8 @@ export interface ConnectionRequest {
 	browserSession?: BrowserSessionIdentity,
 	user: MiUser | null | undefined,
 	token: MiAccessToken | null | undefined,
+	/** 認証に使ったトークン */
+	credential?: string | null,
 }
 
 export { Connection };

@@ -109,8 +109,8 @@ test('real external IDs preserve avatar, GET aliases and historical special-rout
 		expect(spec.paths?.[path]?.post?.operationId).toBe(`post___${path.slice(1).replaceAll('/', '___')}`);
 	}
 	// Exclude the fifteen deferred SSO routes from the preceding API count.
-	expect(identifiers.filter(id => !addedSecurityIds.has(id!))).toHaveLength(481);
-	expect(identifiers).toHaveLength(481 + 27);
+	expect(identifiers.filter(id => !addedSecurityIds.has(id!))).toHaveLength(480);
+	expect(identifiers).toHaveLength(480 + 27);
 	expect(new Set(identifiers).size).toBe(identifiers.length);
 });
 

@@ -7,6 +7,7 @@ import type { SystemWebhookEventType } from '../webhook-events.schema.js';
 import { Column, Entity, Index, PrimaryColumn } from 'typeorm';
 import { Serialized } from '@features/runtime/backend/types.js';
 import { id } from '@features/persistence/backend/models/util/id.js';
+import type { DeepReadonly } from '@features/runtime/backend/types.js';
 
 export { systemWebhookEventTypes } from '../webhook-events.schema.js';
 export type { SystemWebhookEventType } from '../webhook-events.schema.js';
@@ -84,7 +85,7 @@ export class MiSystemWebhook {
 	})
 	public secret: string;
 
-	static deserialize(obj: Serialized<MiSystemWebhook>): MiSystemWebhook {
+	static deserialize(obj: DeepReadonly<Serialized<MiSystemWebhook>>): DeepReadonly<MiSystemWebhook> {
 		return {
 			...obj,
 			updatedAt: new Date(obj.updatedAt),

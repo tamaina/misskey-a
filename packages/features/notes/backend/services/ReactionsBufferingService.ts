@@ -12,6 +12,7 @@ import type { MiUser, NotesRepository } from '@features/persistence/backend/repo
 import type { Config } from '@/config.js';
 import { PER_NOTE_REACTION_USER_PAIR_CACHE_MAX } from '../constants.js';
 import type { GlobalEvents } from '@features/runtime/backend/services/GlobalEventService.js';
+import { GlobalEventSubscriber, type InternalEvent } from '@features/runtime/backend/services/GlobalEventSubscriber.js';
 import type { OnApplicationShutdown } from '@nestjs/common';
 
 const REDIS_DELTA_PREFIX = 'reactionsBufferDeltas';
@@ -19,39 +20,35 @@ const REDIS_PAIR_PREFIX = 'reactionsBufferPairs';
 
 @Injectable()
 export class ReactionsBufferingService implements OnApplicationShutdown {
+	private readonly unsubscribe: () => void;
+
 	constructor(
 		@Inject(DI.config)
 		private config: Config,
-
-		@Inject(DI.redisForSub)
-		private redisForSub: Redis.Redis,
 
 		@Inject(DI.redisForReactions)
 		private redisForReactions: Redis.Redis, // TODO: 専用のRedisインスタンスにする
 
 		@Inject(DI.notesRepository)
 		private notesRepository: NotesRepository,
+
+		globalEventSubscriber: GlobalEventSubscriber,
 	) {
-		this.redisForSub.on('message', this.onMessage);
+		this.unsubscribe = globalEventSubscriber.subscribeInternal(this.onInternalEvent);
 	}
 
 	@bindThis
-	private async onMessage(_: string, data: string) {
-		const obj = JSON.parse(data);
-
-		if (obj.channel === 'internal') {
-			const { type, body } = obj.message as GlobalEvents['internal']['payload'];
-			switch (type) {
-				case 'metaUpdated': {
-					// リアクションバッファリングが有効→無効になったら即bake
-					if (body.before != null && body.before.enableReactionsBuffering && !body.after.enableReactionsBuffering) {
-						this.bake();
-					}
-					break;
+	private async onInternalEvent({ type, body }: InternalEvent): Promise<void> {
+		switch (type) {
+			case 'metaUpdated': {
+				// リアクションバッファリングが有効→無効になったら即bake
+				if (body.before != null && body.before.enableReactionsBuffering && !body.after.enableReactionsBuffering) {
+					await this.bake();
 				}
-				default:
-					break;
+				break;
 			}
+			default:
+				break;
 		}
 	}
 
@@ -209,7 +206,7 @@ export class ReactionsBufferingService implements OnApplicationShutdown {
 
 	@bindThis
 	public dispose(): void {
-		this.redisForSub.off('message', this.onMessage);
+		this.unsubscribe();
 	}
 
 	@bindThis

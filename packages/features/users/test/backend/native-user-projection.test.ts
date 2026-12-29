@@ -46,7 +46,7 @@ for (const appToken of [false, true]) {
 		const f = createUserSerializationFixture();
 		f.profile.followApprovalLocalSeconds = 43200;
 		f.profile.followApprovalRemoteSeconds = 86400;
-		const actor = mockDeep<MiLocalUser>({ id: f.user.id, isSuspended: false, movedToUri: null });
+		const actor = mockDeep<MiLocalUser>({ id: f.user.id, isSuspended: false, isDeleted: false, movedToUri: null });
 		const profiles = mockDeep<IDependencies['userProfilesRepository']>();
 		f.profile.user = f.user;
 		profiles.findOne.mockResolvedValue(f.profile);

@@ -28,7 +28,7 @@ import type { MiWebhook, NotesRepository, WebhooksRepository, AccessTokensReposi
 import type { Packed } from '@features/index/backend/packed.schema.js';
 
 function fixture() {
-	const actor = { id: 'owner', host: null, isSuspended: false } as MiLocalUser;
+	const actor = { id: 'owner', host: null, isSuspended: false, isDeleted: false } as MiLocalUser;
 	const token = { id: 'grant', userId: actor.id, permission: ['access:mcp', 'read:account', 'read:chat', 'read:notifications'] } as MiAccessToken;
 	const tokens = mockDeep<AccessTokensRepository>(); tokens.findOneBy.mockResolvedValue(token);
 	const users = mockDeep<UsersRepository>(); users.findOneBy.mockResolvedValue(actor);
@@ -84,7 +84,7 @@ it('uses real native main filtering and current DB grant/suspension/generation c
 	f.cache.userMutingsCache.fetch.mockResolvedValue(new Set()); f.noteEntity.isVisibleForMe.mockResolvedValue(false); expect(await f.authorize(source)).toBeNull();
 	f.noteEntity.isVisibleForMe.mockResolvedValue(true); f.tokens.findOneBy.mockResolvedValue(null); expect(await f.authorize(source)).toBeNull();
 	f.tokens.findOneBy.mockResolvedValue(f.token); f.actor.isSuspended = true; expect(await f.authorize(source)).toBeNull();
-	f.actor.isSuspended = false; expect(await f.access.authorize(f.row.id, f.actor.id, 'stale-generation', source)).toBeNull();
+	f.actor.isSuspended = false; f.actor.isDeleted = false; expect(await f.access.authorize(f.row.id, f.actor.id, 'stale-generation', source)).toBeNull();
 	expect(await f.authorize({ ...source, createdAt: f.row.mcpStreamSince!.getTime() - 1 })).toBeNull();
 	expect(f.connections.every(connection => connection.subscriber.eventNames().length === 0)).toBe(true);
 });

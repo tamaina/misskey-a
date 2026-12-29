@@ -8,7 +8,7 @@ import assert from 'node:assert/strict';
 import { createRouterClient } from '@orpc/server';
 import { createRelationshipsRouter } from '../../../backend/built/features/relationships/backend.js';
 
-const actor = { id: 'actor123', isSuspended: false, movedToUri: null, profile: { retained: true } };
+const actor = { id: 'actor123', isSuspended: false, isDeleted: false, movedToUri: null, profile: { retained: true } };
 const user = { id: 'user123', profile: { retained: true } };
 const muting = { id: 'muting123' };
 const renoteMuting = { id: 'renote-muting123' };

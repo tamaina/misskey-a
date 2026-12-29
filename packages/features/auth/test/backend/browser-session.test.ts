@@ -166,7 +166,7 @@ describe('individual browser session foundation (synthetic persistence only)', (
 		user.isSuspended = true;
 		expect(await service.isActive(issued.session.id, 'alice')).toBe(false);
 		expect(await service.verify(issued.token)).toBeNull();
-		user.isSuspended = false;
+		user.isSuspended = false; user.isDeleted = false;
 		user.isDeleted = true;
 		expect(await service.isActive(issued.session.id, 'alice')).toBe(false);
 		expect(await service.verify(issued.token)).toBeNull();

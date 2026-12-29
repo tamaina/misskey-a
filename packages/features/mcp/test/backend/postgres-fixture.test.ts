@@ -136,7 +136,7 @@ describe.skipIf(!enabled)('task-owned native PostgreSQL integration', () => {
 			const revoke = createIRevokeTokenProcedure({ accessTokensRepository: {
 				findOneBy: where => 'token' in where ? repos.accessTokensRepository.findOneBy(where) : typeof where.id === 'string' ? repos.accessTokensRepository.findOneBy({ id: where.id, userId: where.userId }) : Promise.resolve(null),
 				delete: where => repos.accessTokensRepository.delete(where),
-			} });
+			}, globalEventService: { publishInternalEvent: () => {} } });
 			await expect(call(revoke, { tokenId: f.appGrant.id }, { context: context.create(f.request(), 'i/revoke-token') })).rejects.toMatchObject({ code: 'PERMISSION_DENIED' });
 			expect(await repos.accessTokensRepository.findOneBy({ id: f.appGrant.id })).not.toBeNull();
 			await call(revoke, { tokenId: f.grant.id }, { context: context.create(f.request(), 'i/revoke-token') });

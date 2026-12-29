@@ -1514,12 +1514,6 @@ type DriveStreamRequest = ContractRequest<'drive/stream'>;
 type DriveStreamResponse = ContractResponse<'drive/stream'>;
 
 // @public (undocumented)
-type EmailAddressAvailableRequest = ContractRequest<'email-address/available'>;
-
-// @public (undocumented)
-type EmailAddressAvailableResponse = ContractResponse<'email-address/available'>;
-
-// @public (undocumented)
 type EmojiAdded = {
     emoji: EmojiDetailed;
 };
@@ -1995,8 +1989,6 @@ declare namespace entities {
         AuthSessionShowResponse,
         AuthSessionUserkeyRequest,
         AuthSessionUserkeyResponse,
-        EmailAddressAvailableRequest,
-        EmailAddressAvailableResponse,
         I2faDoneRequest,
         I2faDoneResponse,
         I2faKeyDoneResponse,

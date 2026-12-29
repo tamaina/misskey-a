@@ -10,15 +10,17 @@ import type { MiUser, SystemWebhooksRepository } from '@features/persistence/bac
 import { DI } from '@/di-symbols.js';
 import { bindThis } from '@features/runtime/backend/decorators.js';
 import { GlobalEvents, GlobalEventService } from '@features/runtime/backend/services/GlobalEventService.js';
-import { MiSystemWebhook, type SystemWebhookEventType } from '../models/SystemWebhook.js';
 import { IdService } from '@features/runtime/backend/services/IdService.js';
 import { QueueService } from '@features/runtime/backend/services/QueueService.js';
 import { ModerationLogService } from '@features/moderation/backend/services/ModerationLogService.js';
 import { LoggerService } from '@features/runtime/backend/services/LoggerService.js';
-import { Logger } from '@features/runtime/backend/logging/logger.js';
 import { Packed } from '@features/index/backend/packed.schema.js';
 import { AbuseReportResolveType } from '@features/moderation/backend/models/AbuseUserReport.js';
 import { ModeratorInactivityRemainingTime } from '@features/moderation/backend/jobs/CheckModeratorsActivityProcessorService.js';
+import { GlobalEventSubscriber, type InternalEvent } from '@features/runtime/backend/services/GlobalEventSubscriber.js';
+import { MiSystemWebhook, type SystemWebhookEventType } from '@features/integrations/backend/models/SystemWebhook.js';
+import Logger from '@features/runtime/backend/logging/logger.js';
+import type { DeepReadonly } from '@features/runtime/backend/types.js';
 
 export type AbuseReportPayload = {
 	id: string;
@@ -50,20 +52,20 @@ export type SystemWebhookPayload<T extends SystemWebhookEventType> =
 
 @Injectable()
 export class SystemWebhookService implements OnApplicationShutdown {
+	private readonly unsubscribe: () => void;
 	private activeSystemWebhooksFetched = false;
-	private activeSystemWebhooks: MiSystemWebhook[] = [];
+	private activeSystemWebhooks: DeepReadonly<MiSystemWebhook>[] = [];
 
 	constructor(
-		@Inject(DI.redisForSub)
-		private redisForSub: Redis.Redis,
 		@Inject(DI.systemWebhooksRepository)
 		private systemWebhooksRepository: SystemWebhooksRepository,
 		private idService: IdService,
 		private queueService: QueueService,
 		private moderationLogService: ModerationLogService,
 		private globalEventService: GlobalEventService,
+		globalEventSubscriber: GlobalEventSubscriber,
 	) {
-		this.redisForSub.on('message', this.onMessage);
+		this.unsubscribe = globalEventSubscriber.subscribeInternal(this.onInternalEvent);
 	}
 
 	@bindThis
@@ -211,13 +213,7 @@ export class SystemWebhookService implements OnApplicationShutdown {
 	}
 
 	@bindThis
-	private async onMessage(_: string, data: string): Promise<void> {
-		const obj = JSON.parse(data);
-		if (obj.channel !== 'internal') {
-			return;
-		}
-
-		const { type, body } = obj.message as GlobalEvents['internal']['payload'];
+	private onInternalEvent({ type, body }: InternalEvent): void {
 		switch (type) {
 			case 'systemWebhookCreated': {
 				if (body.isActive) {
@@ -249,7 +245,7 @@ export class SystemWebhookService implements OnApplicationShutdown {
 
 	@bindThis
 	public dispose(): void {
-		this.redisForSub.off('message', this.onMessage);
+		this.unsubscribe();
 	}
 
 	@bindThis

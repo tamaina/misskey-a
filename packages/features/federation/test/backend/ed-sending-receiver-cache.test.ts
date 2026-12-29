@@ -23,6 +23,7 @@ import type { InboxJobData } from '@features/runtime/backend/queue/types.js';
 import type { MiRemoteUser } from '@features/users/backend/models/User.js';
 import type { UserKeypairsRepository } from '@features/persistence/backend/repositories/models.js';
 import type { GlobalEventService } from '@features/runtime/backend/services/GlobalEventService.js';
+import type { GlobalEventSubscriber } from '@features/runtime/backend/services/GlobalEventSubscriber.js';
 import type { UserEntityService } from '@features/users/backend/serializers/UserEntityService.js';
 
 // Real ingress, native sender crypto and receiver verification; persistence and business services are local fixtures.
@@ -40,7 +41,7 @@ test('Ed sender receives 202 before a recent RSA-only receiver cache delays and 
 	}));
 	const users = mock<UserEntityService>();
 	users.genLocalUserUri.mockReturnValue(uri);
-	const senderKeys = new UserKeypairService(mock<Redis.Redis>(), mock<Redis.Redis>(), repository, mock<GlobalEventService>(), users);
+	const senderKeys = new UserKeypairService(mock<Redis.Redis>(), repository, mock<GlobalEventService>(), users, { subscribeInternal: () => () => {} } as unknown as GlobalEventSubscriber);
 	const connection = { host: '127.0.0.1', port: Number(process.env.INBOX_KEY_DISCOVERY_TEST_REDIS_PORT ?? 56312), maxRetriesPerRequest: null };
 	const name = `ed-sending-receiver-cache-${randomUUID()}`;
 	const queue = new Bull.Queue<InboxJobData>(name, { connection });

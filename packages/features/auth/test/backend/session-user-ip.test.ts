@@ -67,7 +67,7 @@ test.each([
 test('session IP endpoint reads only owned user_ip rows with first and last seen, without per-row UA', async () => {
 	const deps = mockDeep<SessionIpsDependencies>();
 	deps.userIpsRepository.find.mockResolvedValue([mockDeep<MiUserIp>({ id: '12', ip: '192.0.2.1', createdAt: new Date(0), lastSeenAt: new Date(1000) })]);
-	const context = testContext(mockDeep<MiLocalUser>({ id: 'alice', isSuspended: false }), null);
+	const context = testContext(mockDeep<MiLocalUser>({ id: 'alice', isSuspended: false, isDeleted: false }), null);
 	const rows = await call(createISessionIpsProcedure(deps), { sessionId: 'session1', offset: 2, limit: 5 }, { context });
 	expect(deps.userIpsRepository.find).toHaveBeenCalledWith({ where: { userId: 'alice', browserSessionId: 'session1' }, order: { id: 'DESC' }, take: 5, skip: 2 });
 	expect(rows).toEqual([{ id: '12', ip: '192.0.2.1', createdAt: new Date(0).toISOString(), lastSeenAt: new Date(1000).toISOString() }]);
@@ -76,7 +76,7 @@ test('session IP endpoint reads only owned user_ip rows with first and last seen
 test('admin IP output includes stable row identity and both observation times', async () => {
 	const repository = mockDeep<UserIpsRepository>();
 	repository.find.mockResolvedValue([mockDeep<MiUserIp>({ id: '12', ip: '192.0.2.1', createdAt: new Date(0), lastSeenAt: new Date(1000) })]);
-	const context = testContext(mockDeep<MiLocalUser>({ id: 'admin', isSuspended: false }), null);
+	const context = testContext(mockDeep<MiLocalUser>({ id: 'admin', isSuspended: false, isDeleted: false }), null);
 	const result = await call(createAdminGetUserIpsProcedure({ userIpsRepository: repository }), { userId: 'alice' }, { context });
 	expect(result).toEqual([{ id: '12', ip: '192.0.2.1', createdAt: new Date(0).toISOString(), lastSeenAt: new Date(1000).toISOString() }]);
 });
@@ -110,7 +110,7 @@ test('migration and entity use the same nullable unique conflict target, keep SE
 
 test('scoped tokens cannot read browser session IP history', async () => {
 	const deps = mockDeep<SessionIpsDependencies>();
-	const context = testContext(mockDeep<MiLocalUser>({ id: 'alice', isSuspended: false }), { id: 'app', permission: ['read:account'] });
+	const context = testContext(mockDeep<MiLocalUser>({ id: 'alice', isSuspended: false, isDeleted: false }), { id: 'app', permission: ['read:account'] });
 	await expect(call(createISessionIpsProcedure(deps), { sessionId: 'session1' }, { context })).rejects.toMatchObject({ code: 'ACCESS_DENIED' });
 	expect(deps.userIpsRepository.find).not.toHaveBeenCalled();
 });

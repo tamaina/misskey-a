@@ -5,8 +5,9 @@ import sourcePaths from './tsconfig.paths.json' with { type: 'json' };
 import { version as summalyVersion } from '@misskey-dev/summaly';
 import type { Plugin, ExternalOption, InputOptions } from 'rolldown';
 import { backendDevServerPlugin } from './lib/backend-dev-server.ts';
-import { bullmqEsmPlugin } from './lib/bullmq-esm.ts';
+import { bullmqRedisPlugin } from './lib/bullmq-redis.ts';
 import { esmShimPlugin } from './lib/esm-shim.ts';
+import { forceEsmPlugin } from './lib/force-esm.ts';
 import { thirdPartyNoticesPlugin } from './lib/third-party-notices.ts';
 import { typeormPostgresPlugin } from './lib/typeorm-postgres.ts';
 
@@ -111,7 +112,8 @@ export default defineConfig((args) => {
 				declarationDependencyPlugin,
 				esmShimPlugin(),
 				(isWatchMode ? backendDevServerPlugin() : undefined),
-				(isWatchMode ? undefined : bullmqEsmPlugin()),
+				(isWatchMode ? undefined : forceEsmPlugin()),
+				(isWatchMode ? undefined : bullmqRedisPlugin()),
 				(isWatchMode ? undefined : typeormPostgresPlugin()),
 				(isWatchMode ? undefined : thirdPartyNoticesPlugin()),
 			],

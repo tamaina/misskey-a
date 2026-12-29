@@ -50,7 +50,7 @@ function createCommandRouter(chatService) {
 	return createChatRouter(Object.fromEntries(Object.keys(chatApiContract).map(key => [key, { chatService }])));
 }
 
-function invoke(feature, key, input = inputs[key], actor = { id: 'alice', isSuspended: false, movedToUri: null }) {
+function invoke(feature, key, input = inputs[key], actor = { id: 'alice', isSuspended: false, isDeleted: false, movedToUri: null }) {
 	const services = {
 		authenticate: async () => [actor ?? null, null],
 		limitActor: () => null, rateLimitFactor: async () => 1, limit: async () => null,

@@ -22,7 +22,7 @@ import type { ApiContext, ApiServices, ApiToken } from '../../../api/backend/tra
 import type { MiAccessToken } from '../../backend/models/AccessToken.js';
 import type { MiLocalUser } from '../../../users/backend/models/User.js';
 const settingsPaths = Object.keys(authContract).filter(path => path.startsWith('i/security/') || path.startsWith('i/sudo/'));
-const actor = mockDeep<MiLocalUser>({ id: 'user123', isSuspended: false, movedToUri: null });
+const actor = mockDeep<MiLocalUser>({ id: 'user123', isSuspended: false, isDeleted: false, movedToUri: null });
 
 function harness() {
 	const services = mockDeep<ApiServices<MiLocalUser>>();
@@ -36,7 +36,7 @@ function harness() {
 }
 
 test('all native auth routes retain secure policy enforcement', async () => {
-	expect(Object.keys(authContract)).toHaveLength(81);
+	expect(Object.keys(authContract)).toHaveLength(80);
 	expect(settingsPaths).toHaveLength(27);
 	for (const path of settingsPaths) expect(authContract[path as keyof typeof authContract]['~orpc'].meta).toMatchObject({ requestName: path, requireCredential: true, secure: true });
 	for (const path of ['i/regenerate-token/passkey/start', 'i/regenerate-token/passkey/complete'] as const) {
@@ -104,8 +104,8 @@ test('malformed HTTP inputs fail authentication and secure-token policy before i
 
 test('token revocation preserves manual credentials, own-token restriction and competing selector precedence', async () => {
 	const repository = mockDeep<TokenRevocationRepository>();
-	const operation = createIRevokeTokenProcedure({ accessTokensRepository: repository });
-	const me = mockDeep<MiLocalUser>({ id: actor.id, isSuspended: false, movedToUri: null });
+	const operation = createIRevokeTokenProcedure({ accessTokensRepository: repository, globalEventService: { publishInternalEvent: () => {} } });
+	const me = mockDeep<MiLocalUser>({ id: actor.id, isSuspended: false, isDeleted: false, movedToUri: null });
 	await expect(call(operation, { token: null }, { context: testContext(null, null) })).rejects.toMatchObject({ code: 'CREDENTIAL_REQUIRED', data: { id: '6f1f0d3a-3d5b-4b1f-9c3e-2a6d1e5b8c47' } });
 	repository.findOneBy.mockResolvedValue(null);
 	const competing = v.parse(requiredSchema(IRevokeTokenContract['~orpc'].inputSchema), { token: 'secret', tokenId: { legacy: true } });
@@ -124,7 +124,7 @@ test('malformed registration credentials retain password and stored challenge or
 	const redis = mockDeep<ConstructorParameters<typeof WebAuthnService>[2]>();
 	const domain = new WebAuthnService(mockDeep<ConstructorParameters<typeof WebAuthnService>[0]>({ url: 'https://example.com', hostname: 'example.com', host: 'example.com' }), mockDeep<ConstructorParameters<typeof WebAuthnService>[1]>({ name: 'Fixture' }), redis, mockDeep());
 	const operation = createI2faKeyDoneProcedure({ db: mockDeep(), userProfilesRepository: profiles, userSecurityKeysRepository: mockDeep(), webAuthnService: domain, userAuthService: auth, userEntityService: mockDeep(), globalEventService: mockDeep() });
-	const me = mockDeep<MiLocalUser>({ id: actor.id, isSuspended: false, movedToUri: null });
+	const me = mockDeep<MiLocalUser>({ id: actor.id, isSuspended: false, isDeleted: false, movedToUri: null });
 	profiles.findOneByOrFail.mockResolvedValue(mockDeep<NonNullable<Awaited<ReturnType<Parameters<typeof createI2faKeyDoneProcedure>[0]['userProfilesRepository']['findOneByOrFail']>>>>({ userId: me.id, password: bcrypt.hashSync('password', 4), twoFactorEnabled: true }));
 	const input = v.parse(requiredSchema(I2faKeyDoneContract['~orpc'].inputSchema), { password: 'wrong', token: 'totp', name: 'Key', credential: {} });
 	await expect(call(operation, input, { context: testContext(me, null) })).rejects.toMatchObject({ code: 'INCORRECT_PASSWORD' });
@@ -146,7 +146,7 @@ function requiredSchema<Schema>(schema: Schema | undefined): Schema {
 test.each([
 	{ label: 'owner native session', principal: actor, token: null, includeSecret: true },
 	{ label: 'owner app token', principal: actor, token: mockDeep<ApiToken>({ permission: [] }), includeSecret: false },
-	{ label: 'another native user', principal: mockDeep<MiLocalUser>({ id: 'other123', isSuspended: false, movedToUri: null }), token: null, includeSecret: false },
+	{ label: 'another native user', principal: mockDeep<MiLocalUser>({ id: 'other123', isSuspended: false, isDeleted: false, movedToUri: null }), token: null, includeSecret: false },
 	{ label: 'anonymous', principal: null, token: null, includeSecret: false },
 ])('app/show selects finite fields and enforces secret ownership: $label', async ({ principal, token, includeSecret }) => {
 	const h = harness();

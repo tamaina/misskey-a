@@ -6,15 +6,23 @@ import { EventEmitter } from 'node:events';
 import { expect, it, vi } from 'vitest';
 import { GlobalEventService } from '@features/runtime/backend/services/GlobalEventService.js';
 
+const config = { redisEventChannels: { internal: 'synthetic.example:internal', streaming: 'synthetic.example:streaming' } };
+const decode = (text: string) => {
+	const separator = text.indexOf('\n');
+	return { name: text.slice(0, separator), ...JSON.parse(text.slice(separator + 1)) };
+};
+
 it('assigns a new occurrence to identical publications without changing the legacy message', () => {
 	const publish = vi.fn();
-	const service = new GlobalEventService({ host: 'synthetic.example' } as never, { publish } as never);
+	const service = new GlobalEventService(config as never, { publish } as never);
 	const now = Date.now();
 	service.publishBroadcastStream('emojiDeleted', { emojis: [] });
 	service.publishBroadcastStream('emojiDeleted', { emojis: [] });
-	const envelopes = publish.mock.calls.map(([, text]) => JSON.parse(text));
+	expect(publish).toHaveBeenCalledTimes(2);
+	expect(publish.mock.calls[0][0]).toBe(config.redisEventChannels.streaming);
+	const envelopes = publish.mock.calls.map(([, text]) => decode(text));
 	expect(envelopes[0].message).toEqual({ type: 'emojiDeleted', body: { emojis: [] } });
-	expect(envelopes[0].channel).toBe('broadcast');
+	expect(envelopes[0].name).toBe('broadcast');
 	expect(envelopes[0].occurrenceId).toMatch(/^[0-9a-f-]{36}$/);
 	expect(envelopes[1].occurrenceId).not.toBe(envelopes[0].occurrenceId);
 	expect(envelopes[0].createdAt).toBeGreaterThanOrEqual(now);
@@ -25,12 +33,12 @@ it.each(['serverStats', 'queueStats'] as const)('shares one published %s identit
 	const bus = new EventEmitter();
 	const first = vi.fn(); const second = vi.fn();
 	bus.on('publication', first); bus.on('publication', second);
-	const publish = vi.fn((_host: string, text: string) => bus.emit('publication', JSON.parse(text)));
-	const service = new GlobalEventService({ host: 'synthetic.example' } as never, { publish } as never);
+	const publish = vi.fn((_channel: string, text: string) => bus.emit('publication', decode(text)));
+	const service = new GlobalEventService(config as never, { publish } as never);
 	const stats = { cpu: 0.25, mem: { used: 123 } };
 	service.publishStatisticsStream(channel, stats);
 	expect(publish).toHaveBeenCalledOnce();
 	expect(first).toHaveBeenCalledOnce(); expect(second).toHaveBeenCalledOnce();
 	expect(first.mock.calls[0][0]).toEqual(second.mock.calls[0][0]);
-	expect(first.mock.calls[0][0]).toMatchObject({ channel: `statisticsStream:${channel}`, message: { type: 'stats', body: stats }, occurrenceId: expect.any(String), createdAt: expect.any(Number) });
+	expect(first.mock.calls[0][0]).toMatchObject({ name: `statisticsStream:${channel}`, message: { type: 'stats', body: stats }, occurrenceId: expect.any(String), createdAt: expect.any(Number) });
 });
