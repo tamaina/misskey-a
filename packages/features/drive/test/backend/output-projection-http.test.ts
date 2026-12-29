@@ -16,7 +16,7 @@ import { bodyCredential, registerPilotHttp } from '@features/api/backend/transpo
 import { misskeyErrorBody } from '@features/api/backend/transport/orpc-error.js';
 import type { ApiActor, ApiServices } from '@features/api/backend/transport/context.js';
 
-const actor: ApiActor = { id: 'owner', isSuspended: false, movedToUri: null };
+const actor: ApiActor = { id: 'owner', isSuspended: false, isDeleted: false, movedToUri: null };
 const publicFile = {
 	id: 'file1', createdAt: '2026-01-01T00:00:00.000Z', name: 'file.txt', type: 'text/plain',
 	md5: 'hash', size: 5, isSensitive: false, blurhash: null, properties: {}, url: '/file.txt',
@@ -96,7 +96,7 @@ test('moderator file metadata preserves role-first rejection and hides other mod
 	const { createAdminDriveShowFileProcedure } = await import('../../backend/endpoints/admin/drive/show-file.js');
 	const { adminDriveShowFileContract } = await import('../../backend/endpoints/admin/drive/show-file.contract.js');
 	const deps = mockDeep<Parameters<typeof createAdminDriveShowFileProcedure>[0]>();
-	const moderator = mockDeep<import('@features/users/backend/models/User.js').MiLocalUser>({ id: 'moderator', isSuspended: false, movedToUri: null });
+	const moderator = mockDeep<import('@features/users/backend/models/User.js').MiLocalUser>({ id: 'moderator', isSuspended: false, isDeleted: false, movedToUri: null });
 	const stored = mockDeep<import('../../backend/models/DriveFile.js').MiDriveFile>({
 		id: 'file1', userId: 'otherModerator', userHost: null, isLink: false, maybePorn: false,
 		maybeSensitive: false, isSensitive: false, folderId: null, src: null, uri: null,

@@ -4,7 +4,6 @@
  */
 
 import { createPublicKey, generateKeyPairSync, verify } from 'node:crypto';
-import { EventEmitter } from 'node:events';
 import { afterAll, afterEach, beforeAll, describe, expect, test, vi } from 'vitest';
 import { mock } from 'vitest-mock-extended';
 import type { DataSource } from 'typeorm';
@@ -19,6 +18,7 @@ import { MiUserKeypair } from '@features/federation/backend/models/UserKeypair.j
 import type { NotesRepository, UsersRepository, UserPublickeysRepository, UserKeypairsRepository } from '@features/persistence/backend/repositories/models.js';
 import { UserKeypairService } from '@features/federation/backend/services/UserKeypairService.js';
 import type { GlobalEventService } from '@features/runtime/backend/services/GlobalEventService.js';
+import type { GlobalEventSubscriber, InternalEvent } from '@features/runtime/backend/services/GlobalEventSubscriber.js';
 import type { UserEntityService } from '@features/users/backend/serializers/UserEntityService.js';
 import { ApPersonService } from '@features/federation/backend/services/ApPersonService.js';
 import { ApDbResolverService } from '@features/federation/backend/services/ApDbResolverService.js';
@@ -43,9 +43,14 @@ const privatePem = (pair: typeof rsa) => pair.privateKey.export({ type: 'pkcs8',
 describe('actor Multikey database and verification path', () => {
 	let db: DataSource;
 	const config = loadConfig();
-	const subscriber = new EventEmitter();
+	const internalListeners = new Set<(event: InternalEvent) => unknown>();
+	const emitInternal = (type: string, body: unknown) => { for (const listener of internalListeners) listener({ type, body } as InternalEvent); };
+	const subscriber = {
+		subscribeInternal: (listener: (event: InternalEvent) => unknown) => { internalListeners.add(listener); return () => { internalListeners.delete(listener); }; },
+		subscribe: async () => () => {},
+	} as unknown as GlobalEventSubscriber;
 	const cacheWrites = vi.fn();
-	const publisher = vi.fn((type: string, body: unknown) => subscriber.emit('message', 'internal', JSON.stringify({ channel: 'internal', message: { type, body } })));
+	const publisher = vi.fn((type: string, body: unknown) => emitInternal(type, body));
 	let resolver: ApDbResolverService;
 	let person: ApPersonService;
 	const keys = () => db.getRepository(MiUserPublickey);
@@ -85,7 +90,7 @@ describe('actor Multikey database and verification path', () => {
 		})) Object.defineProperty(person, name, { value, configurable: true });
 		const resolution = mock<ApPersonService>();
 		resolution.resolvePerson.mockImplementation(async uri => await users().findOneByOrFail({ uri }) as MiRemoteUser);
-		resolver = new ApDbResolverService(config, users() as UsersRepository, mock<NotesRepository>(), keys() as UserPublickeysRepository, subscriber as unknown as Redis.Redis, mock<CacheService>(), resolution, logging, utility);
+		resolver = new ApDbResolverService(config, users() as UsersRepository, mock<NotesRepository>(), keys() as UserPublickeysRepository, mock<CacheService>(), resolution, logging, utility, subscriber);
 	});
 
 	afterEach(async () => {
@@ -129,7 +134,8 @@ describe('actor Multikey database and verification path', () => {
 		let observed: Promise<MiUserPublickey> | undefined;
 		publisher.mockImplementationOnce((type, body) => {
 			observed = keys().findOneByOrFail({ keyId: actorId + '#key' });
-			return subscriber.emit('message', 'internal', JSON.stringify({ channel: 'internal', message: { type, body } }));
+			emitInternal(type, body);
+			return;
 		});
 		await update({ assertionMethod: [multikey(rotated.publicKey)] });
 		expect((await observed)?.keyPem).toBe(rotated.publicKey.export({ type: 'spki', format: 'pem' }).toString());
@@ -230,7 +236,7 @@ describe('actor Multikey database and verification path', () => {
 		redis.get.mockImplementation(async key => key.includes('userKeypair:v3') ? null : JSON.stringify(old));
 		const entities = mock<UserEntityService>();
 		entities.genLocalUserUri.mockReturnValue(actorId);
-		const service = new UserKeypairService(redis, mock<Redis.Redis>(), repository as UserKeypairsRepository, mock<GlobalEventService>(), entities);
+		const service = new UserKeypairService(redis, repository as UserKeypairsRepository, mock<GlobalEventService>(), entities, subscriber);
 		try {
 			const loaded = await service.getUserKeypair(old.userId);
 			const saved = await repository.findOneByOrFail({ userId: old.userId });
@@ -273,8 +279,8 @@ describe('actor Multikey database and verification path', () => {
 		entities.genLocalUserUri.mockReturnValue(actorId);
 		const events = mock<GlobalEventService>();
 		const repository: UserKeypairsRepository = createRepositorySet(db).userKeypairsRepository;
-		const first = new UserKeypairService(redis, mock<Redis.Redis>(), repository, events, entities);
-		const second = new UserKeypairService(redis, mock<Redis.Redis>(), repository, events, entities);
+		const first = new UserKeypairService(redis, repository, events, entities, subscriber);
+		const second = new UserKeypairService(redis, repository, events, entities, subscriber);
 		try {
 			await redis.del('kvcache:userKeypair:v2:multikey-alice', 'kvcache:userKeypair:v3:multikey-alice');
 			await run(first, second, redis, events);

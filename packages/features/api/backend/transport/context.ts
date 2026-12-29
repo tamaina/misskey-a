@@ -9,6 +9,7 @@ export type { RateLimit } from './policy.types.js';
 export interface ApiActor {
 	id: string;
 	isSuspended: boolean;
+	isDeleted?: boolean;
 	movedToUri: string | null;
 }
 

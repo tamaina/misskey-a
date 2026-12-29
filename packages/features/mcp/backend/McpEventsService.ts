@@ -60,7 +60,7 @@ export class McpEventsService {
 		const canRead = name === 'list'
 			? eventNames.some(event => eventPermissions(event).every(scope => permission?.includes(scope)))
 			: required.every(scope => permission?.includes(scope));
-		if (!grant || accessTokenExpired(grant) || !actor || actor.host !== null || actor.isSuspended || actor.movedToUri
+		if (!grant || accessTokenExpired(grant) || !actor || actor.host !== null || actor.isSuspended || actor.isDeleted || actor.movedToUri
 			|| !permission?.includes('access:mcp') || !canRead || antenna && !permission.includes('read:account')) throw new McpEventError(-32602, 'Event access denied');
 		return { actor, grant: { ...grant, permission } };
 	}

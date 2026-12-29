@@ -21,7 +21,7 @@ export async function resetCaptcha() {
 	const reset = createResetCaptcha(async patch => {
 		const change = await updateInstanceMeta(db, patch);
 		// Keep the existing internal event envelope; finish publication before closing Redis.
-		await publisher.publish(config.host, JSON.stringify({
+		await publisher.publish(config.redisEventChannels.internal, JSON.stringify({
 			channel: 'internal', message: { type: 'metaUpdated', body: change },
 		}));
 	});

@@ -10,7 +10,7 @@ import * as v from 'valibot';
 import { commonErrors, apiErrorData } from '../../../../api/backend/transport/errors.schema.js';
 import { objectInput } from '../../../../api/backend/transport/input.schema.js';
 import { misskeyId, antennaName } from '../input.schema.js';
-import { packedAntennaSchema } from '../../antenna.schema.js';
+import { packedAntennaSchema, antennaKeywordsInputSchema, antennaUsersInputSchema } from '../../antenna.schema.js';
 
 export const antennasCreateErrors = {
 	noSuchUserList: { message: 'No such user list.', code: 'NO_SUCH_USER_LIST', id: '95063e93-a283-4b8b-9aa5-bcdb8df69a7f' },
@@ -31,9 +31,9 @@ export const antennasCreateContract = oc.$meta({
 		'name': antennaName,
 		'src': v.picklist(['home', 'all', 'users', 'list', 'users_blacklist']),
 		'userListId': v.exactOptional(v.nullable(misskeyId)),
-		'keywords': v.array(v.array(v.string())),
-		'excludeKeywords': v.array(v.array(v.string())),
-		'users': v.array(v.string()),
+		'keywords': antennaKeywordsInputSchema,
+		'excludeKeywords': antennaKeywordsInputSchema,
+		'users': antennaUsersInputSchema,
 		'caseSensitive': v.boolean(),
 		'localOnly': v.exactOptional(v.boolean()),
 		'excludeBots': v.exactOptional(v.boolean()),

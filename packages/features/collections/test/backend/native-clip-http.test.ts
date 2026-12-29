@@ -21,7 +21,7 @@ import type { MiClip } from '../../backend/models/Clip.js';
 import type { CollectionsDependencies } from '../../backend/api.implementation.js';
 import type { packedClipSchema } from '../../backend/api.definition.js';
 import type { ApiServices } from '@features/api/backend/transport/context.js';
-const actor = mockDeep<MiLocalUser>({ id: 'owner1', isSuspended: false, movedToUri: null });
+const actor = mockDeep<MiLocalUser>({ id: 'owner1', isSuspended: false, isDeleted: false, movedToUri: null });
 const clip: v.InferOutput<typeof packedClipSchema> = {
 	id: 'clip1', createdAt: '2026-10-09T00:00:00.000Z', lastClippedAt: null,
 	userId: actor.id, user: {

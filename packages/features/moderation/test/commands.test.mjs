@@ -8,7 +8,7 @@ import assert from 'node:assert/strict';
 import { createModerationRouter } from '../../../backend/built/features/moderation/backend.js';
 import { createRouterClient } from '@orpc/server';
 
-const actor = { id: 'moderator1', isSuspended: false, movedToUri: null, trustedMarker: { source: 'session' } };
+const actor = { id: 'moderator1', isSuspended: false, isDeleted: false, movedToUri: null, trustedMarker: { source: 'session' } };
 const target = { id: 'target1', username: 'target', host: null, avatarId: 'avatar1', bannerId: 'banner1' };
 
 function createModerationClient(deps) {

@@ -29,7 +29,8 @@ export const notesDraftsDeleteContract = oc.$meta({
 	requestName: 'notes/drafts/delete',
 	requireCredential: true,
 	prohibitMoved: true,
-	kind: 'write:account',
+	// Scheduled drafts are later published as real notes, so mutating drafts requires note-writing authority.
+	kind: 'write:notes',
 } as const satisfies Meta & ApiProcedureMetadata)
 	.route({ method: 'POST', path: '/notes/drafts/delete', tags: ['notes', 'drafts'], spec: current => ({ ...current, security }), successStatus: 204 })
 	.errors({ ...commonErrors, NO_SUCH_NOTE_DRAFT: { status: 400, data: apiErrorData }, ACCESS_DENIED: { status: 400, data: apiErrorData } })

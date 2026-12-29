@@ -19,9 +19,9 @@ export async function openNativeStreamPilot(
 	const [user, token, browserSession] = await deps.authenticateService.authenticate(params.credential);
 	params.signal?.throwIfAborted();
 	// MCP requires an opted-in scoped grant; native channel checks remain authoritative.
-	if (!user || user.host !== null || user.isSuspended || user.movedToUri || !token?.id || !token.permission.includes('access:mcp')) throw new Error('Stream access denied');
+	if (!user || user.host !== null || user.isSuspended || user.isDeleted || user.movedToUri || !token?.id || !token.permission.includes('access:mcp')) throw new Error('Stream access denied');
 	const context = ContextIdFactory.create();
-	deps.moduleRef.registerRequestByContextId<ConnectionRequest>({ user, token, browserSession }, context);
+	deps.moduleRef.registerRequestByContextId<ConnectionRequest>({ user, token, browserSession, credential: params.credential }, context);
 	const connection = await deps.moduleRef.create(Connection, context);
 	let open = true;
 	let ready = false;
@@ -49,7 +49,7 @@ export async function openNativeStreamPilot(
 				try { await onEvent(frame); } finally { pending--; }
 			},
 			failed: error => { stop({ reason: 'sink_failed', error }); },
-		}, { channels: ['main'], broadcast: params.broadcast });
+		}, { channels: ['main'], broadcast: params.broadcast, periodicFetch: true });
 		params.signal?.addEventListener('abort', close, { once: true });
 		await connection.init();
 		params.signal?.throwIfAborted();

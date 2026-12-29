@@ -12,10 +12,12 @@ import { DI } from '@/di-symbols.js';
 import { UserEntityService } from '@features/users/backend/serializers/UserEntityService.js';
 import { bindThis } from '@features/runtime/backend/decorators.js';
 import type { GlobalEvents } from '@features/runtime/backend/services/GlobalEventService.js';
+import { GlobalEventSubscriber, type InternalEvent } from '@features/runtime/backend/services/GlobalEventSubscriber.js';
 import type { OnApplicationShutdown } from '@nestjs/common';
 
 @Injectable()
 export class CacheService implements OnApplicationShutdown {
+	private readonly unsubscribe: () => void;
 	public userByIdCache: MemoryKVCache<MiUser>;
 	public localUserByNativeTokenCache: MemoryKVCache<MiLocalUser | null>;
 	public localUserByIdCache: MemoryKVCache<MiLocalUser>;
@@ -30,9 +32,6 @@ export class CacheService implements OnApplicationShutdown {
 	constructor(
 		@Inject(DI.redis)
 		private redisClient: Redis.Redis,
-
-		@Inject(DI.redisForSub)
-		private redisForSub: Redis.Redis,
 
 		@Inject(DI.usersRepository)
 		private usersRepository: UsersRepository,
@@ -53,9 +52,8 @@ export class CacheService implements OnApplicationShutdown {
 		private followingsRepository: FollowingsRepository,
 
 		private userEntityService: UserEntityService,
+		globalEventSubscriber: GlobalEventSubscriber,
 	) {
-		//this.onMessage = this.onMessage.bind(this);
-
 		this.userByIdCache = new MemoryKVCache<MiUser>(1000 * 60 * 5); // 5m
 		this.localUserByNativeTokenCache = new MemoryKVCache<MiLocalUser | null>(1000 * 60 * 5); // 5m
 		this.localUserByIdCache = new MemoryKVCache<MiLocalUser>(1000 * 60 * 5); // 5m
@@ -132,62 +130,57 @@ export class CacheService implements OnApplicationShutdown {
 
 		// NOTE: チャンネルのフォロー状況キャッシュはChannelFollowingServiceで行っている
 
-		this.redisForSub.on('message', this.onMessage);
+		this.unsubscribe = globalEventSubscriber.subscribeInternal(this.onInternalEvent);
 	}
 
 	@bindThis
-	private async onMessage(_: string, data: string): Promise<void> {
-		const obj = JSON.parse(data);
-
-		if (obj.channel === 'internal') {
-			const { type, body } = obj.message as GlobalEvents['internal']['payload'];
-			switch (type) {
-				case 'userChangeSuspendedState':
-				case 'userChangeDeletedState':
-				case 'remoteUserUpdated':
-				case 'localUserUpdated': {
-					const user = await this.usersRepository.findOneBy({ id: body.id });
-					if (user == null) {
-						this.userByIdCache.delete(body.id);
-						this.localUserByIdCache.delete(body.id);
-						for (const [k, v] of this.uriPersonCache.entries) {
-							if (v.value?.id === body.id) {
-								this.uriPersonCache.delete(k);
-							}
-						}
-					} else {
-						this.userByIdCache.set(user.id, user);
-						for (const [k, v] of this.uriPersonCache.entries) {
-							if (v.value?.id === user.id) {
-								this.uriPersonCache.set(k, user);
-							}
-						}
-						if (this.userEntityService.isLocalUser(user)) {
-							this.localUserByNativeTokenCache.set(user.token!, user);
-							this.localUserByIdCache.set(user.id, user);
+	private async onInternalEvent({ type, body }: InternalEvent): Promise<void> {
+		switch (type) {
+			case 'userChangeSuspendedState':
+			case 'userChangeDeletedState':
+			case 'remoteUserUpdated':
+			case 'localUserUpdated': {
+				const user = await this.usersRepository.findOneBy({ id: body.id });
+				if (user == null) {
+					this.userByIdCache.delete(body.id);
+					this.localUserByIdCache.delete(body.id);
+					for (const [k, v] of this.uriPersonCache.entries) {
+						if (v.value?.id === body.id) {
+							this.uriPersonCache.delete(k);
 						}
 					}
-					// A Redis invalidation failure must not prevent updating the account's suspension state above.
-					if (type === 'userChangeSuspendedState') await this.userFollowingsCache.delete(body.id);
-					break;
+				} else {
+					this.userByIdCache.set(user.id, user);
+					for (const [k, v] of this.uriPersonCache.entries) {
+						if (v.value?.id === user.id) {
+							this.uriPersonCache.set(k, user);
+						}
+					}
+					if (this.userEntityService.isLocalUser(user)) {
+						this.localUserByNativeTokenCache.set(user.token!, user);
+						this.localUserByIdCache.set(user.id, user);
+					}
 				}
-				case 'userTokenRegenerated': {
-					const user = await this.usersRepository.findOneByOrFail({ id: body.id }) as MiLocalUser;
-					this.localUserByNativeTokenCache.delete(body.oldToken);
-					this.localUserByNativeTokenCache.set(body.newToken, user);
-					break;
-				}
-				case 'follow': {
-					const follower = this.userByIdCache.get(body.followerId);
-					if (follower) follower.followingCount++;
-					const followee = this.userByIdCache.get(body.followeeId);
-					if (followee) followee.followersCount++;
-					this.userFollowingsCache.delete(body.followerId);
-					break;
-				}
-				default:
-					break;
+				// A Redis invalidation failure must not prevent updating the account's suspension state above.
+				if (type === 'userChangeSuspendedState') await this.userFollowingsCache.delete(body.id);
+				break;
 			}
+			case 'userTokenRegenerated': {
+				const user = await this.usersRepository.findOneByOrFail({ id: body.id }) as MiLocalUser;
+				this.localUserByNativeTokenCache.delete(body.oldToken);
+				this.localUserByNativeTokenCache.set(body.newToken, user);
+				break;
+			}
+			case 'follow': {
+				const follower = this.userByIdCache.get(body.followerId);
+				if (follower) follower.followingCount++;
+				const followee = this.userByIdCache.get(body.followeeId);
+				if (followee) followee.followersCount++;
+				await this.userFollowingsCache.delete(body.followerId);
+				break;
+			}
+			default:
+				break;
 		}
 	}
 
@@ -198,7 +191,7 @@ export class CacheService implements OnApplicationShutdown {
 
 	@bindThis
 	public dispose(): void {
-		this.redisForSub.off('message', this.onMessage);
+		this.unsubscribe();
 		this.userByIdCache.dispose();
 		this.localUserByNativeTokenCache.dispose();
 		this.localUserByIdCache.dispose();

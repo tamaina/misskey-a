@@ -7,18 +7,18 @@ import { fileURLToPath } from 'node:url';
 import type { Plugin } from 'rolldown';
 
 /**
- * bullmqをESMビルドからバンドルし、未使用のPostgreSQLバックエンドを取り除くプラグイン
+ * bullmqから未使用のPostgreSQLバックエンドを取り除くプラグイン
  *
- * bullmqのpackage.jsonにはexportsが無いため、通常はmain（CJSビルド）が選ばれてtree-shakingが効かない。
- * また、ルートのindexが`export * from './postgres'`しているため、Redisしか使わない場合でも
+ * ルートのindexが`export * from './postgres'`しているため、Redisしか使わない場合でも
  * PostgreSQLバックエンド（インライン化されたSQLを含む）がすべてバンドルされてしまう。
+ * force-esmプラグインによってbullmqがESM版に解決されていることを前提とする。
+ * 9k の機能ファイルは backend の node_modules の外にあるため、bullmq 本体はここでも ESM 版へ解決する。
  */
-export function bullmqEsmPlugin(): Plugin {
-	const postgresEntryRegex = /[\\/]node_modules[\\/]bullmq[\\/]dist[\\/]esm[\\/]postgres[\\/]index\.js$/;
+export function bullmqRedisPlugin(): Plugin {
 	let postgresStubbed = false;
 
 	return {
-		name: 'bullmq-esm',
+		name: 'bullmq-redis',
 		buildStart() {
 			postgresStubbed = false;
 		},
@@ -27,10 +27,12 @@ export function bullmqEsmPlugin(): Plugin {
 			// Feature files live outside backend/node_modules; resolve from this plugin instead.
 			return fileURLToPath(import.meta.resolve('bullmq/dist/esm/index.js'));
 		},
-		load(id) {
-			if (!postgresEntryRegex.test(id)) return null;
-			postgresStubbed = true;
-			return 'export {};';
+		load: {
+			filter: { id: /[\\/]node_modules[\\/]bullmq[\\/]dist[\\/]esm[\\/]postgres[\\/]index\.js$/ },
+			handler() {
+				postgresStubbed = true;
+				return 'export {};';
+			},
 		},
 		buildEnd(error) {
 			if (error == null && !postgresStubbed) {

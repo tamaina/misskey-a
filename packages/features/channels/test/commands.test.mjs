@@ -18,7 +18,7 @@ const routes = [
 	'channels/mute/delete',
 ];
 const inputs = Object.fromEntries(routes.map(route => [route, { channelId: 'channel123' }]));
-const actor = { id: 'trusted-user', isSuspended: false, movedToUri: null, extra: { retained: true } };
+const actor = { id: 'trusted-user', isSuspended: false, isDeleted: false, movedToUri: null, extra: { retained: true } };
 const channel = { id: 'channel123', ownerId: 'channel-owner', extra: { retained: true } };
 const now = 1_700_000_000_000;
 

@@ -67,7 +67,7 @@ test('announcement provider composes after Nest hooks and caches a ready singlet
 		let authenticated = true;
 		const actor = mockDeep<MiLocalUser>();
 		actor.id = 'reader123';
-		actor.isSuspended = false;
+		actor.isSuspended = false; actor.isDeleted = false;
 		actor.movedToUri = null;
 		const services = mockDeep<ApiServices<MiLocalUser>>();
 		services.authenticate.mockImplementation(async () => [authenticated ? actor : null, null]);

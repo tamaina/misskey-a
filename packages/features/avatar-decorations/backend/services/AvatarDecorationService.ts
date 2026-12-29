@@ -13,43 +13,38 @@ import { bindThis } from '@features/runtime/backend/decorators.js';
 import { MemorySingleCache } from '@features/runtime/backend/cache/cache.js';
 import type { GlobalEvents } from '@features/runtime/backend/services/GlobalEventService.js';
 import { ModerationLogService } from '@features/moderation/backend/services/ModerationLogService.js';
+import { GlobalEventSubscriber, type InternalEvent } from '@features/runtime/backend/services/GlobalEventSubscriber.js';
 
 @Injectable()
 export class AvatarDecorationService implements OnApplicationShutdown {
+	private readonly unsubscribe: () => void;
 	public cache: MemorySingleCache<MiAvatarDecoration[]>;
 
 	constructor(
-		@Inject(DI.redisForSub)
-		private redisForSub: Redis.Redis,
-
 		@Inject(DI.avatarDecorationsRepository)
 		private avatarDecorationsRepository: AvatarDecorationsRepository,
 
 		private idService: IdService,
 		private moderationLogService: ModerationLogService,
 		private globalEventService: GlobalEventService,
+		globalEventSubscriber: GlobalEventSubscriber,
 	) {
 		this.cache = new MemorySingleCache<MiAvatarDecoration[]>(1000 * 60 * 30); // 30s
 
-		this.redisForSub.on('message', this.onMessage);
+		this.unsubscribe = globalEventSubscriber.subscribeInternal(this.onInternalEvent);
 	}
 
 	@bindThis
-	private async onMessage(_: string, data: string): Promise<void> {
-		const obj = JSON.parse(data);
-
-		if (obj.channel === 'internal') {
-			const { type, body: _ } = obj.message as GlobalEvents['internal']['payload'];
-			switch (type) {
-				case 'avatarDecorationCreated':
-				case 'avatarDecorationUpdated':
-				case 'avatarDecorationDeleted': {
-					this.cache.delete();
-					break;
-				}
-				default:
-					break;
+	private onInternalEvent({ type }: InternalEvent): void {
+		switch (type) {
+			case 'avatarDecorationCreated':
+			case 'avatarDecorationUpdated':
+			case 'avatarDecorationDeleted': {
+				this.cache.delete();
+				break;
 			}
+			default:
+				break;
 		}
 	}
 
@@ -119,7 +114,7 @@ export class AvatarDecorationService implements OnApplicationShutdown {
 
 	@bindThis
 	public dispose(): void {
-		this.redisForSub.off('message', this.onMessage);
+		this.unsubscribe();
 	}
 
 	@bindThis

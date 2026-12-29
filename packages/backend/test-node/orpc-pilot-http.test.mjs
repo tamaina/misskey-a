@@ -18,7 +18,7 @@ import { composeNativeTestRouter, nativeTestDependencies } from '../../features/
 import { APIClient } from '../../misskey-js/built/api.js';
 import { registerPilotHttp, bodyCredential, misskeyErrorBody, genPilotOpenapiSpec, getPilotEndpointDescriptors, nullSuccessToNoContent } from '../built/features/api/pilot.js';
 
-const actor = { id: 'alice', isSuspended: false, movedToUri: null };
+const actor = { id: 'alice', isSuspended: false, isDeleted: false, movedToUri: null };
 const chartSection = { total: [1], inc: [1], dec: [0], diffs: { normal: [1], reply: [0], renote: [0], withFile: [0] } };
 const chartOutput = { local: chartSection, remote: chartSection };
 const stats = { machine: '?', cpu: { model: '?', cores: 0 }, mem: { total: 0 }, fs: { total: 0, used: 0 } };

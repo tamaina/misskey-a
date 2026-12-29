@@ -28,7 +28,7 @@ async function fixture() {
 	loggers.getLogger.mockReturnValue(mockDeep<Logger>());
 	const config = mockDeep<ConstructorParameters<typeof OAuth2ProviderService>[0]>({ url: 'https://instance.invalid' });
 	const local = mockDeep<CredentialIssuanceAuthorization>(); const manager = mockDeep<EntityManager>(); const ids = mockDeep<ConstructorParameters<typeof OAuth2ProviderService>[3]>(); ids.gen.mockReturnValue('approval1');
-	const provider = new OAuth2ProviderService(config, mockDeep(), mockDeep(), ids, mockDeep(), cache, mockDeep(), loggers, mockDeep(), redis, auth, local);
+	const provider = new OAuth2ProviderService(config, mockDeep(), mockDeep(), ids, mockDeep(), cache, mockDeep(), loggers, mockDeep(), redis, auth, local, mockDeep(), mockDeep());
 	const user = mockDeep<MiLocalUser>({ id: 'alice', host: null, isSuspended: false, isDeleted: false, token: 'synthetic-native' });
 	const approvals = mockDeep<Repository<MiOAuthApproval>>();
 	manager.getRepository.mockImplementation(entity => { if (entity !== MiOAuthApproval) throw new Error('Unexpected synthetic repository'); return approvals as unknown as ReturnType<EntityManager['getRepository']>; });

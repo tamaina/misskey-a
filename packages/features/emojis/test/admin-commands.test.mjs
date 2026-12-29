@@ -17,7 +17,7 @@ const routeMethods = {
 };
 
 function bulkClient(deps) {
-	const actor = { id: 'admin1', isSuspended: false, movedToUri: null };
+	const actor = { id: 'admin1', isSuspended: false, isDeleted: false, movedToUri: null };
 	const router = createEmojisRouter({ customEmojiService: deps });
 	const client = createRouterClient(router, { context: {
 		credential: 'session', ip: '192.0.2.1', headers: {},

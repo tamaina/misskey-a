@@ -16,7 +16,7 @@ import { createAdminQueueClearProcedure } from '@features/operations/backend/end
 import { createIExportFollowingProcedure } from '@features/portability/backend/endpoints/i/export-following.js';
 import { createIExportNotesProcedure } from '@features/portability/backend/endpoints/i/export-notes.js';
 import type { PortabilityDependencies } from '@features/portability/backend/api.implementation.js';
-const actor = mockDeep<MiLocalUser>({ id: 'trusted-user', isSuspended: false, movedToUri: null });
+const actor = mockDeep<MiLocalUser>({ id: 'trusted-user', isSuspended: false, isDeleted: false, movedToUri: null });
 
 function services(principal: MiLocalUser | null = actor) {
 	const result = mockDeep<ApiServices<MiLocalUser>>();

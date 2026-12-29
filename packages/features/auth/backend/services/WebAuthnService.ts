@@ -46,6 +46,10 @@ export interface SigninKeyProof<Expected> {
 }
 type SigninKeyIdentity = Readonly<Pick<MiUserSecurityKey, 'id' | 'userId' | 'publicKey'>>;
 
+function isValidCredentialId(response: AuthenticationResponseJSON | PackedJsonValue | undefined): boolean {
+	return response !== null && response !== undefined && typeof response === 'object' && !Array.isArray(response) && 'id' in response && typeof response.id === 'string' && response.id !== '';
+}
+
 export class WebAuthnService {
 	constructor(
 		private config: Config,
@@ -265,6 +269,10 @@ export class WebAuthnService {
 			throw new IdentifiableError('2d16e51c-007b-4edd-afd2-f7dd02c947f6', `challenge '${context}' not found`);
 		}
 
+		if (!isValidCredentialId(response)) {
+			throw new IdentifiableError('36b96a7d-b547-412d-aeed-2d611cdc8cdc', 'Unknown Webauthn key');
+		}
+
 		const key = await this.userSecurityKeysRepository.findOneBy({
 			id: this.authenticationCredentialId(response),
 		});
@@ -302,7 +310,7 @@ export class WebAuthnService {
 		}
 
 		await this.userSecurityKeysRepository.update({
-			id: this.authenticationCredentialId(response),
+			id: key.id,
 		}, {
 			lastUsed: new Date(),
 			counter: authenticationInfo.newCounter,
@@ -321,6 +329,10 @@ export class WebAuthnService {
 			throw new IdentifiableError('2d16e51c-007b-4edd-afd2-f7dd02c947f6', 'challenge not found');
 		}
 
+		if (!isValidCredentialId(response)) {
+			throw new IdentifiableError('36b96a7d-b547-412d-aeed-2d611cdc8cdc', 'unknown key');
+		}
+
 		const key = await this.userSecurityKeysRepository.findOneBy({
 			id: this.authenticationCredentialId(response),
 			userId: userId,
@@ -330,10 +342,11 @@ export class WebAuthnService {
 			throw new IdentifiableError('36b96a7d-b547-412d-aeed-2d611cdc8cdc', 'unknown key');
 		}
 
-		// Preserve the existing legacy EC→COSE conversion and its update timing.
+		// 変換後の公開鍵は検証に成功してから保存する
+		let migratedPublicKey: string | null = null;
 		const cborPubKey = canonicalWebAuthnPublicKey(key.publicKey, key.counter);
 		if (cborPubKey !== key.publicKey) {
-			await this.userSecurityKeysRepository.update({ id: this.authenticationCredentialId(response), userId }, { publicKey: cborPubKey });
+			migratedPublicKey = cborPubKey;
 			key.publicKey = cborPubKey;
 		}
 
@@ -367,9 +380,10 @@ export class WebAuthnService {
 		}
 
 		await this.userSecurityKeysRepository.update({
-			id: this.authenticationCredentialId(response),
+			id: key.id,
 			userId: userId,
 		}, {
+			...(migratedPublicKey != null ? { publicKey: migratedPublicKey } : {}),
 			lastUsed: new Date(),
 			counter: authenticationInfo.newCounter,
 			credentialDeviceType: authenticationInfo.credentialDeviceType,

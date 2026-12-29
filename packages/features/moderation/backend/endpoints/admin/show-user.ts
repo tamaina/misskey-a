@@ -6,6 +6,7 @@ import { toPackedNotificationSettings } from '@features/users/backend/notificati
 import { toRoleDto } from '@features/roles/backend/role.schema.js';
 import { createApiProcedure } from '@features/api/backend/transport/api-procedure.js';
 import type { ApiActor } from '@features/api/backend/transport/context.js';
+import type { MiRole } from '@features/roles/backend/models/Role.js';
 import { requirePrincipal } from '@features/api/backend/transport/middleware.js';
 import { moderationContract } from '../../api.definition.js';
 import type { ModerationApiDependencies } from '../../api.implementation.js';
@@ -55,7 +56,7 @@ export function createAdminShowUserProcedure<Actor extends ApiActor>(deps: Pick<
 				moderationNote: profile.moderationNote ?? '',
 				signins: signins.map(({ id, userId, ip, headers, success }) => ({ id, userId, ip, headers: toPackedJsonObject(headers), success })),
 				policies: await deps.roleService.getUserPolicies(user.id),
-				roles: (await deps.roleEntityService.packMany(roles, me)).map(toRoleDto),
+				roles: (await deps.roleEntityService.packMany(roles as MiRole[], me)).map(toRoleDto),
 				roleAssigns: roleAssigns.map(a => ({
 					createdAt: deps.idService.parse(a.id).date.toISOString(),
 					expiresAt: a.expiresAt ? a.expiresAt.toISOString() : null,

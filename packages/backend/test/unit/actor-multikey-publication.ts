@@ -40,7 +40,7 @@ describe('standard Actor Multikey publication', () => {
 			userProfilesRepository: { findOneByOrFail: async () => ({ fields: [], description: null }) },
 		});
 		Object.defineProperty(renderer, 'getEmojis', { value: async () => [] });
-		const user = Object.assign(new MiUser({ id: 'alice', username: 'alice', emojis: [], tags: [], avatarId: null, bannerId: null, isSuspended: false }), { host: null, uri: null });
+		const user = Object.assign(new MiUser({ id: 'alice', username: 'alice', emojis: [], tags: [], avatarId: null, bannerId: null, isSuspended: false, isDeleted: false }), { host: null, uri: null });
 		const rendered = renderer.addContext(await renderer.renderPerson(user)) as IActor;
 		expect(rendered.assertionMethod).toEqual([{ id: actorId + '#main-key', type: 'Multikey', controller: actorId, publicKeyMultibase: encodeActorPublicMultikey(publicPem) }]);
 		expect(rendered.publicKey).toMatchObject({ id: actorId + '#main-key', owner: actorId, publicKeyPem: publicPem });

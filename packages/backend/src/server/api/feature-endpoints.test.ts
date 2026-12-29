@@ -18,7 +18,7 @@ import { createEmojisRouter } from '@features/emojis/backend/api.implementation.
 import type { EmojisDependencies } from '@features/emojis/backend/api.implementation.js';
 import type { MiAvatarDecoration, MiEmoji } from '@features/persistence/backend/repositories/models.js';
 
-const actor: ApiActor = { id: 'local-user', isSuspended: false, movedToUri: null };
+const actor: ApiActor = { id: 'local-user', isSuspended: false, isDeleted: false, movedToUri: null };
 
 function services(principal: ApiActor | null = null) {
 	const result = mockDeep<ApiServices<ApiActor>>();

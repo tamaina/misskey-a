@@ -11,7 +11,7 @@ const backendRequire = createRequire(new URL('../../../backend/package.json', im
 const { OpenAPIHandler } = await import(backendRequire.resolve('@orpc/openapi/fetch'));
 import { createEmojisRouter } from '../../../backend/built/features/emojis/backend.js';
 
-const actor = { id: 'admin1', isSuspended: false, movedToUri: null };
+const actor = { id: 'admin1', isSuspended: false, isDeleted: false, movedToUri: null };
 const image = { id: 'file1', type: 'image/png', url: 'https://example.test/original.png', webpublicUrl: null, webpublicType: null };
 
 function context() {

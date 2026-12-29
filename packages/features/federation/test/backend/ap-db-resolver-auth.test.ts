@@ -4,10 +4,9 @@
  */
 
 import { generateKeyPairSync, sign, verify } from 'node:crypto';
-import { EventEmitter } from 'node:events';
 import { afterEach, describe, expect, test, vi } from 'vitest';
 import { mock } from 'vitest-mock-extended';
-import type * as Redis from 'ioredis';
+import type { GlobalEventSubscriber } from '@features/runtime/backend/services/GlobalEventSubscriber.js';
 import type { Config } from '@/config.js';
 import type { MiRemoteUser, MiUser } from '@features/users/backend/models/User.js';
 import { MiUserPublickey } from '@features/federation/backend/models/UserPublickey.js';
@@ -51,7 +50,7 @@ function fixture(ownerChanges: Partial<MiUser> = {}, cachedDeleted = true) {
 	logger.createSubLogger.mockReturnValue(logger);
 	const logging = mock<ApLoggerService>();
 	logging.logger = logger;
-	const resolver = new ApDbResolverService({} as Config, users, mock<NotesRepository>(), keys, new EventEmitter() as unknown as Redis.Redis, cache, person, logging, utility);
+	const resolver = new ApDbResolverService({} as Config, users, mock<NotesRepository>(), keys, cache, person, logging, utility, { subscribeInternal: () => () => {} } as unknown as GlobalEventSubscriber);
 	resolvers.push(resolver);
 	return { resolver, owner, cachedActor, users, keys, person, cache };
 }

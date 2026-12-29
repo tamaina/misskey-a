@@ -11,7 +11,7 @@ import { avatarDecorationsContract } from '@features/avatar-decorations/backend/
 import { createAvatarDecorationsRouter } from '@features/avatar-decorations/backend/api.implementation.js';
 import type { AvatarDecorationsDependencies } from '@features/avatar-decorations/backend/api.implementation.js';
 
-const actor: ApiActor = { id: 'alice', isSuspended: false, movedToUri: null };
+const actor: ApiActor = { id: 'alice', isSuspended: false, isDeleted: false, movedToUri: null };
 const createdAt = new Date('2026-01-01T00:00:00.000Z');
 const updatedAt = new Date('2026-01-02T00:00:00.000Z');
 

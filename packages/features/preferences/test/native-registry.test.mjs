@@ -8,7 +8,7 @@ import assert from 'node:assert/strict';
 import { createRouterClient } from '@orpc/server';
 import { createPreferencesRouter, RegistryApiService } from '../../../backend/built/features/preferences/backend.js';
 
-const actor = { id: 'registry-owner', isSuspended: false, movedToUri: null };
+const actor = { id: 'registry-owner', isSuspended: false, isDeleted: false, movedToUri: null };
 const updatedAt = new Date('2026-10-09T12:34:56.000Z');
 const reservedValue = () => JSON.parse('{"__proto__":{"nested":null},"constructor":[1,true],"prototype":"saved"}');
 

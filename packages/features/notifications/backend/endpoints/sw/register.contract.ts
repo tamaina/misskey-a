@@ -15,6 +15,11 @@ export const registerContract = oc.$meta({
 	requestName: requestName,
 	requireCredential: true,
 	secure: true,
+
+	limit: {
+		duration: 60 * 1000,
+		max: 10,
+	},
 } as const satisfies Meta & ApiProcedureMetadata)
 	.route({ method: 'POST', path: `/${requestName}`, tags: ['account'], description: 'Register to receive push notifications.', spec: current => ({ ...current, security: [{ bearerAuth: [] }] }) })
 	.errors({ ...commonErrors, INVALID_ENDPOINT: { status: 400, data: apiErrorData } })

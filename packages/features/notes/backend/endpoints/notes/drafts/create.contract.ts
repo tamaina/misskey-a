@@ -133,7 +133,8 @@ export const notesDraftsCreateContract = oc.$meta({
 	requestName: 'notes/drafts/create',
 	requireCredential: true,
 	prohibitMoved: true,
-	kind: 'write:account',
+	// Scheduled drafts are later published as real notes, so mutating drafts requires note-writing authority.
+	kind: 'write:notes',
 	limit: {
 	duration: 3600000,
 	max: 300,

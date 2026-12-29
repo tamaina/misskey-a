@@ -25,6 +25,7 @@ import { bindThis } from '@features/runtime/backend/decorators.js';
 import { IdService } from '@features/runtime/backend/services/IdService.js';
 import { AuthenticateService } from '../transport/AuthenticateService.js';
 import { CacheService } from '@features/users/backend/services/CacheService.js';
+import { GlobalEventService } from '@features/runtime/backend/services/GlobalEventService.js';
 import { RoleService } from '@features/roles/backend/services/RoleService.js';
 import { LoggerService } from '@features/runtime/backend/services/LoggerService.js';
 import { Logger } from '@features/runtime/backend/logging/logger.js';
@@ -36,6 +37,9 @@ import { mcpResource, mcpScopes } from '@features/mcp/backend/discovery.js';
 import { DI } from '@/di-symbols.js';
 import type { Config } from '@/config.js';
 import { secureRndstr } from '../utility/secure-rndstr.js';
+import { truncate } from '@features/runtime/backend/formatting/truncate.js';
+import { getIpHash } from '../utility/get-ip-hash.js';
+import { RateLimiterService } from '@features/api/backend/transport/RateLimiterService.js';
 import { fetchOAuthClientMetadata } from './ClientMetadataFetcher.js';
 import { OAuthStateStore } from './OAuthStateStore.js';
 import { eligibleOAuthPermissions, selectedOAuthScopes, parsePermissionCustomization } from './scope-selection.js';
@@ -170,7 +174,8 @@ interface AuthorizationRequestSeed {
 }
 
 interface AuthorizationTransaction {
-	client: ClientInformation;
+	// 本家と同じく redirectUris は保存しない（同意画面で使う識別子・名前・ロゴだけを保持する）
+	client: Pick<ClientInformation, 'id' | 'cimd' | 'name' | 'logo'>;
 	request: AuthorizationRequest;
 }
 
@@ -215,6 +220,9 @@ function parseMicroformats(doc: Document, baseUrl: string, id: string): { name: 
 
 	return { name, logo };
 }
+
+const CLIENT_NAME_MAX_LENGTH = 256;
+const CLIENT_LOGO_URL_MAX_LENGTH = 2048;
 
 async function discoverClientInformation(logger: Logger, httpRequestService: HttpRequestService, id: string, metadataFetcher?: typeof fetchOAuthClientMetadata, requireCimd = false): Promise<ClientInformation> {
 	try {
@@ -340,8 +348,8 @@ async function discoverClientInformation(logger: Logger, httpRequestService: Htt
 			id: cimd ? id : new URL(id).href,
 			cimd,
 			redirectUris: cimd ? redirectUris : redirectUris.map(uri => new URL(uri, res.url).toString()),
-			name: typeof name === 'string' ? name : id,
-			logo,
+			name: truncate(typeof name === 'string' ? name : id, CLIENT_NAME_MAX_LENGTH),
+			logo: logo != null && logo.length <= CLIENT_LOGO_URL_MAX_LENGTH ? logo : null,
 		};
 	} catch (err) {
 		logger.error('Error while fetching client information');
@@ -425,6 +433,14 @@ function createForbiddenAccessDenied(description: string): OAuthProviderError {
 	return error;
 }
 
+function createTooManyRequestsError(): OAuthProviderError {
+	const error = new OAuthProviderError('temporarily_unavailable', 'Too many requests. Try again later.');
+	error.allow_redirect = false;
+	error.status = 429;
+	error.statusCode = 429;
+	return error;
+}
+
 function normalizeOAuthProviderError(error: unknown): OAuthProviderError {
 	if (error instanceof OAuthProviderError) {
 		return error;
@@ -501,6 +517,8 @@ export class OAuth2ProviderService implements OnApplicationShutdown {
 		@Inject(DI.redis) redis: Redis.Redis,
 		private readonly authenticateService: AuthenticateService,
 		@Inject(SudoService) private readonly local: CredentialIssuanceAuthorization,
+		private rateLimiterService: RateLimiterService,
+		private globalEventService: GlobalEventService,
 	) {
 		this.#state = new OAuthStateStore(redis);
 		this.#logger = loggerService.getLogger('oauth');
@@ -606,6 +624,18 @@ export class OAuth2ProviderService implements OnApplicationShutdown {
 		};
 	}
 
+	async #deleteAccessTokenAndNotify(id: string): Promise<void> {
+		// 事前検索に依存せず、削除した行を RETURNING で受け取ってから失効を通知する（本家 #18299 と同じ）
+		const result = await this.accessTokensRepository.createQueryBuilder()
+			.delete()
+			.where('id = :id', { id })
+			.returning(['id', 'userId'])
+			.execute();
+		for (const token of result.raw as Pick<MiAccessToken, 'id' | 'userId'>[]) {
+			this.globalEventService.publishInternalEvent('accessTokenRevoked', { id: token.id, userId: token.userId });
+		}
+	}
+
 	async #findUserByLoginToken(loginToken: string): Promise<{ user: MiLocalUser; identity: SudoIdentity }> {
 		if (loginToken.startsWith('bs_')) {
 			try {
@@ -657,6 +687,13 @@ export class OAuth2ProviderService implements OnApplicationShutdown {
 			let state: string | undefined;
 
 			try {
+				if (this.config.enableIpRateLimit) {
+					const rateLimit = await this.rateLimiterService.limit({ key: 'oauth-authorize', duration: 1000 * 60 * 10, max: 30 }, getIpHash(request.ip));
+					if (rateLimit != null) {
+						throw createTooManyRequestsError();
+					}
+				}
+
 				const seed = await this.#resolveAuthorizationRequest(request.query as OAuthRequestParameters);
 				const { clientInfo } = seed;
 				validatedRedirectUri = seed.redirectUri;
@@ -665,7 +702,7 @@ export class OAuth2ProviderService implements OnApplicationShutdown {
 
 				const transactionId = secureRndstr(128);
 				await this.#state.putTransaction(transactionId, {
-					client: clientInfo,
+					client: { id: clientInfo.id, cimd: clientInfo.cimd, name: clientInfo.name, logo: clientInfo.logo },
 					request: authorizationRequest,
 				});
 
@@ -819,7 +856,7 @@ export class OAuth2ProviderService implements OnApplicationShutdown {
 
 				const claim = await this.#state.claimCode<AuthorizationCodeGrant>(code);
 				if (!claim.claimed || !claim.grant) {
-					if (claim.replayTokenId) await this.accessTokensRepository.delete({ id: claim.replayTokenId });
+					if (claim.replayTokenId) await this.#deleteAccessTokenAndNotify(claim.replayTokenId);
 					throw new InvalidGrantError('grant request is invalid');
 				}
 				const granted = claim.grant;
@@ -865,7 +902,7 @@ export class OAuth2ProviderService implements OnApplicationShutdown {
 				try {
 					if (!await this.#state.publishToken(code, tokenId)) throw new InvalidGrantError('grant request is invalid');
 				} catch (error) {
-					await this.accessTokensRepository.delete({ id: tokenId });
+					await this.#deleteAccessTokenAndNotify(tokenId);
 					throw error;
 				}
 				this.#logger.info('Generated OAuth access token');

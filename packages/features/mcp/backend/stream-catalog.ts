@@ -63,6 +63,11 @@ function sourceFamily(route: string): Family | 'notes' | null {
 	return match[1] as Family;
 }
 
+/** Whether a streaming channel name can ever map to an MCP stream subscription family. */
+export function isMappedSourceChannel(route: string): boolean {
+	return sourceFamily(route) != null;
+}
+
 /** Coarse fan-out only. Native connection/channel initialization and replay remain authoritative. */
 export function acceptsSource(subscription: StreamSubscription, rawChannel: string): boolean {
 	const family = sourceFamily(rawChannel);

@@ -32,7 +32,7 @@ const scenarios: Scenario[] = ['visible', 'specified', 'specified-recipient', 'f
 const deliverable = new Set<Scenario>(['visible', 'specified-recipient', 'followers-following']);
 
 function fixture() {
-	const actor = { id: 'owner', host: null, isSuspended: false } as MiLocalUser;
+	const actor = { id: 'owner', host: null, isSuspended: false, isDeleted: false } as MiLocalUser;
 	const token = { id: 'synthetic-grant', permission: ['read:account'] } as MiAccessToken;
 	const antennas = mockDeep<AntennasRepository>(); antennas.exists.mockResolvedValue(true);
 	const notes = mockDeep<NoteEntityService>(); const hiding = mockDeep<NoteStreamingHidingService>();
@@ -101,7 +101,7 @@ it.each(scenarios)('filters the pre-packed live antenna note per subscriber with
 
 it('decides each live subscriber with its own relationships from the same publication', async () => {
 	const f = fixture(); f.packed.visibility = 'followers';
-	const follower = { id: 'follower', host: null, isSuspended: false } as MiLocalUser;
+	const follower = { id: 'follower', host: null, isSuspended: false, isDeleted: false } as MiLocalUser;
 	f.cache.userFollowingsCache.fetch.mockImplementation(async (id: string) => (id === 'follower' ? { author: {} } : {}) as never);
 	const owner = await f.socket(); const other = await f.socket(follower);
 	try {

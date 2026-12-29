@@ -55,7 +55,7 @@ function fixture(length: number) {
 	const cache = new Map<string, MiNote>();
 	const user = mock<MiRemoteUser>({
 		id: 'fixture-actor', uri: actorUri, host: 'sender.example', username: 'fixture',
-		isSuspended: false, isRemoteSuspended: false, lastFetchedAt: new Date(),
+		isSuspended: false, isDeleted: false, isRemoteSuspended: false, lastFetchedAt: new Date(),
 	});
 	const http = mock<ResolverDeps[10]>();
 	http.getActivityJson.mockImplementation(async value => {

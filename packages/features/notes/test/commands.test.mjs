@@ -9,7 +9,7 @@ import * as v from 'valibot';
 import { createProcedureClient } from '@orpc/server';
 import { notesApiContract, createNotesRouter } from '../../../backend/built/features/notes/backend.js';
 
-const actor = { id: 'alice', host: null, isBot: false, isSuspended: false, movedToUri: null };
+const actor = { id: 'alice', host: null, isBot: false, isSuspended: false, isDeleted: false, movedToUri: null };
 const note = { id: 'note1', userId: actor.id, threadId: null };
 const draft = { id: 'draft1', userId: actor.id };
 const expectedErrors = {

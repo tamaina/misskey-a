@@ -20,6 +20,7 @@ import JSON5 from 'json5';
 import { evaluateStaticSearchExpression } from './static-search-expression.js';
 import { generateSearchIndexModule } from './search-index-codegen.js';
 import { RolldownMagicString } from 'rolldown';
+import { exactRegex, prefixRegex } from 'rolldown/filter';
 import type { TransformResult } from 'rolldown';
 import path from 'node:path';
 import { hash, toBase62 } from '../vite.config';
@@ -611,16 +612,15 @@ function createSearchIndex(options: Options, assigner: MarkerIdAssigner): Plugin
 			assigner.onInvalidate(id);
 		},
 
-		async transform(code, id) {
-			if (!id.endsWith('.vue')) {
-				return;
-			}
+		transform: {
+			filter: { id: /\.vue$/ },
+			async handler(code, id) {
+				if (!isTargetFile(id)) {
+					return;
+				}
 
-			if (!isTargetFile(id)) {
-				return;
-			}
-
-			return assigner.processFile(id, code);
+				return assigner.processFile(id, code);
+			},
 		},
 	};
 }
@@ -652,44 +652,50 @@ export function pluginCreateSearchIndexVirtualModule(options: Options, asigner: 
 		// hotUpdate hook を vite:vue よりもあとに実行したいため enforce: post
 		enforce: 'post',
 
-		async resolveId(id) {
-			if (id === allSearchIndexFile) {
-				return '\0' + allSearchIndexFile;
-			}
+		resolveId: {
+			filter: { id: [exactRegex(allSearchIndexFile), prefixRegex(searchIndexPrefix)] },
+			async handler(id) {
+				if (id == allSearchIndexFile) {
+					return '\0' + allSearchIndexFile;
+				}
 
-			const searchIndexFilePath = parseSearchIndexFileId(id);
-			if (searchIndexFilePath != null) {
-				return id;
-			}
-			return undefined;
+				const searchIndexFilePath = parseSearchIndexFileId(id);
+				if (searchIndexFilePath != null) {
+					return id;
+				}
+				return undefined;
+			},
 		},
 
-		async load(id) {
-			if (id === '\0' + allSearchIndexFile) {
-				const files = options.targetFilePaths.map((filePathPattern) => fs.globSync(filePathPattern)).flat();
-				let generatedFile = '';
-				let arrayElements = '';
-				for (const file of files) {
-					const normalizedRelative = normalizePath(file);
-					const absoluteId = normalizePath(path.join(process.cwd(), normalizedRelative)) + searchIndexSuffix;
-					const variableName = normalizedRelative.replace(/[\/.-]/g, '_');
-					generatedFile += `import { searchIndexes as ${variableName} } from '${searchIndexPrefix}${absoluteId}';\n`;
-					arrayElements += `  ...${variableName},\n`;
+		load: {
+			filter: { id: [exactRegex('\0' + allSearchIndexFile), prefixRegex(searchIndexPrefix)] },
+			async handler(id) {
+				if (id == '\0' + allSearchIndexFile) {
+					const files = options.targetFilePaths.map((filePathPattern) => fs.globSync(filePathPattern)).flat();
+					let generatedFile = '';
+					let arrayElements = '';
+					for (const file of files) {
+						const normalizedRelative = normalizePath(file);
+						const absoluteId = normalizePath(path.join(process.cwd(), normalizedRelative)) + searchIndexSuffix;
+						const variableName = normalizedRelative.replace(/[\/.-]/g, '_');
+						generatedFile += `import { searchIndexes as ${variableName} } from '${searchIndexPrefix}${absoluteId}';\n`;
+						arrayElements += `  ...${variableName},\n`;
+					}
+					generatedFile += `export let searchIndexes = [\n${arrayElements}];\n`;
+					return generatedFile;
 				}
-				generatedFile += `export let searchIndexes = [\n${arrayElements}];\n`;
-				return generatedFile;
-			}
 
-			const searchIndexFilePath = parseSearchIndexFileId(id);
-			if (searchIndexFilePath != null) {
-				if (!options.componentLocaleRoot) throw new Error('componentLocaleRoot is required to build the SFC search index');
-				// call load to update the index file when the file is changed
-				this.addWatchFile(searchIndexFilePath);
+				const searchIndexFilePath = parseSearchIndexFileId(id);
+				if (searchIndexFilePath != null) {
+					if (!options.componentLocaleRoot) throw new Error('componentLocaleRoot is required to build the SFC search index');
+					// call load to update the index file when the file is changed
+					this.addWatchFile(searchIndexFilePath);
 
-				const code = await asigner.getOrLoad(searchIndexFilePath);
-				return generateSearchIndexModule(collectFileMarkers(searchIndexFilePath, code, options.componentLocaleRoot));
-			}
-			return null;
+					const code = await asigner.getOrLoad(searchIndexFilePath);
+					return generateSearchIndexModule(collectFileMarkers(searchIndexFilePath, code, options.componentLocaleRoot));
+				}
+				return null;
+			},
 		},
 
 		hotUpdate(this: { environment: { moduleGraph: EnvironmentModuleGraph } }, { file, modules }) {
@@ -698,6 +704,6 @@ export function pluginCreateSearchIndexVirtualModule(options: Options, asigner: 
 				return [...modules, ...updateMods];
 			}
 			return modules;
-		}
+		},
 	};
 }

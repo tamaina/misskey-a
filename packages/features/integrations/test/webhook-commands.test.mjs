@@ -8,7 +8,7 @@ import assert from 'node:assert/strict';
 import { createRouterClient } from '@orpc/server';
 import { createIntegrationsRouter } from '../../../backend/built/features/integrations/backend.js';
 
-const actor = { id: 'owner', isSuspended: false, movedToUri: null };
+const actor = { id: 'owner', isSuspended: false, isDeleted: false, movedToUri: null };
 
 function fixture({ principal = actor, token = null, exists = true } = {}) {
 	const calls = [];

@@ -30,6 +30,7 @@ import type { MiRemoteUser } from '@features/users/backend/models/User.js';
 import { GlobalEventService } from '@features/runtime/backend/services/GlobalEventService.js';
 import { AbuseReportService } from '@features/moderation/backend/services/AbuseReportService.js';
 import { IdentifiableError } from '@features/runtime/backend/errors/identifiable-error.js';
+import { isQuote, isRenote } from '@features/notes/backend/utility/is-renote.js';
 import { getApHrefNullable, getApId, getApIds, getApType, isAccept, isActor, isAdd, isAnnounce, isBlock, isCollection, isCollectionOrOrderedCollection, isCreate, isDelete, isFlag, isFollow, isLike, isMove, isPost, isReject, isRemove, isTombstone, isUndo, isUpdate, validActor, validPost } from '../protocol/type.js';
 import { ApNoteService } from './ApNoteService.js';
 import { ApLoggerService } from './ApLoggerService.js';
@@ -361,6 +362,10 @@ export class ApInboxService {
 
 			if (renote.userHost === null && renote.localOnly) {
 				return 'skip: invalid actor for this activity';
+			}
+
+			if (isRenote(renote) && !isQuote(renote)) {
+				return 'skip: cannot renote pure renote';
 			}
 
 			if (!await this.noteEntityService.isVisibleForMe(renote, actor.id)) {

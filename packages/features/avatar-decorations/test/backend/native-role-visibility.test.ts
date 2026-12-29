@@ -26,7 +26,7 @@ test('one composed decoration procedure reads current roles per request and isol
 	expect((await client(forged))[0].roleIdsThatCanBeUsedThisDecoration).toEqual(['public1']);
 	dependencies.readRoles.mockResolvedValue([{ id: 'private1', isPublic: true }]);
 	expect((await client({}))[0].roleIdsThatCanBeUsedThisDecoration).toEqual(['private1']);
-	const actor: ApiActor = { id: 'viewer1', isSuspended: false, movedToUri: null };
+	const actor: ApiActor = { id: 'viewer1', isSuspended: false, isDeleted: false, movedToUri: null };
 	services.authenticate.mockResolvedValue([actor, null]);
 	dependencies.readRoles.mockResolvedValue([{ id: 'public1', isPublic: false }, { id: 'private1', isPublic: false }]);
 	expect((await client({}))[0].roleIdsThatCanBeUsedThisDecoration).toEqual(['public1', 'private1']);

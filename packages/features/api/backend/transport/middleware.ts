@@ -63,6 +63,10 @@ export async function enforceApiPolicy<Actor extends ApiActor>(policy: ApiPolicy
 /** Static endpoint authorization only: no input/visibility checks or rate-limit consumption. */
 export async function assertApiAuthorization<Actor extends ApiActor>(policy: ApiPolicy, context: AuthenticatedContext<Actor>): Promise<void> {
 	const { principal, token } = context;
+	if (principal?.isDeleted) throw apiError({
+		code: 'USER_IS_DELETED', message: 'User is deleted.',
+		id: 'e5b3b9f0-2b8f-4b9f-9c1f-8c5c1b2e1b1a', kind: 'permission',
+	});
 	assertSecurePolicy(policy, context);
 	const requiresPrincipal = policy.requireCredential || policy.requireModerator || policy.requireAdmin;
 	if (requiresPrincipal) {

@@ -26,7 +26,7 @@ import { DI } from '@/di-symbols.js';
 import type { MiMeta, SwSubscriptionsRepository } from '@features/persistence/backend/repositories/models.js';
 import { IdService } from '@features/runtime/backend/services/IdService.js';
 import { NotificationService } from './services/NotificationService.js';
-import { PushNotificationService } from './services/PushNotificationService.js';
+import { MAX_SW_SUBSCRIPTIONS_PER_USER, PushNotificationService } from './services/PushNotificationService.js';
 import { NotificationEntityService } from './serializers/NotificationEntityService.js';
 
 export interface AppNotificationData {
@@ -120,7 +120,20 @@ export class NotificationsApiProvider {
 			isValidEndpoint: endpoint => push.isValidEndpoint(endpoint),
 			findSubscription: query => subscriptions.findOneBy(query),
 			findSubscriptions: query => subscriptions.findBy(query),
-			insertSubscription: async record => { await subscriptions.insert(record); },
+			insertSubscription: async record => {
+				await subscriptions.insert(record);
+				// 上限を超えた分は古いものから削除する。失効した購読は配信に失敗するまで削除されないため、新規登録を拒否するのではなく古いものを入れ替える
+				const newest = subscriptions.createQueryBuilder('subscription')
+					.select('subscription.id')
+					.where('subscription.userId = :userId', { userId: record.userId })
+					.orderBy('subscription.id', 'DESC')
+					.limit(MAX_SW_SUBSCRIPTIONS_PER_USER);
+				await subscriptions.createQueryBuilder()
+					.delete()
+					.where('"userId" = :userId', { userId: record.userId })
+					.andWhere(`"id" NOT IN (${newest.getQuery()})`)
+					.execute();
+			},
 			updateSubscription: async (id, update) => { await subscriptions.update(id, update); },
 			deleteSubscriptions: async ids => { await subscriptions.delete({ id: In(ids) }); },
 			refreshSubscriptionCache: userId => push.refreshCache(userId),

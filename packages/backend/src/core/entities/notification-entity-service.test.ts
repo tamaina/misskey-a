@@ -44,7 +44,7 @@ function createService() {
 	const moduleRef = { get: vi.fn((token: string) => services.get(token)) };
 	const notesRepository = { find: vi.fn(async () => [{ id: noteId }]) };
 	const usersRepository = {
-		find: vi.fn(async () => [{ id: notifierId, host: null, isSuspended: false, isRemoteSuspended: false }]),
+		find: vi.fn(async () => [{ id: notifierId, host: null, isSuspended: false, isDeleted: false, isRemoteSuspended: false }]),
 	};
 	const followRequestsRepository = { find: vi.fn(async () => [{ followerId: notifierId }]) };
 	const cacheService = {

@@ -18,12 +18,13 @@ import type { MiWebhook, WebhookEventTypes } from '@features/integrations/backen
 import type { MiSystemWebhook, SystemWebhookEventType } from '@features/integrations/backend/models/SystemWebhook.js';
 import type { Config } from '@/config.js';
 import { DI } from '@/di-symbols.js';
-import { bindThis } from '../decorators.js';
 import type { AntennaArtifact } from '@features/portability/backend/antenna-artifact.schema.js';
 import { ApRequestCreator } from '@features/federation/backend/services/ApRequestService.js';
 import { type SystemWebhookPayload } from '@features/integrations/backend/services/SystemWebhookService.js';
 import type { Packed } from '@features/index/backend/packed.schema.js';
 import { type UserWebhookPayload, type NotificationWebhookOccurrence } from '@features/integrations/backend/services/UserWebhookService.js';
+import { bindThis } from '@features/runtime/backend/decorators.js';
+import type { DeepReadonly } from '@features/runtime/backend/types.js';
 import type {
 	DbJobData,
 	ArchiveAnnouncementJobData,
@@ -712,7 +713,7 @@ export class QueueService {
 	 */
 	@bindThis
 	public userWebhookDeliver<T extends WebhookEventTypes>(
-		webhook: MiWebhook,
+		webhook: DeepReadonly<MiWebhook>,
 		type: T,
 		content: UserWebhookPayload<T>,
 		opts?: { attempts?: number; notification?: NotificationWebhookOccurrence },
@@ -796,7 +797,7 @@ export class QueueService {
 	 */
 	@bindThis
 	public systemWebhookDeliver<T extends SystemWebhookEventType>(
-		webhook: MiSystemWebhook,
+		webhook: DeepReadonly<MiSystemWebhook>,
 		type: T,
 		content: SystemWebhookPayload<T>,
 		opts?: { attempts?: number },
