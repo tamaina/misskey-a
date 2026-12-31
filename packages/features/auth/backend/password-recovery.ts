@@ -5,14 +5,14 @@
 import type { DataSource } from 'typeorm';
 import { MiUser } from '@features/users/backend/models/User.js';
 import { MiUserProfile } from '@features/users/backend/models/UserProfile.js';
-import type { GlobalEventService } from '@features/runtime/backend/services/GlobalEventService.js';
+import type { GlobalEventPublishService } from '@features/runtime/backend/services/GlobalEventPublishService.js';
 import { MiBrowserSession } from './models/BrowserSession.js';
 import { MiPasswordResetRequest } from './models/PasswordResetRequest.js';
 import { generateNativeUserToken } from './utility/token.js';
 
 export interface PasswordRecoveryDependencies {
 	db: Pick<DataSource, 'transaction'>;
-	globalEventService: Pick<GlobalEventService, 'publishInternalEvent'>;
+	globalEventService: Pick<GlobalEventPublishService, 'publishInternalEvent'>;
 }
 /** Recovering a password preserves MFA. A reset link never creates a login session. */
 export async function recoverPassword(deps: PasswordRecoveryDependencies, userId: string, hash: string,

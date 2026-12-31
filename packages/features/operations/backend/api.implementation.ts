@@ -51,7 +51,7 @@ import { ModerationLogService } from '@features/moderation/backend/services/Mode
 import type { DeliverQueue, InboxQueue, DbQueue, ObjectStorageQueue } from '@features/boot/backend/assembly/QueueModule.js';
 import { LoggerService } from '@features/runtime/backend/services/LoggerService.js';
 import { MetaService } from '@features/instance/backend/services/MetaService.js';
-import { GlobalEventService } from '@features/runtime/backend/services/GlobalEventService.js';
+import { GlobalEventPublishService } from '@features/runtime/backend/services/GlobalEventPublishService.js';
 
 export type OperationsDependencies = AdminGetIndexStatsDependencies
 	& AdminGetTableStatsDependencies
@@ -113,7 +113,7 @@ export class OperationsApiProvider {
 			redisClient: this.moduleRef.get<Redis.Redis>(DI.redis, { strict: false }),
 			loggerService: this.moduleRef.get(LoggerService, { strict: false }),
 			metaService: this.moduleRef.get(MetaService, { strict: false }),
-			globalEventService: this.moduleRef.get(GlobalEventService, { strict: false }),
+			globalEventService: this.moduleRef.get(GlobalEventPublishService, { strict: false }),
 		});
 		return this.router;
 	}

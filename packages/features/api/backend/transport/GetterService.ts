@@ -10,7 +10,6 @@ import { IdentifiableError } from '@features/runtime/backend/errors/identifiable
 import type { MiLocalUser, MiRemoteUser, MiUser } from '@features/users/backend/models/User.js';
 import type { MiNote } from '@features/notes/backend/models/Note.js';
 import { UserEntityService } from '@features/users/backend/serializers/UserEntityService.js';
-import { bindThis } from '@features/runtime/backend/decorators.js';
 
 @Injectable()
 export class GetterService {
@@ -28,7 +27,6 @@ export class GetterService {
 	/**
 	 * Get note for API processing
 	 */
-	@bindThis
 	public async getNote(noteId: MiNote['id']) {
 		const note = await this.notesRepository.findOneBy({ id: noteId });
 
@@ -39,7 +37,6 @@ export class GetterService {
 		return note;
 	}
 
-	@bindThis
 	public async getNoteWithRelations(noteId: MiNote['id']) {
 		const note = await this.notesRepository.findOne({
 			where: { id: noteId },
@@ -64,7 +61,6 @@ export class GetterService {
 	/**
 	 * Get user for API processing
 	 */
-	@bindThis
 	public async getUser(userId: MiUser['id']) {
 		const user = await this.usersRepository.findOneBy({ id: userId });
 
@@ -78,7 +74,6 @@ export class GetterService {
 	/**
 	 * Get remote user for API processing
 	 */
-	@bindThis
 	public async getRemoteUser(userId: MiUser['id']) {
 		const user = await this.getUser(userId);
 
@@ -92,7 +87,6 @@ export class GetterService {
 	/**
 	 * Get local user for API processing
 	 */
-	@bindThis
 	public async getLocalUser(userId: MiUser['id']) {
 		const user = await this.getUser(userId);
 

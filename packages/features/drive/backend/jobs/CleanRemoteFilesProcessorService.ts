@@ -9,7 +9,6 @@ import { DI } from '@/di-symbols.js';
 import type { MiDriveFile, DriveFilesRepository } from '@features/persistence/backend/repositories/models.js';
 import type { Logger } from '@features/runtime/backend/logging/logger.js';
 import { DriveService } from '../services/DriveService.js';
-import { bindThis } from '@features/runtime/backend/decorators.js';
 import { QueueLoggerService } from '@features/runtime/backend/queue/QueueLoggerService.js';
 import type * as Bull from 'bullmq';
 
@@ -27,7 +26,6 @@ export class CleanRemoteFilesProcessorService {
 		this.logger = this.queueLoggerService.logger.createSubLogger('clean-remote-files');
 	}
 
-	@bindThis
 	public async process(job: Bull.Job<Record<string, unknown>>): Promise<void> {
 		this.logger.info('Deleting cached remote files...');
 

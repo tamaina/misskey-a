@@ -4,7 +4,7 @@
  */
 import { EventEmitter } from 'node:events';
 import { expect, it, vi } from 'vitest';
-import { GlobalEventService } from '@features/runtime/backend/services/GlobalEventService.js';
+import { GlobalEventPublishService } from '@features/runtime/backend/services/GlobalEventPublishService.js';
 
 const config = { redisEventChannels: { internal: 'synthetic.example:internal', streaming: 'synthetic.example:streaming' } };
 const decode = (text: string) => {
@@ -14,7 +14,7 @@ const decode = (text: string) => {
 
 it('assigns a new occurrence to identical publications without changing the legacy message', () => {
 	const publish = vi.fn();
-	const service = new GlobalEventService(config as never, { publish } as never);
+	const service = new GlobalEventPublishService(config as never, { publish } as never);
 	const now = Date.now();
 	service.publishBroadcastStream('emojiDeleted', { emojis: [] });
 	service.publishBroadcastStream('emojiDeleted', { emojis: [] });
@@ -34,7 +34,7 @@ it.each(['serverStats', 'queueStats'] as const)('shares one published %s identit
 	const first = vi.fn(); const second = vi.fn();
 	bus.on('publication', first); bus.on('publication', second);
 	const publish = vi.fn((_channel: string, text: string) => bus.emit('publication', decode(text)));
-	const service = new GlobalEventService(config as never, { publish } as never);
+	const service = new GlobalEventPublishService(config as never, { publish } as never);
 	const stats = { cpu: 0.25, mem: { used: 123 } };
 	service.publishStatisticsStream(channel, stats);
 	expect(publish).toHaveBeenCalledOnce();

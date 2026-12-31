@@ -11,7 +11,7 @@ import { Brackets } from 'typeorm';
 import { QueryService } from '@features/notes/backend/services/QueryService.js';
 import { NoteEntityService } from '@features/notes/backend/serializers/NoteEntityService.js';
 import { IdService } from '@features/runtime/backend/services/IdService.js';
-import { GlobalEventService } from '@features/runtime/backend/services/GlobalEventService.js';
+import { GlobalEventPublishService } from '@features/runtime/backend/services/GlobalEventPublishService.js';
 import { trackPromise } from '@features/runtime/backend/async/promise-tracker.js';
 import { ChannelMutingService } from '@features/channels/backend/services/ChannelMutingService.js';
 import { apiError } from '@features/api/backend/transport/orpc-error.js';
@@ -26,7 +26,7 @@ export interface AntennasNotesDependencies {
 	noteEntityService: NoteEntityService;
 	queryService: QueryService;
 	fanoutTimelineService: FanoutTimelineService;
-	globalEventService: GlobalEventService;
+	globalEventService: GlobalEventPublishService;
 	channelMutingService: ChannelMutingService;
 }
 export function createAntennasNotesProcedure<Actor extends MiLocalUser>(deps: AntennasNotesDependencies) {

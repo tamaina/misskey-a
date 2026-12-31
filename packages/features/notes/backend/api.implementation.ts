@@ -16,7 +16,7 @@ import { IdService } from '@features/runtime/backend/services/IdService.js';
 import { QueueService } from '@features/runtime/backend/services/QueueService.js';
 import { PollService } from './services/PollService.js';
 import { ApRendererService } from '@features/federation/backend/services/ApRendererService.js';
-import { GlobalEventService } from '@features/runtime/backend/services/GlobalEventService.js';
+import { GlobalEventPublishService } from '@features/runtime/backend/services/GlobalEventPublishService.js';
 import { UserBlockingService } from '@features/relationships/backend/services/UserBlockingService.js';
 import { NoteReactionEntityService } from './serializers/NoteReactionEntityService.js';
 import { HttpRequestService } from '@features/runtime/backend/services/HttpRequestService.js';
@@ -86,7 +86,7 @@ export interface NotesDependencies extends NotesCommandDependencies, DeleteNoteD
 	queueService: Pick<QueueService, 'deliver'>;
 	pollService: Pick<PollService, 'deliverQuestionUpdate'>;
 	apRendererService: Pick<ApRendererService, 'addContext' | 'renderVote'>;
-	globalEventService: Pick<GlobalEventService, 'publishNoteStream'>;
+	globalEventService: Pick<GlobalEventPublishService, 'publishNoteStream'>;
 	userBlockingService: Pick<UserBlockingService, 'checkBlocked'>;
 	noteReactionsRepository: NoteReactionsRepository;
 	noteReactionEntityService: Pick<NoteReactionEntityService, 'packMany' | 'packManyWithNote'>;
@@ -171,7 +171,7 @@ export class NotesApiProvider {
 			queueService: this.moduleRef.get(QueueService, { strict: false }),
 			pollService: this.moduleRef.get(PollService, { strict: false }),
 			apRendererService: this.moduleRef.get(ApRendererService, { strict: false }),
-			globalEventService: this.moduleRef.get(GlobalEventService, { strict: false }),
+			globalEventService: this.moduleRef.get(GlobalEventPublishService, { strict: false }),
 			userBlockingService: this.moduleRef.get(UserBlockingService, { strict: false }),
 			noteReactionsRepository: this.moduleRef.get<NoteReactionsRepository>(DI.noteReactionsRepository, { strict: false }),
 			noteReactionEntityService: this.moduleRef.get(NoteReactionEntityService, { strict: false }),

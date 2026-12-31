@@ -8,7 +8,6 @@ import { awaitAll } from '@features/runtime/backend/async/await-all.js';
 import type { Packed } from '@features/index/backend/packed.schema.js';
 import type { MiUser } from '@features/users/backend/models/User.js';
 import type { MiRegistrationTicket } from '../models/RegistrationTicket.js';
-import { bindThis } from '@features/runtime/backend/decorators.js';
 import type { IdService } from '@features/runtime/backend/services/IdService.js';
 import type { UserEntityService } from '@features/users/backend/serializers/UserEntityService.js';
 
@@ -21,7 +20,6 @@ export class InviteCodeEntityService {
 	) {
 	}
 
-	@bindThis
 	public async pack(
 		src: MiRegistrationTicket['id'] | MiRegistrationTicket,
 		me?: { id: MiUser['id'] } | null | undefined,
@@ -52,7 +50,6 @@ export class InviteCodeEntityService {
 		});
 	}
 
-	@bindThis
 	public async packMany(
 		tickets: MiRegistrationTicket[],
 		me: { id: MiUser['id'] },

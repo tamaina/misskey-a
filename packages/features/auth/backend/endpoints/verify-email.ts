@@ -5,7 +5,7 @@
 import { createApiProcedure } from '@features/api/backend/transport/api-procedure.js';
 import type { UserProfilesRepository } from '@features/persistence/backend/repositories/models.js';
 import { UserEntityService } from '@features/users/backend/serializers/UserEntityService.js';
-import { GlobalEventService } from '@features/runtime/backend/services/GlobalEventService.js';
+import { GlobalEventPublishService } from '@features/runtime/backend/services/GlobalEventPublishService.js';
 import { apiError } from '@features/api/backend/transport/orpc-error.js';
 
 import { VerifyEmailContract } from '../api.definition.js';
@@ -26,7 +26,7 @@ export const meta = {
 export interface VerifyEmailDependencies {
 	userProfilesRepository: UserProfilesRepository;
 	userEntityService: Pick<UserEntityService, 'packSelf'>;
-	globalEventService: Pick<GlobalEventService, 'publishMainStream'>;
+	globalEventService: Pick<GlobalEventPublishService, 'publishMainStream'>;
 }
 export function createVerifyEmailProcedure(deps: VerifyEmailDependencies) {
 	return createApiProcedure<MiLocalUser>()(VerifyEmailContract).handler(async ({ input, context }) => {

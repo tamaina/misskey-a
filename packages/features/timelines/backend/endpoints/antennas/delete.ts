@@ -6,14 +6,14 @@
 import { createApiProcedure } from '@features/api/backend/transport/api-procedure.js';
 import { requirePrincipal } from '@features/api/backend/transport/middleware.js';
 import { antennasDeleteContract, antennasDeleteErrors } from './delete.contract.js';
-import { GlobalEventService } from '@features/runtime/backend/services/GlobalEventService.js';
+import { GlobalEventPublishService } from '@features/runtime/backend/services/GlobalEventPublishService.js';
 import { apiError } from '@features/api/backend/transport/orpc-error.js';
 import type { AntennasRepository } from '@features/persistence/backend/repositories/models.js';
 import type { MiLocalUser } from '@features/users/backend/models/User.js';
 
 export interface AntennasDeleteDependencies {
 	antennasRepository: AntennasRepository;
-	globalEventService: GlobalEventService;
+	globalEventService: GlobalEventPublishService;
 }
 export function createAntennasDeleteProcedure<Actor extends MiLocalUser>(deps: AntennasDeleteDependencies) {
 	return createApiProcedure<Actor>()(antennasDeleteContract).use(requirePrincipal<Actor>())

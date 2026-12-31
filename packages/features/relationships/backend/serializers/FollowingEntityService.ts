@@ -11,7 +11,6 @@ import { nativeUserDetailedSchema, type NativeUserDetailed } from '@features/use
 import type { } from '../models/Blocking.js';
 import type { MiUser } from '@features/users/backend/models/User.js';
 import type { MiFollowing } from '../models/Following.js';
-import { bindThis } from '@features/runtime/backend/decorators.js';
 import type { IdService } from '@features/runtime/backend/services/IdService.js';
 import type { UserEntityService } from '@features/users/backend/serializers/UserEntityService.js';
 
@@ -55,27 +54,22 @@ export class FollowingEntityService {
 	) {
 	}
 
-	@bindThis
 	public isLocalFollower(following: MiFollowing): following is LocalFollowerFollowing {
 		return following.followerHost == null;
 	}
 
-	@bindThis
 	public isRemoteFollower(following: MiFollowing): following is RemoteFollowerFollowing {
 		return following.followerHost != null;
 	}
 
-	@bindThis
 	public isLocalFollowee(following: MiFollowing): following is LocalFolloweeFollowing {
 		return following.followeeHost == null;
 	}
 
-	@bindThis
 	public isRemoteFollowee(following: MiFollowing): following is RemoteFolloweeFollowing {
 		return following.followeeHost != null;
 	}
 
-	@bindThis
 	public async pack(
 		src: MiFollowing['id'] | MiFollowing,
 		me?: { id: MiUser['id'] } | null | undefined,
@@ -106,7 +100,6 @@ export class FollowingEntityService {
 		});
 	}
 
-	@bindThis
 	public async packMany(
 		followings: MiFollowing[],
 		me?: { id: MiUser['id'] } | null | undefined,

@@ -75,7 +75,7 @@ describe('HTML descriptions as plain text', () => {
 		);
 		const server = Fastify();
 		try {
-			server.register(service.createServer);
+			server.register(service.createServer.bind(service));
 			const response = await server.inject({ method: 'GET', url: '/' });
 			expect(response.statusCode, JSON.stringify(clientLoggerService.logger.error.mock.calls)).toBe(200);
 			const document = parseUntrustedHtml(response.body);

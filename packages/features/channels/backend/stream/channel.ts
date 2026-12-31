@@ -7,7 +7,6 @@ import { Inject, Injectable, Scope } from '@nestjs/common';
 import type { Packed } from '@features/index/backend/packed.schema.js';
 import { NoteEntityService } from '@features/notes/backend/serializers/NoteEntityService.js';
 import { NoteStreamingHidingService } from '@features/api/backend/transport/stream/NoteStreamingHidingService.js';
-import { bindThis } from '@features/runtime/backend/decorators.js';
 import { isRenotePacked, isQuotePacked } from '@features/notes/backend/utility/is-renote.js';
 import { isInstanceMuted } from '@features/relationships/backend/utility/is-instance-muted.js';
 import { isUserRelated } from '@features/relationships/backend/utility/is-user-related.js';
@@ -33,7 +32,6 @@ export class ChannelChannel extends Channel {
 		//this.onNote = this.onNote.bind(this);
 	}
 
-	@bindThis
 	public async init(params: JsonObject) {
 		if (typeof params.channelId !== 'string') return;
 		this.channelId = params.channelId;
@@ -42,8 +40,7 @@ export class ChannelChannel extends Channel {
 		this.subscriber.on('notesStream', this.onNote);
 	}
 
-	@bindThis
-	private async onNote(note: Packed<'Note'>) {
+	private readonly onNote = async (note: Packed<'Note'>) => {
 		if (note.channelId !== this.channelId) return;
 
 		if (note.user.requireSigninToViewContents && this.user == null) return;
@@ -59,7 +56,7 @@ export class ChannelChannel extends Channel {
 		note = filtered;
 
 		this.send('note', await this.noteEntityService.withMyRenoteReaction(note, this.user?.id ?? null));
-	}
+	};
 
 	/*
 	 * ミュートとブロックされてるを処理する
@@ -90,7 +87,6 @@ export class ChannelChannel extends Channel {
 		return false;
 	}
 
-	@bindThis
 	public dispose() {
 		// Unsubscribe events
 		this.subscriber.off('notesStream', this.onNote);

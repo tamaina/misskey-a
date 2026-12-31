@@ -8,7 +8,6 @@ import type { AccessTokensRepository, AppsRepository } from '@features/persisten
 import type { Packed } from '@features/index/backend/packed.schema.js';
 import type { MiApp } from '../models/App.js';
 import type { MiUser } from '@features/users/backend/models/User.js';
-import { bindThis } from '@features/runtime/backend/decorators.js';
 
 export class AppEntityService {
 	constructor(
@@ -18,7 +17,6 @@ export class AppEntityService {
 	) {
 	}
 
-	@bindThis
 	public async pack(
 		src: MiApp['id'] | MiApp,
 		me?: { id: MiUser['id'] } | null | undefined,

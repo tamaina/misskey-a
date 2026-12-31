@@ -46,7 +46,7 @@ import { SystemWebhookEntityService } from './serializers/SystemWebhookEntitySer
 import { WebhookTestService } from './services/WebhookTestService.js';
 import { HttpRequestService } from '@features/runtime/backend/services/HttpRequestService.js';
 import { IdService } from '@features/runtime/backend/services/IdService.js';
-import { GlobalEventService } from '@features/runtime/backend/services/GlobalEventService.js';
+import { GlobalEventPublishService } from '@features/runtime/backend/services/GlobalEventPublishService.js';
 import { RoleService } from '@features/roles/backend/services/RoleService.js';
 
 export interface IntegrationsRouterDependencies {
@@ -103,12 +103,12 @@ export class IntegrationsApiProvider {
 			'adminSystemWebhookUpdate': { systemWebhookService: this.moduleRef.get<AdminSystemWebhookUpdateDependencies['systemWebhookService']>(SystemWebhookService, { strict: false }), systemWebhookEntityService: this.moduleRef.get<AdminSystemWebhookUpdateDependencies['systemWebhookEntityService']>(SystemWebhookEntityService, { strict: false }) },
 			'fetchExternalResources': { httpRequestService: this.moduleRef.get<FetchExternalResourcesDependencies['httpRequestService']>(HttpRequestService, { strict: false }) },
 			'fetchRss': { httpRequestService: this.moduleRef.get<FetchRssDependencies['httpRequestService']>(HttpRequestService, { strict: false }) },
-			'iWebhooksCreate': { webhooksRepository: this.moduleRef.get<IWebhooksCreateDependencies['webhooksRepository']>(DI.webhooksRepository, { strict: false }), idService: this.moduleRef.get<IWebhooksCreateDependencies['idService']>(IdService, { strict: false }), globalEventService: this.moduleRef.get<IWebhooksCreateDependencies['globalEventService']>(GlobalEventService, { strict: false }), roleService: this.moduleRef.get<IWebhooksCreateDependencies['roleService']>(RoleService, { strict: false }) },
-			'iWebhooksDelete': { webhooksRepository: this.moduleRef.get<IWebhooksDeleteDependencies['webhooksRepository']>(DI.webhooksRepository, { strict: false }), globalEventService: this.moduleRef.get<IWebhooksDeleteDependencies['globalEventService']>(GlobalEventService, { strict: false }) },
+			'iWebhooksCreate': { webhooksRepository: this.moduleRef.get<IWebhooksCreateDependencies['webhooksRepository']>(DI.webhooksRepository, { strict: false }), idService: this.moduleRef.get<IWebhooksCreateDependencies['idService']>(IdService, { strict: false }), globalEventService: this.moduleRef.get<IWebhooksCreateDependencies['globalEventService']>(GlobalEventPublishService, { strict: false }), roleService: this.moduleRef.get<IWebhooksCreateDependencies['roleService']>(RoleService, { strict: false }) },
+			'iWebhooksDelete': { webhooksRepository: this.moduleRef.get<IWebhooksDeleteDependencies['webhooksRepository']>(DI.webhooksRepository, { strict: false }), globalEventService: this.moduleRef.get<IWebhooksDeleteDependencies['globalEventService']>(GlobalEventPublishService, { strict: false }) },
 			'iWebhooksList': { webhooksRepository: this.moduleRef.get<IWebhooksListDependencies['webhooksRepository']>(DI.webhooksRepository, { strict: false }) },
 			'iWebhooksShow': { webhooksRepository: this.moduleRef.get<IWebhooksShowDependencies['webhooksRepository']>(DI.webhooksRepository, { strict: false }) },
 			'iWebhooksTest': { webhookTestService: this.moduleRef.get<IWebhooksTestDependencies['webhookTestService']>(WebhookTestService, { strict: false }) },
-			'iWebhooksUpdate': { webhooksRepository: this.moduleRef.get<IWebhooksUpdateDependencies['webhooksRepository']>(DI.webhooksRepository, { strict: false }), globalEventService: this.moduleRef.get<IWebhooksUpdateDependencies['globalEventService']>(GlobalEventService, { strict: false }) },
+			'iWebhooksUpdate': { webhooksRepository: this.moduleRef.get<IWebhooksUpdateDependencies['webhooksRepository']>(DI.webhooksRepository, { strict: false }), globalEventService: this.moduleRef.get<IWebhooksUpdateDependencies['globalEventService']>(GlobalEventPublishService, { strict: false }) },
 		});
 		return this.router;
 	}

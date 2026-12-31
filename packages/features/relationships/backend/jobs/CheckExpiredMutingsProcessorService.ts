@@ -7,7 +7,6 @@ import { Inject, Injectable } from '@nestjs/common';
 import { DI } from '@/di-symbols.js';
 import type { MutingsRepository } from '@features/persistence/backend/repositories/models.js';
 import type { Logger } from '@features/runtime/backend/logging/logger.js';
-import { bindThis } from '@features/runtime/backend/decorators.js';
 import { UserMutingService } from '@features/relationships/backend/services/UserMutingService.js';
 import { ChannelMutingService } from '@features/channels/backend/services/ChannelMutingService.js';
 import { QueueLoggerService } from '@features/runtime/backend/queue/QueueLoggerService.js';
@@ -27,7 +26,6 @@ export class CheckExpiredMutingsProcessorService {
 		this.logger = this.queueLoggerService.logger.createSubLogger('check-expired-mutings');
 	}
 
-	@bindThis
 	public async process(): Promise<void> {
 		this.logger.info('Checking expired mutings...');
 

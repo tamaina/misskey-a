@@ -10,14 +10,13 @@ import { ModuleRef } from '@nestjs/core';
 import type { UserListMembershipsRepository } from '@features/persistence/backend/repositories/models.js';
 import type { MiUser } from '@features/users/backend/models/User.js';
 import { IdService } from '@features/runtime/backend/services/IdService.js';
-import type { GlobalEvents } from '@features/runtime/backend/services/GlobalEventService.js';
-import { GlobalEventService } from '@features/runtime/backend/services/GlobalEventService.js';
+import type { GlobalEvents } from '@features/runtime/backend/services/GlobalEventPublishService.js';
+import { GlobalEventPublishService } from '@features/runtime/backend/services/GlobalEventPublishService.js';
 import type { MiUserList } from '@features/relationships/backend/models/UserList.js';
 import type { MiUserListMembership } from '@features/relationships/backend/models/UserListMembership.js';
-import { GlobalEventSubscriber, type InternalEvent } from '@features/runtime/backend/services/GlobalEventSubscriber.js';
+import { GlobalEventSubscribeService, type InternalEvent } from '@features/runtime/backend/services/GlobalEventSubscribeService.js';
 import { DI } from '@/di-symbols.js';
 import { UserEntityService } from '@features/users/backend/serializers/UserEntityService.js';
-import { bindThis } from '@features/runtime/backend/decorators.js';
 import { QueueService } from '@features/runtime/backend/services/QueueService.js';
 import { RedisKVCache } from '@features/runtime/backend/cache/cache.js';
 import { RoleService } from '@features/roles/backend/services/RoleService.js';
@@ -42,10 +41,10 @@ export class UserListService implements OnApplicationShutdown, OnModuleInit {
 
 		private userEntityService: UserEntityService,
 		private idService: IdService,
-		private globalEventService: GlobalEventService,
+		private globalEventService: GlobalEventPublishService,
 		private queueService: QueueService,
 		private systemAccountService: SystemAccountService,
-		globalEventSubscriber: GlobalEventSubscriber,
+		globalEventSubscriber: GlobalEventSubscribeService,
 	) {
 		this.membersCache = new RedisKVCache<Set<string>>(this.redisClient, 'userListMembers', {
 			lifetime: 1000 * 60 * 30, // 30m
@@ -58,14 +57,13 @@ export class UserListService implements OnApplicationShutdown, OnModuleInit {
 			fromRedisConverter: (value) => new Set(JSON.parse(value)),
 		});
 
-		this.unsubscribe = globalEventSubscriber.subscribeInternal(this.onInternalEvent);
+		this.unsubscribe = globalEventSubscriber.subscribeInternal(event => this.onInternalEvent(event));
 	}
 
 	async onModuleInit() {
 		this.roleService = this.moduleRef.get(RoleService.name);
 	}
 
-	@bindThis
 	private async onInternalEvent({ type, body }: InternalEvent): Promise<void> {
 		switch (type) {
 			case 'userListMemberAdded':
@@ -78,7 +76,6 @@ export class UserListService implements OnApplicationShutdown, OnModuleInit {
 		}
 	}
 
-	@bindThis
 	public async addMember(target: MiUser, list: MiUserList, me: MiUser, options: { withReplies?: boolean } = {}) {
 		const currentCount = await this.userListMembershipsRepository.countBy({
 			userListId: list.id,
@@ -106,7 +103,6 @@ export class UserListService implements OnApplicationShutdown, OnModuleInit {
 		}
 	}
 
-	@bindThis
 	public async removeMember(target: MiUser, list: MiUserList) {
 		await this.userListMembershipsRepository.delete({
 			userId: target.id,
@@ -118,7 +114,6 @@ export class UserListService implements OnApplicationShutdown, OnModuleInit {
 		this.globalEventService.publishUserListStream(list.id, 'userRemoved', await this.userEntityService.pack(target));
 	}
 
-	@bindThis
 	public async updateMembership(target: MiUser, list: MiUserList, options: { withReplies?: boolean }) {
 		const membership = await this.userListMembershipsRepository.findOneBy({
 			userId: target.id,
@@ -138,13 +133,11 @@ export class UserListService implements OnApplicationShutdown, OnModuleInit {
 		this.globalEventService.publishUserListStream(list.id, 'internalMembershipUpdated', { userId: target.id });
 	}
 
-	@bindThis
 	public notifyListDeleted(listId: MiUserList['id']) {
 		void this.membersCache.delete(listId);
 		this.globalEventService.publishUserListStream(listId, 'internalListDeleted');
 	}
 
-	@bindThis
 	public async removeMemberFromAllLists(listOwner: { id: MiUser['id'] }, target: MiUser, options: { notifyClients?: boolean } = {}) {
 		const removed = await this.userListMembershipsRepository.createQueryBuilder()
 			.delete()
@@ -176,7 +169,6 @@ export class UserListService implements OnApplicationShutdown, OnModuleInit {
 	 * - src はリストから外さない
 	 * - リストのメンバー数の上限は確認しない
 	 */
-	@bindThis
 	public async copyMemberships(src: { id: MiUser['id'] }, dst: MiUser) {
 		// Return if there is no list to be updated.
 		const oldMemberships = await this.userListMembershipsRepository.find({
@@ -245,13 +237,11 @@ export class UserListService implements OnApplicationShutdown, OnModuleInit {
 		}
 	}
 
-	@bindThis
 	public dispose(): void {
 		this.unsubscribe();
 		this.membersCache.dispose();
 	}
 
-	@bindThis
 	public onApplicationShutdown(signal?: string | undefined): void {
 		this.dispose();
 	}

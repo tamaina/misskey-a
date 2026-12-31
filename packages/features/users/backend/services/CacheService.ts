@@ -10,9 +10,8 @@ import { MemoryKVCache, RedisKVCache } from '@features/runtime/backend/cache/cac
 import type { MiLocalUser, MiUser } from '@features/users/backend/models/User.js';
 import { DI } from '@/di-symbols.js';
 import { UserEntityService } from '@features/users/backend/serializers/UserEntityService.js';
-import { bindThis } from '@features/runtime/backend/decorators.js';
-import type { GlobalEvents } from '@features/runtime/backend/services/GlobalEventService.js';
-import { GlobalEventSubscriber, type InternalEvent } from '@features/runtime/backend/services/GlobalEventSubscriber.js';
+import type { GlobalEvents } from '@features/runtime/backend/services/GlobalEventPublishService.js';
+import { GlobalEventSubscribeService, type InternalEvent } from '@features/runtime/backend/services/GlobalEventSubscribeService.js';
 import type { OnApplicationShutdown } from '@nestjs/common';
 
 @Injectable()
@@ -52,7 +51,7 @@ export class CacheService implements OnApplicationShutdown {
 		private followingsRepository: FollowingsRepository,
 
 		private userEntityService: UserEntityService,
-		globalEventSubscriber: GlobalEventSubscriber,
+		globalEventSubscriber: GlobalEventSubscribeService,
 	) {
 		this.userByIdCache = new MemoryKVCache<MiUser>(1000 * 60 * 5); // 5m
 		this.localUserByNativeTokenCache = new MemoryKVCache<MiLocalUser | null>(1000 * 60 * 5); // 5m
@@ -130,10 +129,9 @@ export class CacheService implements OnApplicationShutdown {
 
 		// NOTE: チャンネルのフォロー状況キャッシュはChannelFollowingServiceで行っている
 
-		this.unsubscribe = globalEventSubscriber.subscribeInternal(this.onInternalEvent);
+		this.unsubscribe = globalEventSubscriber.subscribeInternal(event => this.onInternalEvent(event));
 	}
 
-	@bindThis
 	private async onInternalEvent({ type, body }: InternalEvent): Promise<void> {
 		switch (type) {
 			case 'userChangeSuspendedState':
@@ -184,12 +182,10 @@ export class CacheService implements OnApplicationShutdown {
 		}
 	}
 
-	@bindThis
 	public findUserById(userId: MiUser['id']) {
 		return this.userByIdCache.fetch(userId, () => this.usersRepository.findOneByOrFail({ id: userId }));
 	}
 
-	@bindThis
 	public dispose(): void {
 		this.unsubscribe();
 		this.userByIdCache.dispose();
@@ -204,7 +200,6 @@ export class CacheService implements OnApplicationShutdown {
 		this.userFollowingsCache.dispose();
 	}
 
-	@bindThis
 	public onApplicationShutdown(signal?: string | undefined): void {
 		this.dispose();
 	}

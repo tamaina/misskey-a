@@ -8,8 +8,7 @@ import { DI } from '@/di-symbols.js';
 import type { AntennasRepository } from '@features/persistence/backend/repositories/models.js';
 import { NoteEntityService } from '@features/notes/backend/serializers/NoteEntityService.js';
 import { NoteStreamingHidingService } from '@features/api/backend/transport/stream/NoteStreamingHidingService.js';
-import { bindThis } from '@features/runtime/backend/decorators.js';
-import type { GlobalEvents } from '@features/runtime/backend/services/GlobalEventService.js';
+import type { GlobalEvents } from '@features/runtime/backend/services/GlobalEventPublishService.js';
 import type { JsonObject } from '@features/runtime/backend/formatting/json-value.js';
 import type { Packed } from '@features/index/backend/packed.schema.js';
 import Channel, { type ChannelRequest } from '@features/api/backend/transport/stream/channel.js';
@@ -37,7 +36,6 @@ export class AntennaChannel extends Channel {
 		//this.onEvent = this.onEvent.bind(this);
 	}
 
-	@bindThis
 	public async init(params: JsonObject): Promise<boolean> {
 		if (typeof params.antennaId !== 'string') return false;
 		if (!this.user) return false;
@@ -59,8 +57,7 @@ export class AntennaChannel extends Channel {
 		return true;
 	}
 
-	@bindThis
-	private async onEvent(data: GlobalEvents['antenna']['payload']) {
+	private readonly onEvent = async (data: GlobalEvents['antenna']['payload']) => {
 		if (data.type === 'note') {
 			// The note arrives pre-packed for no viewer (like other timelines); per-subscriber checks follow.
 			const note = await this.filterNote(data.body);
@@ -69,7 +66,7 @@ export class AntennaChannel extends Channel {
 		} else {
 			this.send(data.type, data.body);
 		}
-	}
+	};
 
 	/** Delivery-time path for reference-only queued antenna events: fresh pack for this subscriber, then the same checks. */
 	public async packNote(noteId: string) {
@@ -88,7 +85,6 @@ export class AntennaChannel extends Channel {
 		return await this.noteEntityService.withMyRenoteReaction(withPollVotes, this.user?.id ?? null);
 	}
 
-	@bindThis
 	public dispose() {
 		// Unsubscribe events
 		this.subscriber.off(`antennaStream:${this.antennaId}`, this.onEvent);

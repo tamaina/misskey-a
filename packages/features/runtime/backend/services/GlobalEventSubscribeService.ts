@@ -5,11 +5,10 @@
 
 import { Inject, Injectable, type OnApplicationShutdown } from '@nestjs/common';
 import type { Config } from '@/config.js';
-import { bindThis } from '@features/runtime/backend/decorators.js';
 import { DI } from '@/di-symbols.js';
 import Logger from '@features/runtime/backend/logging/logger.js';
 import type { DeepReadonly } from '@features/runtime/backend/types.js';
-import type { GlobalEvents } from './GlobalEventService.js';
+import type { GlobalEvents } from './GlobalEventPublishService.js';
 import type { Redis } from 'ioredis';
 
 export type GlobalEvent = {
@@ -41,7 +40,7 @@ function parseJson(data: Buffer, start = 0): unknown {
 
 /** Redis の購読接続ごとに一度だけ解析する。受信したオブジェクトは各購読者で共有するため変更しないこと。 */
 @Injectable()
-export class GlobalEventSubscriber implements OnApplicationShutdown {
+export class GlobalEventSubscribeService implements OnApplicationShutdown {
 	private readonly internalChannel: Buffer;
 	private readonly streamingChannel: Buffer;
 	private readonly internalListeners = new Set<Listener<InternalEvent>>();
@@ -86,8 +85,7 @@ export class GlobalEventSubscriber implements OnApplicationShutdown {
 		};
 	}
 
-	@bindThis
-	private onMessage(channel: Buffer, data: Buffer): void {
+	private readonly onMessage = (channel: Buffer, data: Buffer): void => {
 		if (channel.equals(this.internalChannel)) {
 			if (this.internalListeners.size === 0 && this.streamListeners.size === 0) return;
 			const event = parseJson(data) as GlobalEvent | undefined;
@@ -97,7 +95,7 @@ export class GlobalEventSubscriber implements OnApplicationShutdown {
 		} else if (channel.equals(this.streamingChannel) && this.streamListeners.size > 0) {
 			this.dispatchStream(data);
 		}
-	}
+	};
 
 	private dispatchStream(data: Buffer): void {
 		const end = data.indexOf(0x0a); // LF
@@ -136,8 +134,7 @@ export class GlobalEventSubscriber implements OnApplicationShutdown {
 		}
 	}
 
-	@bindThis
-	private onError(error: unknown): void {
+	private onError(this: void, error: unknown): void {
 		logger.error({ message: 'Failed to handle a global event', error });
 	}
 

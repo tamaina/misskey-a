@@ -11,14 +11,14 @@ import type { WebhooksRepository } from '@features/persistence/backend/repositor
 import type { QueueService } from '@features/runtime/backend/services/QueueService.js';
 import type { IdService } from '@features/runtime/backend/services/IdService.js';
 import type { MiWebhook } from '@features/integrations/backend/models/Webhook.js';
-import type { GlobalEvent, GlobalEventSubscriber } from '@features/runtime/backend/services/GlobalEventSubscriber.js';
+import type { GlobalEvent, GlobalEventSubscribeService } from '@features/runtime/backend/services/GlobalEventSubscribeService.js';
 vi.mock('@features/runtime/backend/services/QueueService.js', () => ({ QueueService: class {} }));
 const event = { channel: 'antennaStream:antenna', message: { type: 'note', body: { id: 'note', text: 'PRIVATE_SYNTHETIC' } }, occurrenceId: 'occurrence', createdAt: Date.now() } as unknown as GlobalEvent;
 it('attaches once, ignores other channels, drains pending shutdown and suppresses late enqueue', async () => {
 	const listeners = new Set<(event: GlobalEvent) => void>();
 	const subscriber = {
 		subscribe: async (listener: (event: GlobalEvent) => void) => { listeners.add(listener); return () => { listeners.delete(listener); }; },
-	} as unknown as GlobalEventSubscriber;
+	} as unknown as GlobalEventSubscribeService;
 	const emit = (value: GlobalEvent) => { for (const listener of listeners) listener(value); };
 	const rows = mockDeep<WebhooksRepository>(); const queue = mockDeep<QueueService>(); const ids = mockDeep<IdService>();
 	ids.parse.mockReturnValue({ date: new Date(1000) });

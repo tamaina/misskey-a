@@ -9,7 +9,6 @@ import { localeEntryManifestFile, parseLocaleEntryManifest } from '../../shared/
 import { languages } from 'i18n/const';
 import { Injectable, Inject } from '@nestjs/common';
 import { DI } from '@/di-symbols.js';
-import { bindThis } from '@features/runtime/backend/decorators.js';
 import { htmlSafeJsonStringify } from '@features/markup/backend/utility/json-stringify-html-safe.js';
 import { MetaEntityService } from '@features/instance/backend/serializers/MetaEntityService.js';
 import type { FastifyReply } from 'fastify';
@@ -45,7 +44,6 @@ export class HtmlTemplateService {
 
 	// 初期ロードで読み込むべきファイルのパスを収集する。
 	// See https://ja.vite.dev/guide/backend-integration
-	@bindThis
 	private collectViteAssetFiles(manifest: Manifest, entrySource: 'src/_boot_.ts' | 'src/boot.ts'): ViteFiles {
 		// The explicit i18n build input is also an entry; manifest order does not identify the application.
 		const entryFile = manifest[entrySource];
@@ -107,7 +105,6 @@ export class HtmlTemplateService {
 		}
 	}
 
-	@bindThis
 	private async prepareFrontendAssets() {
 		const [
 			bootJs,
@@ -161,7 +158,6 @@ export class HtmlTemplateService {
 		}
 	}
 
-	@bindThis
 	public async getCommonData(): Promise<CommonData> {
 		await (this.frontendAssetsReady ??= this.prepareFrontendAssets().catch(error => {
 			this.frontendAssetsReady = undefined;

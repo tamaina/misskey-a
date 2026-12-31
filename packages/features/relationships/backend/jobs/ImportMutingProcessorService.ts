@@ -13,7 +13,6 @@ import { RemoteUserResolveService } from '@features/federation/backend/services/
 import { DownloadService } from '@features/runtime/backend/services/DownloadService.js';
 import { UserMutingService } from '../services/UserMutingService.js';
 import { UtilityService } from '@features/federation/backend/services/UtilityService.js';
-import { bindThis } from '@features/runtime/backend/decorators.js';
 import { QueueLoggerService } from '@features/runtime/backend/queue/QueueLoggerService.js';
 import type * as Bull from 'bullmq';
 import type { DbUserImportJobData } from '@features/runtime/backend/queue/types.js';
@@ -38,7 +37,6 @@ export class ImportMutingProcessorService {
 		this.logger = this.queueLoggerService.logger.createSubLogger('import-muting');
 	}
 
-	@bindThis
 	public async process(job: Bull.Job<DbUserImportJobData>): Promise<void> {
 		this.logger.info(`Importing muting of ${job.data.user.id} ...`);
 

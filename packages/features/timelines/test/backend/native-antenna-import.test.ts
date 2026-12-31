@@ -9,7 +9,7 @@ import type * as Bull from 'bullmq';
 import { ImportAntennasProcessorService } from '../../backend/jobs/ImportAntennasProcessorService.js';
 import type { AntennasRepository, MiAntenna } from '@features/persistence/backend/repositories/models.js';
 import type { IdService } from '@features/runtime/backend/services/IdService.js';
-import type { GlobalEventService } from '@features/runtime/backend/services/GlobalEventService.js';
+import type { GlobalEventPublishService } from '@features/runtime/backend/services/GlobalEventPublishService.js';
 import type { QueueLoggerService } from '@features/runtime/backend/queue/QueueLoggerService.js';
 import type { Logger } from '@features/runtime/backend/logging/logger.js';
 import type { DBAntennaImportJobData } from '@features/runtime/backend/queue/types.js';
@@ -21,7 +21,7 @@ test('queued antenna JSON is validated per item and later valid entries still im
 	logs.logger.createSubLogger.mockReturnValue(logger);
 	const ids = mockDeep<IdService>();
 	ids.gen.mockReturnValue('new1');
-	const events = mockDeep<GlobalEventService>();
+	const events = mockDeep<GlobalEventPublishService>();
 	antennas.insertOne.mockResolvedValue(mockDeep<MiAntenna>({ id: 'new1' }));
 	const processor = new ImportAntennasProcessorService(antennas, logs, ids, events);
 	const valid = { name: '😀'.repeat(100), src: 'all', userListAccts: null, keywords: [['word']], excludeKeywords: [], users: ['alice'], caseSensitive: false, withReplies: true, withFile: false };

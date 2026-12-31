@@ -11,7 +11,7 @@ import { assertLegacyMfaManagement } from '../../../mfa-policy.js';
 import { withLockedMfaProfile } from '../../../locked-mfa-profile.js';
 import { UserEntityService } from '@features/users/backend/serializers/UserEntityService.js';
 import type { UserProfilesRepository, UserSecurityKeysRepository } from '@features/persistence/backend/repositories/models.js';
-import { GlobalEventService } from '@features/runtime/backend/services/GlobalEventService.js';
+import { GlobalEventPublishService } from '@features/runtime/backend/services/GlobalEventPublishService.js';
 import { apiError } from '@features/api/backend/transport/orpc-error.js';
 
 import { I2faPasswordLessContract } from '../../../api.definition.js';
@@ -34,7 +34,7 @@ export interface I2faPasswordLessDependencies {
 	userProfilesRepository: UserProfilesRepository;
 	userSecurityKeysRepository: UserSecurityKeysRepository;
 	userEntityService: Pick<UserEntityService, 'packSelf'>;
-	globalEventService: Pick<GlobalEventService, 'publishMainStream'>;
+	globalEventService: Pick<GlobalEventPublishService, 'publishMainStream'>;
 }
 export function createI2faPasswordLessProcedure(deps: I2faPasswordLessDependencies) {
 	return createApiProcedure<MiLocalUser>()(I2faPasswordLessContract).use(requirePrincipal<MiLocalUser>()).use(legacyManagementOnly()).handler(async ({ input, context }) => {

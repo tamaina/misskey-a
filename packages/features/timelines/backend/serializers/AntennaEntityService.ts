@@ -3,7 +3,6 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 
-import { bindThis } from '@features/runtime/backend/decorators.js';
 import type { AntennasRepository } from '@features/persistence/backend/repositories/models.js';
 import type { PackedAntenna } from '../antenna.schema.js';
 import type { MiAntenna } from '../models/Antenna.js';
@@ -17,7 +16,6 @@ export class AntennaEntityService {
 	) {
 	}
 
-	@bindThis
 	public async pack(
 		src: MiAntenna['id'] | MiAntenna,
 	): Promise<PackedAntenna> {

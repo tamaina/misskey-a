@@ -6,7 +6,7 @@ import { ContextIdFactory } from '@nestjs/core';
 import { Connection } from '@features/api/backend/transport/stream/Connection.js';
 import type { ConnectionRequest, NativeStreamFrame } from '@features/api/backend/transport/stream/Connection.js';
 import type { AuthenticateService } from '@features/auth/backend/transport/AuthenticateService.js';
-import type { StreamEventEmitter } from '@features/runtime/backend/services/GlobalEventService.js';
+import type { StreamEventEmitter } from '@features/runtime/backend/services/GlobalEventPublishService.js';
 import type { ModuleRef } from '@nestjs/core';
 
 /** Internal MCP outbound experiment; not registered as an endpoint or durable subscription. */

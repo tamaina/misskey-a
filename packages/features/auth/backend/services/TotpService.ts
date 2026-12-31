@@ -7,7 +7,6 @@ import { createHash } from 'node:crypto';
 import * as OTPAuth from 'otpauth';
 import { IsNull, Raw } from 'typeorm';
 import type { MiUserProfile, UserProfilesRepository, UsersRepository } from '@features/persistence/backend/repositories/models.js';
-import { bindThis } from '@features/runtime/backend/decorators.js';
 import type * as Redis from 'ioredis';
 
 /** Invalid authentication input; infrastructure failures keep their original error. */
@@ -23,7 +22,6 @@ export class TotpService {
 	) {
 	}
 
-	@bindThis
 	public async twoFactorAuthenticate(profile: MiUserProfile, token: string): Promise<void> {
 		if (profile.twoFactorBackupSecret?.includes(token)) {
 			// The database owns consumption: parallel requests must not restore a

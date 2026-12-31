@@ -93,12 +93,12 @@ describe.skipIf(!enabled)('task-owned native PostgreSQL integration', () => {
 		try {
 			f.deps.serverSettings.enableFanoutTimeline = false;
 			f.deps.notesRepository.createQueryBuilder.mockImplementation((alias, runner) => repos.notesRepository.createQueryBuilder(alias, runner));
-			f.deps.queryService.makePaginationQuery.mockImplementation(query.makePaginationQuery);
-			f.deps.queryService.generateVisibilityQuery.mockImplementation(query.generateVisibilityQuery);
-			f.deps.queryService.generateBaseNoteFilteringQuery.mockImplementation(query.generateBaseNoteFilteringQuery);
-			f.deps.queryService.generateUgcVisibilityQueryForVisitor.mockImplementation(query.generateUgcVisibilityQueryForVisitor);
+			f.deps.queryService.makePaginationQuery.mockImplementation(query.makePaginationQuery.bind(query));
+			f.deps.queryService.generateVisibilityQuery.mockImplementation(query.generateVisibilityQuery.bind(query));
+			f.deps.queryService.generateBaseNoteFilteringQuery.mockImplementation(query.generateBaseNoteFilteringQuery.bind(query));
+			f.deps.queryService.generateUgcVisibilityQueryForVisitor.mockImplementation(query.generateUgcVisibilityQueryForVisitor.bind(query));
 			f.deps.channelMutingService.list.mockResolvedValue([]);
-			f.deps.noteEntityService.packMany.mockImplementation(noteModule.get(NoteEntityService).packMany);
+			f.deps.noteEntityService.packMany.mockImplementation(noteModule.get(NoteEntityService).packMany.bind(noteModule.get(NoteEntityService)));
 			const notes = [];
 			for (const user of [own, other]) for (const visibility of ['public', 'home', 'followers', 'specified'] as const) {
 				const note = await repos.notesRepository.save(new MiNote({ id: idService.gen(), userId: user.id, userHost: null, text: `SYNTHETIC_${user.username}_${visibility}`, visibility, visibleUserIds: [], mentions: [], fileIds: [], tags: [], emojis: [], reactionAndUserPairCache: [], reactions: {}, localOnly: false }));

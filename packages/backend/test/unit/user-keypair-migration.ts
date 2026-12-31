@@ -9,7 +9,7 @@ import { mock } from 'vitest-mock-extended';
 import { RedisKVCache } from '@features/runtime/backend/cache/cache.js';
 import { MiUserKeypair } from '@features/federation/backend/models/UserKeypair.js';
 import type { UserKeypairsRepository } from '@features/persistence/backend/repositories/models.js';
-import type { GlobalEventService } from '@features/runtime/backend/services/GlobalEventService.js';
+import type { GlobalEventPublishService } from '@features/runtime/backend/services/GlobalEventPublishService.js';
 import { UserKeypairService } from '@features/federation/backend/services/UserKeypairService.js';
 
 const { privateKey } = generateKeyPairSync('rsa', {
@@ -50,7 +50,7 @@ describe('legacy RSA key conversion', () => {
 		cache.fetch.mockResolvedValue(keypair);
 		const repository = mock<UserKeypairsRepository>();
 		repository.update.mockResolvedValue({ affected: 1, raw: [], generatedMaps: [] });
-		const events = mock<GlobalEventService>();
+		const events = mock<GlobalEventPublishService>();
 		let resolve!: () => void;
 		let reject!: (error: Error) => void;
 		cache.set.mockReturnValue(new Promise<void>((yes, no) => { resolve = yes; reject = no; }));

@@ -17,7 +17,6 @@ import { FileInfoService } from '@features/drive/backend/services/FileInfoServic
 import { ImageProcessingService } from '@features/drive/backend/services/ImageProcessingService.js';
 import { VideoProcessingService } from '@features/drive/backend/services/VideoProcessingService.js';
 import { LoggerService } from '@features/runtime/backend/services/LoggerService.js';
-import { bindThis } from '@features/runtime/backend/decorators.js';
 import { handleRequestRedirectToOmitSearch } from '@features/runtime/backend/http/fastify-hook-handlers.js';
 import { FileServerDriveHandler } from '@features/drive/backend/http/FileServerDriveHandler.js';
 import { FileServerFileResolver } from '@features/drive/backend/http/FileServerFileResolver.js';
@@ -71,7 +70,6 @@ export class FileServerService {
 		//this.createServer = this.createServer.bind(this);
 	}
 
-	@bindThis
 	public createServer(fastify: FastifyInstance, options: FastifyPluginOptions, done: (err?: Error) => void) {
 		fastify.addHook('onRequest', (request, reply, done) => {
 			reply.header('Content-Security-Policy', 'default-src \'none\'; img-src \'self\'; media-src \'self\'; style-src \'unsafe-inline\'');
@@ -111,7 +109,6 @@ export class FileServerService {
 		done();
 	}
 
-	@bindThis
 	private async errorHandler(request: FastifyRequest<{ Params?: { [x: string]: any }; Querystring?: { [x: string]: any }; }>, reply: FastifyReply, err?: any) {
 		this.logger.error(`${err}`);
 

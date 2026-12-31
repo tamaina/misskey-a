@@ -8,7 +8,6 @@ import type { Logger } from '@features/runtime/backend/logging/logger.js';
 import { NotesChart } from '../charts/notes.js';
 import { UsersChart } from '../charts/users.js';
 import { DriveChart } from '../charts/drive.js';
-import { bindThis } from '@features/runtime/backend/decorators.js';
 import { QueueLoggerService } from '@features/runtime/backend/queue/QueueLoggerService.js';
 import type * as Bull from 'bullmq';
 
@@ -25,7 +24,6 @@ export class ResyncChartsProcessorService {
 		this.logger = this.queueLoggerService.logger.createSubLogger('resync-charts');
 	}
 
-	@bindThis
 	public async process(): Promise<void> {
 		this.logger.info('Resync charts...');
 

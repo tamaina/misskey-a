@@ -8,7 +8,6 @@ import * as Bull from 'bullmq';
 import type { Config } from '@/config.js';
 import { DI } from '@/di-symbols.js';
 import type { Logger } from '@features/runtime/backend/logging/logger.js';
-import { bindThis } from '../decorators.js';
 import { TelemetryService } from '@features/statistics/backend/services/TelemetryService.js';
 import { CheckModeratorsActivityProcessorService } from '@features/moderation/backend/jobs/CheckModeratorsActivityProcessorService.js';
 import { runQueueJob } from './queue-job-runner.js';
@@ -598,7 +597,6 @@ export class QueueProcessorService implements OnApplicationShutdown {
 		//#endregion
 	}
 
-	@bindThis
 	public async waitUntilReady(): Promise<void> {
 		await Promise.all([
 			this.systemQueueWorker, this.dbQueueWorker, this.deliverQueueWorker,
@@ -608,7 +606,6 @@ export class QueueProcessorService implements OnApplicationShutdown {
 		].map(worker => worker.waitUntilReady()));
 	}
 
-	@bindThis
 	public async start(): Promise<void> {
 		await reconcileStreamJobs(this.mcpStreamDeliverQueue);
 		if (!this.streamMaintenanceTimer) {
@@ -636,7 +633,6 @@ export class QueueProcessorService implements OnApplicationShutdown {
 		]);
 	}
 
-	@bindThis
 	public async stop(): Promise<void> {
 		clearInterval(this.streamMaintenanceTimer);
 		this.streamMaintenanceTimer = undefined;
@@ -657,7 +653,6 @@ export class QueueProcessorService implements OnApplicationShutdown {
 		]);
 	}
 
-	@bindThis
 	public async onApplicationShutdown(signal?: string | undefined): Promise<void> {
 		await this.stop();
 	}

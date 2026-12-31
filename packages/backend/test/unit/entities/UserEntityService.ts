@@ -34,7 +34,7 @@ import { FederatedInstanceService } from '@features/federation/backend/services/
 import { IdService } from '@features/runtime/backend/services/IdService.js';
 import { ModerationLogService } from '@features/moderation/backend/services/ModerationLogService.js';
 import { UserSuspendService } from '@features/moderation/backend/services/UserSuspendService.js';
-import { GlobalEventService } from '@features/runtime/backend/services/GlobalEventService.js';
+import { GlobalEventPublishService } from '@features/runtime/backend/services/GlobalEventPublishService.js';
 import { HttpRequestService } from '@features/runtime/backend/services/HttpRequestService.js';
 import { DriveFileEntityService } from '@features/drive/backend/serializers/DriveFileEntityService.js';
 import { MetaService } from '@features/instance/backend/services/MetaService.js';
@@ -154,7 +154,7 @@ describe('UserEntityService', () => {
 				AvatarDecorationService,
 				UtilityService,
 				ModerationLogService,
-				GlobalEventService,
+				GlobalEventPublishService,
 				HttpRequestService,
 				DriveFileEntityService,
 				MetaService,

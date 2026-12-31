@@ -9,7 +9,7 @@ import { McpStreamSubscriptionService } from '../../backend/McpStreamSubscriptio
 import type { WebhooksRepository, MiWebhook } from '@features/persistence/backend/repositories/models.js';
 import type { McpStreamAccessService } from '../../backend/McpStreamAccessService.js';
 import type { QueueService } from '@features/runtime/backend/services/QueueService.js';
-import type { GlobalEvent, GlobalEventSubscriber } from '@features/runtime/backend/services/GlobalEventSubscriber.js';
+import type { GlobalEvent, GlobalEventSubscribeService } from '@features/runtime/backend/services/GlobalEventSubscribeService.js';
 vi.mock('@features/runtime/backend/services/QueueService.js', () => ({ QueueService: class {} }));
 
 const publicationPayload = (id = 'occurrence') => ({ occurrenceId: id, createdAt: Date.now(), channel: 'mainStream:owner', message: { type: 'signin', body: { id: 'signin', headers: { authorization: 'PRIVATE_SYNTHETIC' }, ip: 'PRIVATE_SYNTHETIC', success: true } } });
@@ -20,7 +20,7 @@ function fixture() {
 	const listeners = new Set<(event: GlobalEvent) => void>();
 	const subscriber = {
 		subscribe: vi.fn(async (listener: (event: GlobalEvent) => void) => { listeners.add(listener); return () => { listeners.delete(listener); }; }),
-	} as unknown as GlobalEventSubscriber;
+	} as unknown as GlobalEventSubscribeService;
 	const emit = (event: GlobalEvent) => { for (const listener of listeners) listener(event); };
 	const rows = mockDeep<WebhooksRepository>(); const access = mockDeep<McpStreamAccessService>(); const queue = mockDeep<QueueService>();
 	const row = { id: 'subscription', userId: 'owner', mode: 'mcp', active: true, mcpGeneration: 'generation', mcpStream: { channel: 'main', params: {} } } as MiWebhook;

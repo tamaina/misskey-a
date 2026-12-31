@@ -12,7 +12,6 @@ import * as Acct from '@features/federation/backend/utility/acct.js';
 import { RemoteUserResolveService } from '@features/federation/backend/services/RemoteUserResolveService.js';
 import { DownloadService } from '@features/runtime/backend/services/DownloadService.js';
 import { UtilityService } from '@features/federation/backend/services/UtilityService.js';
-import { bindThis } from '@features/runtime/backend/decorators.js';
 import { QueueService } from '@features/runtime/backend/services/QueueService.js';
 import { QueueLoggerService } from '@features/runtime/backend/queue/QueueLoggerService.js';
 import type * as Bull from 'bullmq';
@@ -38,7 +37,6 @@ export class ImportBlockingProcessorService {
 		this.logger = this.queueLoggerService.logger.createSubLogger('import-blocking');
 	}
 
-	@bindThis
 	public async process(job: Bull.Job<DbUserImportJobData>): Promise<void> {
 		this.logger.info(`Importing blocking of ${job.data.user.id} ...`);
 
@@ -61,7 +59,6 @@ export class ImportBlockingProcessorService {
 		this.logger.succ('Import jobs created');
 	}
 
-	@bindThis
 	public async processDb(job: Bull.Job<DbUserImportToDbJobData>): Promise<void> {
 		const line = job.data.target;
 		const user = job.data.user;

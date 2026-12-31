@@ -3,7 +3,6 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 import type { MiSignin } from '../models/Signin.js';
-import { bindThis } from '@features/runtime/backend/decorators.js';
 import type { IdService } from '@features/runtime/backend/services/IdService.js';
 
 export class SigninEntityService {
@@ -12,7 +11,6 @@ export class SigninEntityService {
 	) {
 	}
 
-	@bindThis
 	public async pack(
 		src: MiSignin,
 	) {

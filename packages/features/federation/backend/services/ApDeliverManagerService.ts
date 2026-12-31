@@ -12,7 +12,6 @@ import { DI } from '@/di-symbols.js';
 import type { FollowingsRepository } from '@features/persistence/backend/repositories/models.js';
 import type { MiLocalUser, MiRemoteUser, MiUser } from '@features/users/backend/models/User.js';
 import { QueueService } from '@features/runtime/backend/services/QueueService.js';
-import { bindThis } from '@features/runtime/backend/decorators.js';
 import type { IActivity } from '../protocol/type.js';
 import { ThinUser } from '@features/runtime/backend/queue/types.js';
 import type { Logger } from '@features/runtime/backend/logging/logger.js';
@@ -79,7 +78,6 @@ class DeliverManager {
 	/**
 	 * Add recipe for followers deliver
 	 */
-	@bindThis
 	public addFollowersRecipe(): void {
 		const deliver: IFollowersRecipe = {
 			type: 'Followers',
@@ -92,7 +90,6 @@ class DeliverManager {
 	 * Add recipe for direct deliver
 	 * @param to To
 	 */
-	@bindThis
 	public addDirectRecipe(to: MiRemoteUser): void {
 		const recipe: IDirectRecipe = {
 			type: 'Direct',
@@ -105,7 +102,6 @@ class DeliverManager {
 	/**
 	 * Add recipe for all-knowing shared inbox deliver
 	 */
-	@bindThis
 	public addAllKnowingSharedInboxRecipe(): void {
 		const deliver: IAllKnowingSharedInboxRecipe = {
 			type: 'AllKnowingSharedInbox',
@@ -118,7 +114,6 @@ class DeliverManager {
 	 * Add recipe
 	 * @param recipe Recipe
 	 */
-	@bindThis
 	public addRecipe(recipe: IRecipe): void {
 		this.recipes.push(recipe);
 	}
@@ -126,7 +121,6 @@ class DeliverManager {
 	/**
 	 * Execute delivers
 	 */
-	@bindThis
 	public async execute(opts: { ignoreSuspend?: boolean; forceMainKey?: boolean } = {}): Promise<void> {
 		if (!opts.forceMainKey && this.activity != null) {
 			await this.prepareKey(this.actor.id);
@@ -216,7 +210,6 @@ export class ApDeliverManagerService {
 		this.logger = this.apLoggerService.logger.createSubLogger('deliver-manager');
 	}
 
-	@bindThis
 	public prepareActorSigningKey(userId: MiUser['id']): Promise<void> {
 		const existing = this.keyPreparations.get(userId);
 		if (existing) return existing;
@@ -238,7 +231,6 @@ export class ApDeliverManagerService {
 	 * @param actor
 	 * @param activity Activity
 	 */
-	@bindThis
 	public async deliverToFollowers(actor: { id: MiLocalUser['id']; host: null; }, activity: IActivity, forceMainKey = false): Promise<void> {
 		const manager = new DeliverManager(
 			this.followingsRepository,
@@ -258,7 +250,6 @@ export class ApDeliverManagerService {
 	 * @param activity Activity
 	 * @param to Target user
 	 */
-	@bindThis
 	public async deliverToUser(actor: { id: MiLocalUser['id']; host: null; }, activity: IActivity, to: MiRemoteUser): Promise<void> {
 		const manager = new DeliverManager(
 			this.followingsRepository,
@@ -278,7 +269,6 @@ export class ApDeliverManagerService {
 	 * @param activity Activity
 	 * @param targets Target users
 	 */
-	@bindThis
 	public async deliverToUsers(actor: { id: MiLocalUser['id']; host: null; }, activity: IActivity, targets: MiRemoteUser[]): Promise<void> {
 		const manager = new DeliverManager(
 			this.followingsRepository,
@@ -292,7 +282,6 @@ export class ApDeliverManagerService {
 		await manager.execute();
 	}
 
-	@bindThis
 	public createDeliverManager(actor: { id: MiUser['id']; host: null; }, activity: IActivity | null): DeliverManager {
 		return new DeliverManager(
 			this.followingsRepository,

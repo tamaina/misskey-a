@@ -9,7 +9,6 @@ import type { Packed } from '@features/index/backend/packed.schema.js';
 import type { } from '@features/relationships/backend/models/Blocking.js';
 import type { MiUser } from '@features/users/backend/models/User.js';
 import type { MiGalleryPost } from '../models/GalleryPost.js';
-import { bindThis } from '@features/runtime/backend/decorators.js';
 import type { IdService } from '@features/runtime/backend/services/IdService.js';
 import type { UserEntityService } from '@features/users/backend/serializers/UserEntityService.js';
 import type { DriveFileEntityService } from '@features/drive/backend/serializers/DriveFileEntityService.js';
@@ -26,7 +25,6 @@ export class GalleryPostEntityService {
 	) {
 	}
 
-	@bindThis
 	public async pack(
 		src: MiGalleryPost['id'] | MiGalleryPost,
 		me?: { id: MiUser['id'] } | null | undefined,
@@ -55,7 +53,6 @@ export class GalleryPostEntityService {
 		});
 	}
 
-	@bindThis
 	public async packMany(
 		posts: MiGalleryPost[],
 		me?: { id: MiUser['id'] } | null | undefined,

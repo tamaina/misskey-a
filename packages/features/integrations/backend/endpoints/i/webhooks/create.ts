@@ -7,7 +7,7 @@ import type { WebhooksRepository } from '../../../../../persistence/backend/repo
 import { MiWebhook } from '../../../models/Webhook.js';
 import { lockWebhookQuota } from '../../../webhook-quota.js';
 import { authorizeLegacyChatWebhook } from '../../../legacy-chat-authorization.js';
-import { GlobalEventService } from '../../../../../runtime/backend/services/GlobalEventService.js';
+import { GlobalEventPublishService } from '../../../../../runtime/backend/services/GlobalEventPublishService.js';
 import { RoleService } from '../../../../../roles/backend/services/RoleService.js';
 import { apiError } from '../../../../../api/backend/transport/orpc-error.js';
 import type { MiLocalUser } from '../../../../../users/backend/models/User.js';
@@ -17,7 +17,7 @@ import { requirePrincipal } from '../../../../../api/backend/transport/middlewar
 export interface IWebhooksCreateDependencies {
 	webhooksRepository: WebhooksRepository;
 	idService: Pick<IdService, 'gen'>;
-	globalEventService: Pick<GlobalEventService, 'publishInternalEvent'>;
+	globalEventService: Pick<GlobalEventPublishService, 'publishInternalEvent'>;
 	roleService: Pick<RoleService, 'getUserPolicies'>;
 }
 export function createIWebhooksCreateProcedure(deps: IWebhooksCreateDependencies) {

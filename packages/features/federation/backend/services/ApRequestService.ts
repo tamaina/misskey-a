@@ -16,7 +16,6 @@ import { UserKeypairService } from './UserKeypairService.js';
 import { UtilityService } from './UtilityService.js';
 import { discardResponseBody, HttpRequestService } from '@features/runtime/backend/services/HttpRequestService.js';
 import { LoggerService } from '@features/runtime/backend/services/LoggerService.js';
-import { bindThis } from '@features/runtime/backend/decorators.js';
 import type { Logger } from '@features/runtime/backend/logging/logger.js';
 import { validateContentTypeSetAsActivityPub } from '../protocol/misc/validator.js';
 import { assertActivityMatchesUrl, FetchAllowSoftFailMask as FetchAllowSoftFailMask } from '../protocol/misc/check-against-url.js';
@@ -136,7 +135,6 @@ export class ApRequestService {
 		this.logger = this.loggerService?.getLogger('ap-request'); // なぜか TypeError: Cannot read properties of undefined (reading 'getLogger') と言われる
 	}
 
-	@bindThis
 	public async signedPost(user: { id: MiUser['id'] }, url: string, object: unknown, digest?: string, options: { level?: unknown; forceMainKey?: boolean } = {}): Promise<void> {
 		const body = typeof object === 'string' ? object : JSON.stringify(object);
 
@@ -164,7 +162,6 @@ export class ApRequestService {
 	 * @param user http-signature user
 	 * @param url URL to fetch
 	 */
-	@bindThis
 	public async signedGet(url: string, user: { id: MiUser['id'] }, allowSoftfail: FetchAllowSoftFailMask = FetchAllowSoftFailMask.Strict, followAlternate?: boolean, level?: unknown): Promise<unknown> {
 		const _followAlternate = followAlternate ?? true;
 		const key = await this.userKeypairService.getLocalUserPrivateKey(user.id, parseHttpSignatureImplementationLevel(level));

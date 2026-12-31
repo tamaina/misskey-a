@@ -13,7 +13,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 			</span>
 			<span>@{{ acct(user) }}</span>
 		</li>
-		<li tabindex="-1" :class="$style.item" @click="chooseUser()" @keydown="onKeydown">{{ $locale.sfc.selectUser }}</li>
+		<li tabindex="-1" :class="$style.item" @click="chooseUser()" @keydown="onKeydown">{{ componentLocale.sfc.selectUser }}</li>
 	</ol>
 	<ol v-else-if="type === 'hashtag' && hashtags.length > 0" ref="suggests" :class="$style.list">
 		<li v-for="hashtag in hashtags" tabindex="-1" :class="$style.item" @click="complete(type, hashtag)" @keydown="onKeydown">
@@ -58,6 +58,8 @@ import { misskeyApi } from '@features/api/frontend/utility/misskey-api.js';
 import { store } from '@features/preferences/frontend/store.js';
 import { miLocalStorage } from '@features/preferences/frontend/local-storage.js';
 import { customEmojis } from '@features/emojis/frontend/custom-emojis.js';
+import { useLocale } from 'virtual:vite-vue-internationalization';
+import type { Locale } from 'i18n';
 import { searchEmoji, searchEmojiExact } from '@features/emojis/frontend/utility/search-emoji.js';
 import { prefer } from '@features/preferences/frontend/preferences.js';
 
@@ -183,6 +185,7 @@ const emit = defineEmits<{
 
 const suggests = ref<Element>();
 const rootEl = useTemplateRef('rootEl');
+const componentLocale = useLocale<Locale, { selectUser: string }>('/features/discovery/frontend/components/MkAutocomplete.vue');
 
 const fetching = ref(true);
 const users = ref<Misskey.entities.User[]>([]);

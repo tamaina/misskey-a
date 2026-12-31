@@ -33,7 +33,7 @@ import { NotesChart } from '@features/statistics/backend/charts/notes.js';
 import { PerUserNotesChart } from '@features/statistics/backend/charts/per-user-notes.js';
 import { InstanceChart } from '@features/statistics/backend/charts/instance.js';
 import { ActiveUsersChart } from '@features/statistics/backend/charts/active-users.js';
-import { GlobalEventService } from '@features/runtime/backend/services/GlobalEventService.js';
+import { GlobalEventPublishService } from '@features/runtime/backend/services/GlobalEventPublishService.js';
 import { NotificationService } from '@features/notifications/backend/services/NotificationService.js';
 import { UserWebhookService } from '@features/integrations/backend/services/UserWebhookService.js';
 import { HashtagService } from '@features/discovery/backend/services/HashtagService.js';
@@ -44,7 +44,6 @@ import { UserEntityService } from '@features/users/backend/serializers/UserEntit
 import { ApRendererService } from '@features/federation/backend/services/ApRendererService.js';
 import { ApDeliverManagerService } from '@features/federation/backend/services/ApDeliverManagerService.js';
 import { RemoteUserResolveService } from '@features/federation/backend/services/RemoteUserResolveService.js';
-import { bindThis } from '@features/runtime/backend/decorators.js';
 import { DB_MAX_NOTE_TEXT_LENGTH } from '../constants.js';
 import { RoleService } from '@features/roles/backend/services/RoleService.js';
 import { SearchService } from '@features/note-search/backend/services/SearchService.js';
@@ -83,7 +82,6 @@ class NotificationManager {
 		this.queue = new Map();
 	}
 
-	@bindThis
 	public push(notifiee: MiLocalUser['id'], reason: NotificationType) {
 		// 自分自身へは通知しない
 		if (this.notifier.id === notifiee) return;
@@ -103,7 +101,6 @@ class NotificationManager {
 		}
 	}
 
-	@bindThis
 	public async notify() {
 		if (this.queue.size === 0) {
 			return;
@@ -251,7 +248,7 @@ export class NoteCreateService implements OnApplicationShutdown {
 		private userEntityService: UserEntityService,
 		private noteEntityService: NoteEntityService,
 		private idService: IdService,
-		private globalEventService: GlobalEventService,
+		private globalEventService: GlobalEventPublishService,
 		private queueService: QueueService,
 		private fanoutTimelineService: FanoutTimelineService,
 		private notificationService: NotificationService,
@@ -274,10 +271,9 @@ export class NoteCreateService implements OnApplicationShutdown {
 		private userBlockingService: UserBlockingService,
 		private cacheService: CacheService,
 	) {
-		this.updateNotesCountQueue = new CollapsedQueue(process.env.NODE_ENV !== 'test' ? 60 * 1000 * 5 : 0, this.collapseNotesCount, this.performUpdateNotesCount);
+		this.updateNotesCountQueue = new CollapsedQueue(process.env.NODE_ENV !== 'test' ? 60 * 1000 * 5 : 0, this.collapseNotesCount.bind(this), this.performUpdateNotesCount.bind(this));
 	}
 
-	@bindThis
 	public async fetchAndCreate(user: {
 		id: MiUser['id'];
 		username: MiUser['username'];
@@ -442,7 +438,6 @@ export class NoteCreateService implements OnApplicationShutdown {
 		});
 	}
 
-	@bindThis
 	public async create(user: {
 		id: MiUser['id'];
 		username: MiUser['username'];
@@ -646,7 +641,6 @@ export class NoteCreateService implements OnApplicationShutdown {
 		return note;
 	}
 
-	@bindThis
 	private async insertNote(user: { id: MiUser['id']; host: MiUser['host']; }, data: Option, tags: string[], emojis: string[], mentionedUsers: MinimumUser[]) {
 		const insert = new MiNote({
 			id: this.idService.gen(data.createdAt?.getTime()),
@@ -749,7 +743,6 @@ export class NoteCreateService implements OnApplicationShutdown {
 		}
 	}
 
-	@bindThis
 	private async postNoteCreated(note: MiNote, user: {
 		id: MiUser['id'];
 		username: MiUser['username'];
@@ -946,7 +939,6 @@ export class NoteCreateService implements OnApplicationShutdown {
 		this.index(note);
 	}
 
-	@bindThis
 	private incRenoteCount(renote: MiNote) {
 		this.notesRepository.createQueryBuilder().update()
 			.set({
@@ -970,7 +962,6 @@ export class NoteCreateService implements OnApplicationShutdown {
 		}
 	}
 
-	@bindThis
 	private async createReplyEvent(reply: MiNote, note: MiNote, nm: NotificationManager) {
 		const isThreadMuted = await this.noteThreadMutingsRepository.exists({
 			where: { userId: reply.userId, threadId: reply.threadId ?? reply.id },
@@ -982,7 +973,6 @@ export class NoteCreateService implements OnApplicationShutdown {
 		}
 	}
 
-	@bindThis
 	private async createMentionedEvents(mentionedUsers: MinimumUser[], note: MiNote, nm: NotificationManager) {
 		for (const u of mentionedUsers.filter(u => this.userEntityService.isLocalUser(u))) {
 			const isThreadMuted = await this.noteThreadMutingsRepository.exists({
@@ -1007,12 +997,10 @@ export class NoteCreateService implements OnApplicationShutdown {
 		}
 	}
 
-	@bindThis
 	private saveReply(reply: MiNote, note: MiNote) {
 		this.notesRepository.increment({ id: reply.id }, 'repliesCount', 1);
 	}
 
-	@bindThis
 	private async renderNoteOrRenoteActivity(data: Option, note: MiNote) {
 		if (data.localOnly) return null;
 
@@ -1023,14 +1011,12 @@ export class NoteCreateService implements OnApplicationShutdown {
 		return this.apRendererService.addContext(content);
 	}
 
-	@bindThis
 	private index(note: MiNote) {
 		if (note.text == null && note.cw == null) return;
 
 		this.searchService.indexNote(note);
 	}
 
-	@bindThis
 	private incNotesCountOfUser(user: { id: MiUser['id']; }) {
 		this.usersRepository.createQueryBuilder().update()
 			.set({
@@ -1041,7 +1027,6 @@ export class NoteCreateService implements OnApplicationShutdown {
 			.execute();
 	}
 
-	@bindThis
 	private async extractMentionedUsers(user: { host: MiUser['host']; }, tokens: mfm.MfmNode[]): Promise<MiUser[]> {
 		if (tokens == null) return [];
 
@@ -1058,7 +1043,6 @@ export class NoteCreateService implements OnApplicationShutdown {
 		return mentionedUsers;
 	}
 
-	@bindThis
 	private async pushToTl(note: MiNote, user: { id: MiUser['id']; host: MiUser['host']; }) {
 		if (!this.meta.enableFanoutTimeline) return;
 
@@ -1194,7 +1178,6 @@ export class NoteCreateService implements OnApplicationShutdown {
 		r.exec();
 	}
 
-	@bindThis
 	public async checkHibernation(followings: MiFollowing[]) {
 		if (followings.length === 0) return;
 
@@ -1260,17 +1243,14 @@ export class NoteCreateService implements OnApplicationShutdown {
 		return false;
 	}
 
-	@bindThis
 	private collapseNotesCount(oldValue: number, newValue: number) {
 		return oldValue + newValue;
 	}
 
-	@bindThis
 	private async performUpdateNotesCount(id: MiNote['id'], incrBy: number) {
 		await this.instancesRepository.increment({ id: id }, 'notesCount', incrBy);
 	}
 
-	@bindThis
 	public async dispose(): Promise<void> {
 		return this.disposing ??= (async () => {
 			this.#shutdownController.abort();
@@ -1278,7 +1258,6 @@ export class NoteCreateService implements OnApplicationShutdown {
 		})();
 	}
 
-	@bindThis
 	public async onApplicationShutdown(signal?: string | undefined): Promise<void> {
 		await this.dispose();
 	}

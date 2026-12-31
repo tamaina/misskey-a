@@ -7,7 +7,7 @@ import { createApiProcedure } from '@features/api/backend/transport/api-procedur
 import { toPackedAntenna } from '@features/timelines/backend/antenna.schema.js';
 import { requirePrincipal } from '@features/api/backend/transport/middleware.js';
 import { antennasUpdateContract, antennasUpdateErrors } from './update.contract.js';
-import { GlobalEventService } from '@features/runtime/backend/services/GlobalEventService.js';
+import { GlobalEventPublishService } from '@features/runtime/backend/services/GlobalEventPublishService.js';
 import { apiError } from '@features/api/backend/transport/orpc-error.js';
 import { AntennaEntityService } from '../../serializers/AntennaEntityService.js';
 import type { AntennasRepository, UserListsRepository } from '@features/persistence/backend/repositories/models.js';
@@ -17,7 +17,7 @@ export interface AntennasUpdateDependencies {
 	antennasRepository: AntennasRepository;
 	userListsRepository: UserListsRepository;
 	antennaEntityService: AntennaEntityService;
-	globalEventService: GlobalEventService;
+	globalEventService: GlobalEventPublishService;
 }
 export function createAntennasUpdateProcedure<Actor extends MiLocalUser>(deps: AntennasUpdateDependencies) {
 	return createApiProcedure<Actor>()(antennasUpdateContract).use(requirePrincipal<Actor>())

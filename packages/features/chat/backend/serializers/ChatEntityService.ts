@@ -7,7 +7,6 @@ import type { MiUser, ChatMessagesRepository, MiChatMessage, ChatRoomsRepository
 
 import type { Packed } from '@features/index/backend/packed.schema.js';
 import type { } from '@features/relationships/backend/models/Blocking.js';
-import { bindThis } from '@features/runtime/backend/decorators.js';
 import type { IdService } from '@features/runtime/backend/services/IdService.js';
 import type { UserEntityService } from '@features/users/backend/serializers/UserEntityService.js';
 import type { DriveFileEntityService } from '@features/drive/backend/serializers/DriveFileEntityService.js';
@@ -29,7 +28,6 @@ export class ChatEntityService {
 	) {
 	}
 
-	@bindThis
 	public async packMessageDetailed(
 		src: MiChatMessage['id'] | MiChatMessage,
 		me?: { id: MiUser['id'] },
@@ -74,7 +72,6 @@ export class ChatEntityService {
 		};
 	}
 
-	@bindThis
 	public async packMessagesDetailed(
 		messages: MiChatMessage[],
 		me: { id: MiUser['id'] },
@@ -115,7 +112,6 @@ export class ChatEntityService {
 		return Promise.all(messages.map(message => this.packMessageDetailed(message, me, { _hint_: { packedUsers, packedFiles, packedRooms } })));
 	}
 
-	@bindThis
 	public async packMessageLiteFor1on1(
 		src: MiChatMessage['id'] | MiChatMessage,
 		options?: {
@@ -149,7 +145,6 @@ export class ChatEntityService {
 		};
 	}
 
-	@bindThis
 	public async packMessagesLiteFor1on1(
 		messages: MiChatMessage[],
 	) {
@@ -163,7 +158,6 @@ export class ChatEntityService {
 		return Promise.all(messages.map(message => this.packMessageLiteFor1on1(message, { _hint_: { packedFiles } })));
 	}
 
-	@bindThis
 	public async packMessageLiteForRoom(
 		src: MiChatMessage['id'] | MiChatMessage,
 		options?: {
@@ -202,7 +196,6 @@ export class ChatEntityService {
 		};
 	}
 
-	@bindThis
 	public async packMessagesLiteForRoom(
 		messages: MiChatMessage[],
 	) {
@@ -227,7 +220,6 @@ export class ChatEntityService {
 		return Promise.all(messages.map(message => this.packMessageLiteForRoom(message, { _hint_: { packedFiles, packedUsers } })));
 	}
 
-	@bindThis
 	public async packRoom(
 		src: MiChatRoom['id'] | MiChatRoom,
 		me?: { id: MiUser['id'] },
@@ -256,7 +248,6 @@ export class ChatEntityService {
 		};
 	}
 
-	@bindThis
 	public async packRooms(
 		rooms: (MiChatRoom | MiChatRoom['id'])[],
 		me: { id: MiUser['id'] },
@@ -297,7 +288,6 @@ export class ChatEntityService {
 		return Promise.all(_rooms.map(room => this.packRoom(room, me, { _hint_: { packedOwners, myMemberships, myInvitations } })));
 	}
 
-	@bindThis
 	public async packRoomInvitation(
 		src: MiChatRoomInvitation['id'] | MiChatRoomInvitation,
 		me: { id: MiUser['id'] },
@@ -320,7 +310,6 @@ export class ChatEntityService {
 		};
 	}
 
-	@bindThis
 	public async packRoomInvitations(
 		invitations: MiChatRoomInvitation[],
 		me: { id: MiUser['id'] },
@@ -330,7 +319,6 @@ export class ChatEntityService {
 		return Promise.all(invitations.map(invitation => this.packRoomInvitation(invitation, me)));
 	}
 
-	@bindThis
 	public async packRoomMembership(
 		src: MiChatRoomMembership['id'] | MiChatRoomMembership,
 		me: { id: MiUser['id'] },
@@ -355,7 +343,6 @@ export class ChatEntityService {
 		};
 	}
 
-	@bindThis
 	public async packRoomMemberships(
 		memberships: MiChatRoomMembership[],
 		me: { id: MiUser['id'] },

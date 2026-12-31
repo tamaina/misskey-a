@@ -6,7 +6,6 @@
 import FFmpeg from 'fluent-ffmpeg';
 import type { Config } from '@/config.js';
 import { createTempDir } from '@features/runtime/backend/io/create-temp.js';
-import { bindThis } from '@features/runtime/backend/decorators.js';
 import { appendQuery, query } from '@features/runtime/backend/formatting/url.js';
 import type { IImage } from './ImageProcessingService.js';
 import type { ImageProcessingService } from './ImageProcessingService.js';
@@ -19,7 +18,6 @@ export class VideoProcessingService {
 	) {
 	}
 
-	@bindThis
 	public async generateVideoThumbnail(source: string): Promise<IImage> {
 		const [dir, cleanup] = await createTempDir();
 
@@ -44,7 +42,6 @@ export class VideoProcessingService {
 		}
 	}
 
-	@bindThis
 	public getExternalVideoThumbnailUrl(url: string): string | null {
 		if (this.config.videoThumbnailGenerator == null) return null;
 

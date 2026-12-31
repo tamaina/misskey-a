@@ -21,7 +21,6 @@ import { ILink, WebfingerResponseError, WebfingerService } from './WebfingerServ
 import { RemoteLoggerService } from '@features/runtime/backend/services/RemoteLoggerService.js';
 import { ApDbResolverService } from './ApDbResolverService.js';
 import { ApPersonService } from './ApPersonService.js';
-import { bindThis } from '@features/runtime/backend/decorators.js';
 
 // HttpRequestService uses node-fetch for both signed Actor GETs and WebFinger.
 // Match transport failures only: Actor JSON, size limits and Actor validation
@@ -62,7 +61,6 @@ export class RemoteUserResolveService {
 		this.logger = this.remoteLoggerService.logger.createSubLogger('resolve-user');
 	}
 
-	@bindThis
 	public async resolveUser(username: string, host: string | null): Promise<MiLocalUser | MiRemoteUser> {
 		const usernameLower = username.toLowerCase();
 
@@ -190,7 +188,6 @@ export class RemoteUserResolveService {
 		return user;
 	}
 
-	@bindThis
 	private async resolveSelf(acctLower: string): Promise<ILink> {
 		this.logger.info(`WebFinger for ${chalk.yellow(acctLower)}`);
 		const finger = await this.webfingerService.webfinger(acctLower).catch(err => {

@@ -6,7 +6,6 @@
 import type { GalleryLikesRepository } from '@features/persistence/backend/repositories/models.js';
 import type { } from '@features/relationships/backend/models/Blocking.js';
 import type { MiGalleryLike } from '../models/GalleryLike.js';
-import { bindThis } from '@features/runtime/backend/decorators.js';
 import type { GalleryPostEntityService } from './GalleryPostEntityService.js';
 
 export class GalleryLikeEntityService {
@@ -17,7 +16,6 @@ export class GalleryLikeEntityService {
 	) {
 	}
 
-	@bindThis
 	public async pack(
 		src: MiGalleryLike['id'] | MiGalleryLike,
 		me?: any,
@@ -30,7 +28,6 @@ export class GalleryLikeEntityService {
 		};
 	}
 
-	@bindThis
 	public packMany(
 		likes: any[],
 		me: any,

@@ -5,7 +5,6 @@
 
 import type { Packed } from '@features/index/backend/packed.schema.js';
 import type { MiInstance } from '@features/federation/backend/models/Instance.js';
-import { bindThis } from '@features/runtime/backend/decorators.js';
 import type { UtilityService } from '@features/federation/backend/services/UtilityService.js';
 import type { RoleService } from '@features/roles/backend/services/RoleService.js';
 import { MiUser } from '@features/users/backend/models/User.js';
@@ -21,7 +20,6 @@ export class InstanceEntityService {
 	) {
 	}
 
-	@bindThis
 	public async pack(
 		instance: MiInstance,
 		me?: { id: MiUser['id']; } | null | undefined,
@@ -59,7 +57,6 @@ export class InstanceEntityService {
 		};
 	}
 
-	@bindThis
 	public packMany(
 		instances: MiInstance[],
 		me?: { id: MiUser['id']; } | null | undefined,

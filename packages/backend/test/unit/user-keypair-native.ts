@@ -11,8 +11,8 @@ import { createSlaccSigningKey } from '@misskey-dev/node-http-message-signatures
 import type { CustomSigningKey } from '@misskey-dev/node-http-message-signatures';
 import type * as Redis from 'ioredis';
 import { UserKeypairService } from '@features/federation/backend/services/UserKeypairService.js';
-import type { GlobalEventService } from '@features/runtime/backend/services/GlobalEventService.js';
-import type { GlobalEventSubscriber, InternalEvent } from '@features/runtime/backend/services/GlobalEventSubscriber.js';
+import type { GlobalEventPublishService } from '@features/runtime/backend/services/GlobalEventPublishService.js';
+import type { GlobalEventSubscribeService, InternalEvent } from '@features/runtime/backend/services/GlobalEventSubscribeService.js';
 import type { UserEntityService } from '@features/users/backend/serializers/UserEntityService.js';
 import { MiUserKeypair } from '@features/federation/backend/models/UserKeypair.js';
 import type { UserKeypairsRepository } from '@features/persistence/backend/repositories/models.js';
@@ -38,7 +38,7 @@ async function sign(key: CustomSigningKey) {
 describe('native actor signing key cache', () => {
 	let service: UserKeypairService;
 	let entity: MiUserKeypair;
-	let subscriber: ReturnType<typeof mock<GlobalEventSubscriber>>;
+	let subscriber: ReturnType<typeof mock<GlobalEventSubscribeService>>;
 
 	beforeEach(() => {
 		vi.mocked(createSlaccSigningKey).mockClear();
@@ -47,8 +47,8 @@ describe('native actor signing key cache', () => {
 		repository.findOneByOrFail.mockImplementation(async () => entity);
 		const users = mock<UserEntityService>();
 		users.genLocalUserUri.mockReturnValue('https://example.com/users/alice');
-		subscriber = mock<GlobalEventSubscriber>({ subscribeInternal: vi.fn(() => () => {}) });
-		service = new UserKeypairService(mock<Redis.Redis>(), repository, mock<GlobalEventService>(), users, subscriber);
+		subscriber = mock<GlobalEventSubscribeService>({ subscribeInternal: vi.fn(() => () => {}) });
+		service = new UserKeypairService(mock<Redis.Redis>(), repository, mock<GlobalEventPublishService>(), users, subscriber);
 	});
 
 	afterEach(() => service.dispose());

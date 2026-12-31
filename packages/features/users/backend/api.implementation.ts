@@ -51,7 +51,7 @@ import { ApPersonService } from '@features/federation/backend/services/ApPersonS
 import type { Config } from '@/config.js';
 import { DriveFileEntityService } from '@features/drive/backend/serializers/DriveFileEntityService.js';
 import { QueueService } from '@features/runtime/backend/services/QueueService.js';
-import { GlobalEventService } from '@features/runtime/backend/services/GlobalEventService.js';
+import { GlobalEventPublishService } from '@features/runtime/backend/services/GlobalEventPublishService.js';
 import { UserFollowingService } from '@features/relationships/backend/services/UserFollowingService.js';
 import { AccountUpdateService } from './services/AccountUpdateService.js';
 import { HashtagService } from '@features/discovery/backend/services/HashtagService.js';
@@ -136,7 +136,7 @@ export class UsersApiProvider {
 				db: this.moduleRef.get(DI.db, { strict: false }),
 				meta: this.moduleRef.get(DI.meta, { strict: false }),
 				queue: this.moduleRef.get(QueueService, { strict: false }),
-				globalEventService: this.moduleRef.get(GlobalEventService, { strict: false }),
+				globalEventService: this.moduleRef.get(GlobalEventPublishService, { strict: false }),
 				usersRepository: this.moduleRef.get<UsersRepository>(DI.usersRepository, { strict: false }),
 				userProfilesRepository: this.moduleRef.get<UserProfilesRepository>(DI.userProfilesRepository, { strict: false }),
 				userAuthService: this.moduleRef.get(UserAuthService, { strict: false }),
@@ -160,7 +160,7 @@ export class UsersApiProvider {
 				pagesRepository: this.moduleRef.get<PagesRepository>(DI.pagesRepository, { strict: false }),
 				userEntityService: this.moduleRef.get(UserEntityService, { strict: false }),
 				driveFileEntityService: this.moduleRef.get(DriveFileEntityService, { strict: false }),
-				globalEventService: this.moduleRef.get(GlobalEventService, { strict: false }),
+				globalEventService: this.moduleRef.get(GlobalEventPublishService, { strict: false }),
 				userFollowingService: this.moduleRef.get(UserFollowingService, { strict: false }),
 				accountUpdateService: this.moduleRef.get(AccountUpdateService, { strict: false }),
 				remoteUserResolveService: this.moduleRef.get(RemoteUserResolveService, { strict: false }),

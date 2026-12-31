@@ -17,7 +17,7 @@ import type { ChannelRequest } from '@features/api/backend/transport/stream/chan
 import type { AuthenticateService } from '@features/auth/backend/transport/AuthenticateService.js';
 import type { MiLocalUser } from '@features/users/backend/models/User.js';
 import type { MiAccessToken } from '@features/auth/backend/models/AccessToken.js';
-import type { StreamEventEmitter } from '@features/runtime/backend/services/GlobalEventService.js';
+import type { StreamEventEmitter } from '@features/runtime/backend/services/GlobalEventPublishService.js';
 import type { Packed } from '@features/index/backend/packed.schema.js';
 
 function fixture() {

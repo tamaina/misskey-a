@@ -6,7 +6,6 @@
 import { Injectable } from '@nestjs/common';
 import type { Logger } from '@features/runtime/backend/logging/logger.js';
 import { DriveService } from '../services/DriveService.js';
-import { bindThis } from '@features/runtime/backend/decorators.js';
 import { QueueLoggerService } from '@features/runtime/backend/queue/QueueLoggerService.js';
 import type * as Bull from 'bullmq';
 import type { ObjectStorageFileJobData } from '@features/runtime/backend/queue/types.js';
@@ -22,7 +21,6 @@ export class DeleteFileProcessorService {
 		this.logger = this.queueLoggerService.logger.createSubLogger('delete-file');
 	}
 
-	@bindThis
 	public async process(job: Bull.Job<ObjectStorageFileJobData>): Promise<string> {
 		const key: string = job.data.key;
 

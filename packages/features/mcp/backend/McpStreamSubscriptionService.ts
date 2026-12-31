@@ -7,7 +7,7 @@ import type { OnApplicationBootstrap, OnApplicationShutdown } from '@nestjs/comm
 import { MoreThan, Not, IsNull } from 'typeorm';
 import { DI } from '@/di-symbols.js';
 import { QueueService } from '@features/runtime/backend/services/QueueService.js';
-import { GlobalEventSubscriber, type GlobalEvent } from '@features/runtime/backend/services/GlobalEventSubscriber.js';
+import { GlobalEventSubscribeService, type GlobalEvent } from '@features/runtime/backend/services/GlobalEventSubscribeService.js';
 import { McpStreamAccessService } from './McpStreamAccessService.js';
 import { acceptsSource, isMappedSourceChannel, reduceOccurrence } from './stream-catalog.js';
 import { isJsonObject } from '@features/runtime/backend/formatting/json-value.js';
@@ -28,7 +28,7 @@ export class McpStreamSubscriptionService implements OnApplicationBootstrap, OnA
 	constructor(
 		@Inject(DI.webhooksRepository) private readonly webhooks: WebhooksRepository,
 		private readonly access: McpStreamAccessService, private readonly queue: QueueService,
-		private readonly globalEventSubscriber: GlobalEventSubscriber,
+		private readonly globalEventSubscriber: GlobalEventSubscribeService,
 	) { }
 	private readonly onEvent = (event: GlobalEvent) => {
 		if (this.stopping) return;

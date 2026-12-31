@@ -9,7 +9,6 @@ import type { PollVotesRepository, NotesRepository } from '@features/persistence
 import type { Logger } from '@features/runtime/backend/logging/logger.js';
 import { CacheService } from '@features/users/backend/services/CacheService.js';
 import { NotificationService } from '@features/notifications/backend/services/NotificationService.js';
-import { bindThis } from '@features/runtime/backend/decorators.js';
 import { QueueLoggerService } from '@features/runtime/backend/queue/QueueLoggerService.js';
 import type * as Bull from 'bullmq';
 import type { EndedPollNotificationJobData } from '@features/runtime/backend/queue/types.js';
@@ -32,7 +31,6 @@ export class EndedPollNotificationProcessorService {
 		this.logger = this.queueLoggerService.logger.createSubLogger('ended-poll-notification');
 	}
 
-	@bindThis
 	public async process(job: Bull.Job<EndedPollNotificationJobData>): Promise<void> {
 		// ワードミュート判定のためにリプライ先・リノート先も取得する
 		const note = await this.notesRepository.findOne({

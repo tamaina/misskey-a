@@ -12,7 +12,6 @@ import { awaitAll } from '@features/runtime/backend/async/await-all.js';
 import type { MiGroupedNotification, MiNotification } from '../models/Notification.js';
 import type { MiNote } from '@features/notes/backend/models/Note.js';
 import type { Packed } from '@features/index/backend/packed.schema.js';
-import { bindThis } from '@features/runtime/backend/decorators.js';
 import { FilterUnionByProperty, groupedNotificationTypes } from '@features/runtime/backend/types.js';
 import { CacheService } from '@features/users/backend/services/CacheService.js';
 import { RoleEntityService } from '@features/roles/backend/serializers/RoleEntityService.js';
@@ -341,7 +340,6 @@ export class NotificationEntityService implements OnModuleInit {
 		return (await Promise.all(packPromises)).filter((x): x is Packed<'Notification'> => x != null);
 	}
 
-	@bindThis
 	public async pack(
 		src: MiNotification | MiGroupedNotification,
 		meId: MiUser['id'],
@@ -357,7 +355,6 @@ export class NotificationEntityService implements OnModuleInit {
 		return await this.#packInternal(src, meId, options, hint);
 	}
 
-	@bindThis
 	public async packMany(
 		notifications: MiNotification[],
 		meId: MiUser['id'],
@@ -365,7 +362,6 @@ export class NotificationEntityService implements OnModuleInit {
 		return await this.#packManyInternal(notifications, meId);
 	}
 
-	@bindThis
 	public async packGroupedMany(
 		notifications: MiGroupedNotification[],
 		meId: MiUser['id'],

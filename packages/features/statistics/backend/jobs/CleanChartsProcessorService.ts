@@ -17,7 +17,6 @@ import { PerUserReactionsChart } from '../charts/per-user-reactions.js';
 import { PerUserFollowingChart } from '../charts/per-user-following.js';
 import { PerUserDriveChart } from '../charts/per-user-drive.js';
 import { ApRequestChart } from '../charts/ap-request.js';
-import { bindThis } from '@features/runtime/backend/decorators.js';
 import { QueueLoggerService } from '@features/runtime/backend/queue/QueueLoggerService.js';
 import type * as Bull from 'bullmq';
 
@@ -44,7 +43,6 @@ export class CleanChartsProcessorService {
 		this.logger = this.queueLoggerService.logger.createSubLogger('clean-charts');
 	}
 
-	@bindThis
 	public async process(): Promise<void> {
 		this.logger.info('Clean charts...');
 

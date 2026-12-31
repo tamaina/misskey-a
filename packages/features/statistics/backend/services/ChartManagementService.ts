@@ -5,7 +5,6 @@
 
 import { Injectable } from '@nestjs/common';
 
-import { bindThis } from '@features/runtime/backend/decorators.js';
 import { FederationChart } from '../charts/federation.js';
 import { NotesChart } from '../charts/notes.js';
 import { UsersChart } from '../charts/users.js';
@@ -60,7 +59,6 @@ export class ChartManagementService implements OnApplicationShutdown {
 		];
 	}
 
-	@bindThis
 	private async saveAll(): Promise<void> {
 		for (const chart of this.charts) {
 			try {
@@ -71,7 +69,6 @@ export class ChartManagementService implements OnApplicationShutdown {
 		}
 	}
 
-	@bindThis
 	public async start() {
 		if (this.saveIntervalId || this.disposing) return;
 		// 20分おきにメモリ情報をDBに書き込み
@@ -80,13 +77,11 @@ export class ChartManagementService implements OnApplicationShutdown {
 		}, 1000 * 60 * 20);
 	}
 
-	@bindThis
 	public stop(): void {
 		clearInterval(this.saveIntervalId);
 		this.saveIntervalId = undefined;
 	}
 
-	@bindThis
 	public async dispose(): Promise<void> {
 		return this.disposing ??= (async () => {
 			this.stop();
@@ -95,7 +90,6 @@ export class ChartManagementService implements OnApplicationShutdown {
 		})();
 	}
 
-	@bindThis
 	async onApplicationShutdown(signal: string): Promise<void> {
 		await this.dispose();
 	}

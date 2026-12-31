@@ -10,10 +10,10 @@
 			"@modelcontextprotocol/sdk/validation/ajv-provider.js": ["./node_modules/@modelcontextprotocol/sdk/dist/esm/validation/ajv-provider.d.ts"],
 			"@/*": ["./src/*"],
 			"@features/*": ["../features/*/index.ts", "../features/*"],
-			"@kitajs/html": ["./node_modules/@kitajs/html"],
+			"@kitajs/html": ["./node_modules/@kitajs/html/dist/index.d.ts"],
 			"@kitajs/html/*": ["./node_modules/@kitajs/html/*"],
-			"@kitajs/html/jsx-runtime": ["./node_modules/@kitajs/html/jsx-runtime.d.ts"],
-			"@kitajs/html/jsx-dev-runtime": ["./node_modules/@kitajs/html/jsx-dev-runtime.d.ts"],
+			"@kitajs/html/jsx-runtime": ["./node_modules/@kitajs/html/dist/jsx-runtime.d.ts"],
+			"@kitajs/html/jsx-dev-runtime": ["./node_modules/@kitajs/html/dist/jsx-dev-runtime.d.ts"],
 			"@nestjs/common": ["./node_modules/@nestjs/common/index.d.ts"],
 			"@nestjs/testing": ["./node_modules/@nestjs/testing/index.d.ts"],
 			"vitest": ["./node_modules/vitest/dist/index.d.ts"],
@@ -92,7 +92,7 @@
 			"feed": ["./node_modules/feed/lib/feed.d.ts"],
 			"@fastify/static": ["./node_modules/@fastify/static/types/index.d.ts"],
 			"@fastify/http-proxy": ["./node_modules/@fastify/http-proxy/types/index.d.ts"],
-			"vary": ["./node_modules/@types/vary/index.d.ts"],
+			"vary": ["./node_modules/vary/dist/index.d.ts"],
 			"@zip.js/zip.js": ["./node_modules/@zip.js/zip.js/index.d.ts"],
 			"stringz": ["./node_modules/stringz/dist/index.d.ts"],
 			"tmp": ["./node_modules/@types/tmp/index.d.ts"],
@@ -111,7 +111,7 @@
 			"sanitize-html": ["./node_modules/@types/sanitize-html/index.d.ts"],
 			"mime-types": ["./node_modules/@types/mime-types/index.d.ts"],
 			"jsonld": ["./node_modules/@types/jsonld/index.d.ts"],
-			"systeminformation": ["./node_modules/systeminformation/lib/index.d.ts"]
+			"systeminformation": ["./node_modules/systeminformation/dist/index.d.ts"]
 		}
 	}
 }

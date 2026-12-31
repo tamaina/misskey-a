@@ -5,7 +5,6 @@
 
 import { Brackets, SelectQueryBuilder } from 'typeorm';
 import { type FollowingsRepository, MiUser, type MutingsRepository, type UserProfilesRepository, type UsersRepository } from '@features/persistence/backend/repositories/models.js';
-import { bindThis } from '@features/runtime/backend/decorators.js';
 import { sqlLikeEscape } from '@features/persistence/backend/utility/sql-like-escape.js';
 import type { Config } from '@/config.js';
 import type { NativeUser } from '@features/users/backend/serializers/native-user.js';
@@ -58,7 +57,6 @@ export class UserSearchService {
 	 * @see {@link UserSearchService#buildSearchUserQueries}
 	 * @see {@link UserSearchService#buildSearchUserNoLoginQueries}
 	 */
-	@bindThis
 	public async searchByUsernameAndHost(
 		params: {
 			username?: string | null,
@@ -102,7 +100,6 @@ export class UserSearchService {
 	 * @param params
 	 * @private
 	 */
-	@bindThis
 	private buildSearchUserQueries(
 		me: MiUser,
 		params: {
@@ -151,7 +148,6 @@ export class UserSearchService {
 	 * @param params
 	 * @private
 	 */
-	@bindThis
 	private buildSearchUserNoLoginQueries(params: {
 		username?: string | null,
 		host?: string | null,
@@ -178,7 +174,6 @@ export class UserSearchService {
 	 * @param params
 	 * @private
 	 */
-	@bindThis
 	private generateUserQueryBuilder(params: {
 		username?: string | null,
 		host?: string | null,
@@ -204,7 +199,6 @@ export class UserSearchService {
 		return userQuery;
 	}
 
-	@bindThis
 	public async search(query: string, meId: MiUser['id'] | null, options: Partial<{
 		limit: number;
 		offset: number;

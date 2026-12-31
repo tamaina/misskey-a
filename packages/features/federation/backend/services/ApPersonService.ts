@@ -26,7 +26,7 @@ import type { MiNote } from '@features/notes/backend/models/Note.js';
 import type { IdService } from '@features/runtime/backend/services/IdService.js';
 import type { MfmService } from '@features/markup/backend/services/MfmService.js';
 import { toArray, toSingle } from '@features/runtime/backend/data/array.js';
-import type { GlobalEventService } from '@features/runtime/backend/services/GlobalEventService.js';
+import type { GlobalEventPublishService } from '@features/runtime/backend/services/GlobalEventPublishService.js';
 import type { FederatedInstanceService } from './FederatedInstanceService.js';
 import type { FetchInstanceMetadataService } from './FetchInstanceMetadataService.js';
 import { MiUserProfile } from '@features/users/backend/models/UserProfile.js';
@@ -37,7 +37,6 @@ import { MiUserNotePining } from '@features/notes/backend/models/UserNotePining.
 import { StatusError } from '@features/runtime/backend/http/status-error.js';
 import type { UtilityService } from './UtilityService.js';
 import type { UserEntityService } from '@features/users/backend/serializers/UserEntityService.js';
-import { bindThis } from '@features/runtime/backend/decorators.js';
 import { RoleService } from '@features/roles/backend/services/RoleService.js';
 import { DriveFileEntityService } from '@features/drive/backend/serializers/DriveFileEntityService.js';
 import type { AccountMoveService } from '@features/users/backend/services/AccountMoveService.js';
@@ -75,7 +74,7 @@ export class ApPersonService implements OnModuleInit {
 	private userEntityService: UserEntityService;
 	private driveFileEntityService: DriveFileEntityService;
 	private idService: IdService;
-	private globalEventService: GlobalEventService;
+	private globalEventService: GlobalEventPublishService;
 	private federatedInstanceService: FederatedInstanceService;
 	private fetchInstanceMetadataService: FetchInstanceMetadataService;
 	private cacheService: CacheService;
@@ -129,7 +128,7 @@ export class ApPersonService implements OnModuleInit {
 		this.userEntityService = this.moduleRef.get('UserEntityService');
 		this.driveFileEntityService = this.moduleRef.get('DriveFileEntityService');
 		this.idService = this.moduleRef.get('IdService');
-		this.globalEventService = this.moduleRef.get('GlobalEventService');
+		this.globalEventService = this.moduleRef.get('GlobalEventPublishService');
 		this.federatedInstanceService = this.moduleRef.get('FederatedInstanceService');
 		this.fetchInstanceMetadataService = this.moduleRef.get('FetchInstanceMetadataService');
 		this.cacheService = this.moduleRef.get('CacheService');
@@ -153,7 +152,6 @@ export class ApPersonService implements OnModuleInit {
 	 * @param x Fetched object
 	 * @param uri Fetch target URI
 	 */
-	@bindThis
 	private validateActor(x: IObject, uri: string): IActor {
 		const expectHost = this.utilityService.punyHost(uri);
 
@@ -256,7 +254,6 @@ export class ApPersonService implements OnModuleInit {
 		return x;
 	}
 
-	@bindThis
 	private isSameHost(url: string, expectHost: string): boolean {
 		try {
 			return this.utilityService.punyHost(url) === expectHost;
@@ -270,7 +267,6 @@ export class ApPersonService implements OnModuleInit {
 	 *
 	 * Misskeyに対象のPersonが登録されていればそれを返し、登録がなければnullを返します。
 	 */
-	@bindThis
 	public async fetchPerson(uri: string): Promise<MiLocalUser | MiRemoteUser | null> {
 		const cached = this.cacheService.uriPersonCache.get(uri) as MiLocalUser | MiRemoteUser | null | undefined;
 		if (cached) return cached;
@@ -301,7 +297,6 @@ export class ApPersonService implements OnModuleInit {
 	 * Misskeyに対象のPersonが登録されていればそれを返し、登録がなければnullを返します。
 	 * また、TTLが0でない場合、TTLを過ぎていた場合はupdatePersonを実行します。
 	 */
-	@bindThis
 	async fetchPersonWithRenewal(uri: string, TTL = REMOTE_USER_CACHE_TTL, throwOnRefreshError = false): Promise<MiLocalUser | MiRemoteUser | null> {
 		const exist = await this.fetchPerson(uri);
 		if (exist == null) return null;
@@ -385,7 +380,6 @@ export class ApPersonService implements OnModuleInit {
 	/**
 	 * Personを作成します。
 	 */
-	@bindThis
 	public async createPerson(uri: string, resolver?: Resolver): Promise<MiRemoteUser> {
 		if (typeof uri !== 'string') throw new Error('uri is not string');
 
@@ -573,7 +567,6 @@ export class ApPersonService implements OnModuleInit {
 	 * @param hint Hint of Person object (この値が正当なPersonの場合、Remote resolveをせずに更新に利用します)
 	 * @param movePreventUris ここに指定されたURIがPersonのmovedToに指定されていたり10回より多く回っている場合これ以上アカウント移行を行わない（無限ループ防止）
 	 */
-	@bindThis
 	public async updatePerson(uri: string, resolver?: Resolver | null, hint?: IObject, movePreventUris: string[] = []): Promise<string | void> {
 		if (typeof uri !== 'string') throw new Error('uri is not string');
 
@@ -770,7 +763,6 @@ export class ApPersonService implements OnModuleInit {
 	 * Misskeyに対象のPersonが登録されていればそれを返し、そうでなければ
 	 * リモートサーバーからフェッチしてMisskeyに登録しそれを返します。
 	 */
-	@bindThis
 	public async resolvePerson(uri: string, resolver?: Resolver, withRenewal = false): Promise<MiLocalUser | MiRemoteUser> {
 		//#region このサーバーに既に登録されていたらそれを返す
 		const exist = withRenewal ? await this.fetchPersonWithRenewal(uri) : await this.fetchPerson(uri);
@@ -783,7 +775,6 @@ export class ApPersonService implements OnModuleInit {
 		return await this.createPerson(uri, resolver);
 	}
 
-	@bindThis
 	// TODO: `attachments`が`IObject`だった場合、返り値が`[]`になるようだが構わないのか？
 	public analyzeAttachments(attachments: IObject | IObject[] | undefined): Field[] {
 		const fields: Field[] = [];
@@ -802,7 +793,6 @@ export class ApPersonService implements OnModuleInit {
 		return fields;
 	}
 
-	@bindThis
 	private limitEmojiTags(tags: IObject | IObject[] | undefined): IObject[] {
 		const names = new Set<string>();
 		const result: IObject[] = [];
@@ -820,7 +810,6 @@ export class ApPersonService implements OnModuleInit {
 		return result;
 	}
 
-	@bindThis
 	public async updateFeatured(userId: MiUser['id'], resolver?: Resolver): Promise<void> {
 		const user = await this.usersRepository.findOneByOrFail({ id: userId, isDeleted: false });
 		if (!this.userEntityService.isRemoteUser(user)) return;
@@ -892,7 +881,6 @@ export class ApPersonService implements OnModuleInit {
 	 * @param src 移行元アカウント（リモートかつupdatePerson後である必要がある、というかこれ自体がupdatePersonで呼ばれる前提）
 	 * @param movePreventUris ここに列挙されたURIにsrc.movedToUriが含まれる場合、移行処理はしない（無限ループ防止）
 	 */
-	@bindThis
 	private async processRemoteMove(src: MiRemoteUser, movePreventUris: string[] = []): Promise<string> {
 		if (!src.movedToUri) return 'skip: no movedToUri';
 		if (src.uri === src.movedToUri) return 'skip: movedTo itself (src)'; // ？？？
@@ -937,7 +925,6 @@ export class ApPersonService implements OnModuleInit {
 		return 'ok';
 	}
 
-	@bindThis
 	private async isPublicCollection(collection: string | ICollection | IOrderedCollection | undefined, resolver: Resolver): Promise<boolean> {
 		if (collection) {
 			const resolved = await resolver.resolveCollection(collection);

@@ -10,12 +10,11 @@ import * as Redis from 'ioredis';
 import * as WebSocket from 'ws';
 import { DI } from '@/di-symbols.js';
 import type { MiAccessToken } from '@features/persistence/backend/repositories/models.js';
-import { bindThis } from '@features/runtime/backend/decorators.js';
 import type { MiLocalUser } from '@features/users/backend/models/User.js';
-import type { GlobalEvents } from '@features/runtime/backend/services/GlobalEventService.js';
+import type { GlobalEvents } from '@features/runtime/backend/services/GlobalEventPublishService.js';
 import { UserService } from '@features/users/backend/services/UserService.js';
 import { AuthenticateService, AuthenticationError } from '@features/auth/backend/transport/AuthenticateService.js';
-import { GlobalEventSubscriber, type InternalEvent } from '@features/runtime/backend/services/GlobalEventSubscriber.js';
+import { GlobalEventSubscribeService, type InternalEvent } from '@features/runtime/backend/services/GlobalEventSubscribeService.js';
 import MainStreamConnection, { ConnectionRequest } from './stream/Connection.js';
 import { StreamingChannelFanout } from './stream/StreamingChannelFanout.js';
 import type * as http from 'node:http';
@@ -35,14 +34,13 @@ export class StreamingApiServerService {
 	#userConnections = new Map<MiLocalUser['id'], Map<WebSocket.WebSocket, { user: MiLocalUser; app: MiAccessToken | null; }>>();
 
 	constructor(
-		private globalEventSubscriber: GlobalEventSubscriber,
+		private globalEventSubscriber: GlobalEventSubscribeService,
 		private moduleRef: ModuleRef,
 		private authenticateService: AuthenticateService,
 		private usersService: UserService,
 	) {
 	}
 
-	@bindThis
 	public async attach(server: http.Server): Promise<void> {
 		const wss = this.#wss = new WebSocket.WebSocketServer({
 			noServer: true,
@@ -184,7 +182,6 @@ export class StreamingApiServerService {
 		}, 1000 * 60);
 	}
 
-	@bindThis
 	private onInternalEvent(message: InternalEvent): void {
 		switch (message.type) {
 			case 'userChangeSuspendedState': {
@@ -214,7 +211,6 @@ export class StreamingApiServerService {
 		}
 	}
 
-	@bindThis
 	private closeUserConnections(
 		userId: MiLocalUser['id'],
 		predicate: (ctx: { user: MiLocalUser; app: MiAccessToken | null; }) => boolean,
@@ -229,7 +225,6 @@ export class StreamingApiServerService {
 		}
 	}
 
-	@bindThis
 	private onUserConnected(user: MiLocalUser, connection: WebSocket.WebSocket, app: MiAccessToken | null): void {
 		let connections = this.#userConnections.get(user.id);
 		if (!connections) {
@@ -253,7 +248,6 @@ export class StreamingApiServerService {
 		});
 	}
 
-	@bindThis
 	private onUserDisconnected(user: MiLocalUser, connection: WebSocket.WebSocket): void {
 		const connections = this.#userConnections.get(user.id);
 		if (connections) {
@@ -271,7 +265,6 @@ export class StreamingApiServerService {
 		}
 	}
 
-	@bindThis
 	public detach(): Promise<void> {
 		return this.#detaching ??= (async () => {
 			this.#stopping = true;

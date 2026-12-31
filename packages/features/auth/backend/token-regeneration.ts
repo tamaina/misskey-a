@@ -8,7 +8,7 @@ import type { DataSource } from 'typeorm';
 import { MiUser } from '@features/users/backend/models/User.js';
 import { MiUserProfile } from '@features/users/backend/models/UserProfile.js';
 import type { BrowserSessionIdentity } from '@features/api/backend/transport/context.js';
-import type { GlobalEventService } from '@features/runtime/backend/services/GlobalEventService.js';
+import type { GlobalEventPublishService } from '@features/runtime/backend/services/GlobalEventPublishService.js';
 import { MiBrowserSession } from './models/BrowserSession.js';
 import { MiUserSecurityKey } from './models/UserSecurityKey.js';
 import type { BrowserSessionService } from './services/BrowserSessionService.js';
@@ -22,7 +22,7 @@ import { generateNativeUserToken } from './utility/token.js';
 export interface TokenRegenerationDependencies {
 	db: Pick<DataSource, 'transaction'>;
 	browserSessionService: Pick<BrowserSessionService, 'revokeAllOwned'>;
-	globalEventService: Pick<GlobalEventService, 'publishInternalEvent' | 'publishMainStream'>;
+	globalEventService: Pick<GlobalEventPublishService, 'publishInternalEvent' | 'publishMainStream'>;
 }
 
 type Authority = {

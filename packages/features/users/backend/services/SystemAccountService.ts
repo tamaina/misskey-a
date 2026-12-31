@@ -11,12 +11,11 @@ import { DataSource, IsNull } from 'typeorm';
 import bcrypt from 'bcryptjs';
 import { MiSystemAccount, MiUsedUsername, MiUserKeypair, MiUserProfile, type UsersRepository, type SystemAccountsRepository } from '@features/persistence/backend/repositories/models.js';
 import type { MiMeta, UserProfilesRepository } from '@features/persistence/backend/repositories/models.js';
-import type { GlobalEvents } from '@features/runtime/backend/services/GlobalEventService.js';
+import type { GlobalEvents } from '@features/runtime/backend/services/GlobalEventPublishService.js';
 import { MemoryKVCache } from '@features/runtime/backend/cache/cache.js';
 import { MiLocalUser, MiUser } from '@features/users/backend/models/User.js';
-import { GlobalEventSubscriber, type InternalEvent } from '@features/runtime/backend/services/GlobalEventSubscriber.js';
+import { GlobalEventSubscribeService, type InternalEvent } from '@features/runtime/backend/services/GlobalEventSubscribeService.js';
 import { DI } from '@/di-symbols.js';
-import { bindThis } from '@features/runtime/backend/decorators.js';
 import { generateNativeUserToken } from '@features/auth/backend/utility/token.js';
 import { IdService } from '@features/runtime/backend/services/IdService.js';
 import { genRsaKeyPair } from '@features/federation/backend/utility/gen-key-pair.js';
@@ -45,14 +44,13 @@ export class SystemAccountService implements OnApplicationShutdown {
 		private userProfilesRepository: UserProfilesRepository,
 
 		private idService: IdService,
-		globalEventSubscriber: GlobalEventSubscriber,
+		globalEventSubscriber: GlobalEventSubscribeService,
 	) {
 		this.cache = new MemoryKVCache<MiLocalUser>(1000 * 60 * 10); // 10m
 
-		this.unsubscribe = globalEventSubscriber.subscribeInternal(this.onInternalEvent);
+		this.unsubscribe = globalEventSubscriber.subscribeInternal(event => this.onInternalEvent(event));
 	}
 
-	@bindThis
 	private async onInternalEvent({ type, body }: InternalEvent): Promise<void> {
 		switch (type) {
 			case 'metaUpdated': {
@@ -70,14 +68,12 @@ export class SystemAccountService implements OnApplicationShutdown {
 		}
 	}
 
-	@bindThis
 	public async list(): Promise<MiSystemAccount[]> {
 		const accounts = await this.systemAccountsRepository.findBy({});
 
 		return accounts;
 	}
 
-	@bindThis
 	public async fetch(type: typeof SYSTEM_ACCOUNT_TYPES[number]): Promise<MiLocalUser> {
 		const cached = this.cache.get(type);
 		if (cached) return cached;
@@ -100,7 +96,6 @@ export class SystemAccountService implements OnApplicationShutdown {
 		}
 	}
 
-	@bindThis
 	private async createCorrespondingUser(type: typeof SYSTEM_ACCOUNT_TYPES[number], extra: {
 		username: MiUser['username'];
 		name?: MiUser['name'];
@@ -172,7 +167,6 @@ export class SystemAccountService implements OnApplicationShutdown {
 		return account as MiLocalUser;
 	}
 
-	@bindThis
 	public async updateCorrespondingUserProfile(type: typeof SYSTEM_ACCOUNT_TYPES[number], extra: {
 		name?: string | null;
 		description?: MiUserProfile['description'];
@@ -199,13 +193,11 @@ export class SystemAccountService implements OnApplicationShutdown {
 		return updated;
 	}
 
-	@bindThis
 	public dispose(): void {
 		this.unsubscribe();
 		this.cache.dispose();
 	}
 
-	@bindThis
 	public onApplicationShutdown(signal?: string): void {
 		this.dispose();
 	}

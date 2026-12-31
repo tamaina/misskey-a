@@ -8,7 +8,6 @@ import { DataSource } from 'typeorm';
 import * as Redis from 'ioredis';
 import type { FollowingsRepository, InstancesRepository, MiMeta } from '@features/persistence/backend/repositories/models.js';
 import { DI } from '@/di-symbols.js';
-import { bindThis } from '@features/runtime/backend/decorators.js';
 import { acquireChartInsertLock } from '@features/runtime/backend/cache/distributed-lock.js';
 import Chart from './core.js';
 import { ChartLoggerService } from '@features/statistics/backend/services/ChartLoggerService.js';
@@ -114,7 +113,6 @@ export default class FederationChart extends Chart<typeof schema> { // eslint-di
 		};
 	}
 
-	@bindThis
 	public async deliverd(host: string, succeeded: boolean): Promise<void> {
 		await this.commit(succeeded ? {
 			'deliveredInstances': [host],
@@ -123,7 +121,6 @@ export default class FederationChart extends Chart<typeof schema> { // eslint-di
 		});
 	}
 
-	@bindThis
 	public async inbox(host: string): Promise<void> {
 		await this.commit({
 			'inboxInstances': [host],

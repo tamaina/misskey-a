@@ -12,7 +12,6 @@ import { truncate } from '@features/runtime/backend/formatting/truncate.js';
 import { DB_MAX_IMAGE_COMMENT_LENGTH } from '@features/drive/backend/image-comment-limit.js';
 import { DriveService } from '@features/drive/backend/services/DriveService.js';
 import type { Logger } from '@features/runtime/backend/logging/logger.js';
-import { bindThis } from '@features/runtime/backend/decorators.js';
 import { checkHttps } from '../utility/check-https.js';
 import { ApResolverService } from './ApResolverService.js';
 import { ApLoggerService } from './ApLoggerService.js';
@@ -39,7 +38,6 @@ export class ApImageService {
 	/**
 	 * Imageを作成します。
 	 */
-	@bindThis
 	public async createImage(actor: MiRemoteUser, value: string | IObject): Promise<MiDriveFile | null> {
 		// 投稿者が凍結されていたらスキップ
 		if ((actor.isSuspended || actor.isRemoteSuspended)) {
@@ -89,7 +87,6 @@ export class ApImageService {
 	 *
 	 * ImageをリモートサーバーからフェッチしてMisskeyに登録しそれを返します。
 	 */
-	@bindThis
 	public async resolveImage(actor: MiRemoteUser, value: string | IObject): Promise<MiDriveFile | null> {
 		// TODO: Misskeyに対象のImageが登録されていればそれを返す
 

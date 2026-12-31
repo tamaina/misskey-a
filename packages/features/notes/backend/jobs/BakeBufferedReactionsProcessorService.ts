@@ -5,7 +5,6 @@
 
 import { Inject, Injectable } from '@nestjs/common';
 import type { Logger } from '@features/runtime/backend/logging/logger.js';
-import { bindThis } from '@features/runtime/backend/decorators.js';
 import { ReactionsBufferingService } from '../services/ReactionsBufferingService.js';
 import { QueueLoggerService } from '@features/runtime/backend/queue/QueueLoggerService.js';
 import type * as Bull from 'bullmq';
@@ -26,7 +25,6 @@ export class BakeBufferedReactionsProcessorService {
 		this.logger = this.queueLoggerService.logger.createSubLogger('bake-buffered-reactions');
 	}
 
-	@bindThis
 	public async process(): Promise<void> {
 		if (!this.meta.enableReactionsBuffering) {
 			this.logger.info('Reactions buffering is disabled. Skipping...');

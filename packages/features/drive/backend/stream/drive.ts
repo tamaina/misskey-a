@@ -4,9 +4,8 @@
  */
 
 import { Inject, Injectable, Scope } from '@nestjs/common';
-import { bindThis } from '@features/runtime/backend/decorators.js';
 import type { JsonObject } from '@features/runtime/backend/formatting/json-value.js';
-import type { EventTypesToEventPayload, DriveEventTypes } from '@features/runtime/backend/services/GlobalEventService.js';
+import type { EventTypesToEventPayload, DriveEventTypes } from '@features/runtime/backend/services/GlobalEventPublishService.js';
 import Channel, { type ChannelRequest } from '@features/api/backend/transport/stream/channel.js';
 import { REQUEST } from '@nestjs/core';
 
@@ -24,18 +23,15 @@ export class DriveChannel extends Channel {
 		super(request);
 	}
 
-	@bindThis
 	public async init(params: JsonObject) {
 		// Subscribe drive stream
 		this.subscriber.on(`driveStream:${this.user!.id}`, this.onData);
 	}
 
-	@bindThis
-	private async onData(data: EventTypesToEventPayload<DriveEventTypes>) {
+	private readonly onData = async (data: EventTypesToEventPayload<DriveEventTypes>) => {
 		this.send(data);
-	}
+	};
 
-	@bindThis
 	public dispose() {
 		this.subscriber.off(`driveStream:${this.user?.id}`, this.onData);
 	}

@@ -15,7 +15,6 @@ import { createTemp } from '@features/runtime/backend/io/create-temp.js';
 import type { MiFollowing } from '../models/Following.js';
 import { UtilityService } from '@features/federation/backend/services/UtilityService.js';
 import { NotificationService } from '@features/notifications/backend/services/NotificationService.js';
-import { bindThis } from '@features/runtime/backend/decorators.js';
 import { QueueLoggerService } from '@features/runtime/backend/queue/QueueLoggerService.js';
 import type * as Bull from 'bullmq';
 import type { DbExportFollowingData } from '@features/runtime/backend/queue/types.js';
@@ -42,7 +41,6 @@ export class ExportFollowingProcessorService {
 		this.logger = this.queueLoggerService.logger.createSubLogger('export-following');
 	}
 
-	@bindThis
 	public async process(job: Bull.Job<DbExportFollowingData>): Promise<void> {
 		this.logger.info(`Exporting following of ${job.data.user.id} ...`);
 
