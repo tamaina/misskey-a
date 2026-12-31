@@ -1,13 +1,17 @@
 ## 9000.1.1
 
-### General
--
-
-### Client
--
+### 本家 develop 追従
+- 本家 Misskey develop（`5afafd6919`、2026.12.2-alpha.0）に追従しました。 (#424)
+- `@bindThis` デコレータを廃止し、コールバックへ渡すメソッドをアロー関数プロパティや `.bind()` に置き換えました。eslint に `@typescript-eslint/unbound-method` を追加しています。
+- バックエンドのイベントサービスを `GlobalEventPublishService` / `GlobalEventSubscribeService` に改名しました。
+- MkAvatar の平均色表示から Canvas をなくし、MkImgWithBlurhash の表示幅計測をやめました。Blurhash 描画時の WebGL リソースリークも修正しました（buraha 0.0.3）。
+- 起動時の最初のテーマ適用では View Transition を行わないようにし、サーバーのデフォルトテーマに id が無い場合も適用するようにしました。
+- ナビゲーションのアンマウント時に resize リスナーを解除するようにしました。
+- 依存パッケージを更新しました（tar 8.2.3 のセキュリティ更新を含む）。
 
 ### Server
--
+- メール送信元の設定が不正な場合は保存を拒否するようにしました（`INVALID_EMAIL_SENDER`）。
+- プライベートネットワーク宛ての接続判定で IPv4 互換 IPv6 アドレスを拒否するようにしました。
 
 
 ## 9000.1.0
