@@ -34,7 +34,6 @@ function bound<T extends object, K extends keyof T>(obj: T, key: K): T[K] {
 	return (typeof value === 'function' ? (value as (...args: unknown[]) => unknown).bind(obj) : value) as T[K];
 }
 
-
 const date = new Date('2026-01-02T03:04:05.000Z');
 const factoryProviders = featureServiceProviders.filter((provider): provider is FactoryProvider => typeof provider === 'object' && 'useFactory' in provider && typeof provider.provide === 'symbol');
 const classProviders = featureServiceProviders.filter((provider): provider is FactoryProvider => typeof provider === 'object' && 'useFactory' in provider && typeof provider.provide === 'function');

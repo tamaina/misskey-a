@@ -32,7 +32,6 @@ function bound<T extends object, K extends keyof T>(obj: T, key: K): T[K] {
 	return (typeof value === 'function' ? (value as (...args: unknown[]) => unknown).bind(obj) : value) as T[K];
 }
 
-
 function fixture<Model>(fields: Partial<Model>): Model {
 	return fields as Model;
 }

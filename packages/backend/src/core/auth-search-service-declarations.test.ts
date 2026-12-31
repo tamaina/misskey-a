@@ -39,7 +39,6 @@ function bound<T extends object, K extends keyof T>(obj: T, key: K): T[K] {
 	return (typeof value === 'function' ? (value as (...args: unknown[]) => unknown).bind(obj) : value) as T[K];
 }
 
-
 vi.mock('@simplewebauthn/server', () => ({
 	generateAuthenticationOptions: vi.fn(), generateRegistrationOptions: vi.fn(),
 	verifyAuthenticationResponse: vi.fn(), verifyRegistrationResponse: vi.fn(),
