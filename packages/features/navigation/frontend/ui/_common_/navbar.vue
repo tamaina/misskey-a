@@ -105,7 +105,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 
 <script lang="ts" setup>
 import { useLocale } from 'virtual:vite-vue-internationalization';
-import { computed, defineAsyncComponent, ref, watch } from 'vue';
+import { computed, defineAsyncComponent, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { openInstanceMenu } from '@features/navigation/frontend/ui/_common_/common.js';
 import * as os from '@features/ui/frontend/os.js';
 import { navbarItemDef } from '@features/navigation/frontend/navbar.js';
@@ -148,7 +148,13 @@ function calcViewState() {
 	forceIconOnly.value = window.innerWidth <= 1279;
 }
 
-window.addEventListener('resize', calcViewState);
+onMounted(() => {
+	window.addEventListener('resize', calcViewState);
+});
+
+onBeforeUnmount(() => {
+	window.removeEventListener('resize', calcViewState);
+});
 
 watch(store.r.menuDisplay, () => {
 	calcViewState();
