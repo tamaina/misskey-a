@@ -34,6 +34,12 @@ import { FindOperator } from 'typeorm';
 import type { FindOptionsWhere, SelectQueryBuilder } from 'typeorm';
 import type { Inputs } from '@features/index/backend/service-definitions.js';
 
+function bound<T extends object, K extends keyof T>(obj: T, key: K): T[K] {
+	const value = obj[key];
+	return (typeof value === 'function' ? (value as (...args: unknown[]) => unknown).bind(obj) : value) as T[K];
+}
+
+
 vi.mock('@simplewebauthn/server', () => ({
 	generateAuthenticationOptions: vi.fn(), generateRegistrationOptions: vi.fn(),
 	verifyAuthenticationResponse: vi.fn(), verifyRegistrationResponse: vi.fn(),
@@ -168,7 +174,7 @@ describe('auth and search declaration boundaries', () => {
 			return { affected: previous === remaining.length ? 0 : 1, raw: [], generatedMaps: [] };
 		});
 		const service = authSecurityServices.create(inputs).UserAuthService;
-		const authenticate = service.twoFactorAuthenticate;
+		const authenticate = bound(service, 'twoFactorAuthenticate');
 		await authenticate(mockDeep<MiUserProfile>({ userId: 'user', twoFactorBackupSecret: ['used', 'keep'] }), 'used');
 		expect(inputs.userProfilesRepository.update).toHaveBeenCalledWith(expect.objectContaining({ userId: 'user' }), { twoFactorBackupSecret: expect.any(Function) });
 		expect(remaining).toEqual(['keep']);
@@ -282,7 +288,7 @@ describe('auth and search declaration boundaries', () => {
 		const factory = userSearchServices.create(inputs).UserSearchService;
 		const direct = new UserSearchService(inputs.config, inputs.usersRepository, inputs.userProfilesRepository, inputs.followingsRepository, inputs.mutingsRepository, inputs.userEntityService);
 		for (const service of [factory, direct]) {
-			const search = service.searchByUsernameAndHost;
+			const search = bound(service, 'searchByUsernameAndHost');
 			expect(await search({ username: 'Name' }, { limit: 2, detail: false }, null)).toEqual([]);
 			expect(Reflect.get(service, 'userEntityService')).toBe(inputs.userEntityService);
 		}

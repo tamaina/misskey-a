@@ -37,7 +37,8 @@ test('partial upload cleans all attempted keys at the original storage destinati
 		}),
 	});
 
-	const { save } = drive as unknown as { save(file: MiDriveFile, path: string, name: string, type: string, hash: string, size: number): Promise<MiDriveFile> };
+	const driveService = drive as unknown as { save(file: MiDriveFile, path: string, name: string, type: string, hash: string, size: number): Promise<MiDriveFile> };
+	const save = driveService.save.bind(driveService);
 	await expect(save({} as MiDriveFile, '/unused', 'example.png', 'image/png', 'hash', 1))
 		.rejects.toThrow('upload response lost');
 	expect(upload).toHaveBeenCalledTimes(2);
