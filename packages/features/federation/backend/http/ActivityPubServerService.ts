@@ -9,7 +9,7 @@ import { Inject, Injectable } from '@nestjs/common';
 import { negotiateMediaType } from './negotiate-media-type.js';
 import { parseRequestSignature } from '@misskey-dev/node-http-message-signatures';
 import { Brackets, In, IsNull, LessThan, Not } from 'typeorm';
-import vary from 'vary';
+import { vary } from 'vary';
 import secureJson from 'secure-json-parse';
 import { DI } from '@/di-symbols.js';
 import type { FollowingsRepository, NotesRepository, EmojisRepository, NoteReactionsRepository, UserProfilesRepository, UserNotePiningsRepository, UsersRepository, FollowRequestsRepository, MiMeta } from '@features/persistence/backend/repositories/models.js';

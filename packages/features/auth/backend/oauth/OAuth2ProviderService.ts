@@ -15,11 +15,11 @@ import type { SudoIdentity } from '../sudo.js';
 import dns from 'node:dns/promises';
 import { Inject, Injectable, OnApplicationShutdown } from '@nestjs/common';
 import httpLinkHeader from 'http-link-header';
-import ipaddr from 'ipaddr.js';
 import fastifyCors from '@fastify/cors';
 import { verifyChallenge } from 'pkce-challenge';
 import { findAll, findOne, textContent } from 'domutils';
 import { permissions as kinds } from 'misskey-js';
+import { isPrivateIp } from '@features/runtime/backend/utility/is-private-ip.js';
 import { HttpRequestService } from '@features/runtime/backend/services/HttpRequestService.js';
 import { IdService } from '@features/runtime/backend/services/IdService.js';
 import { AuthenticateService } from '../transport/AuthenticateService.js';
@@ -560,7 +560,7 @@ export class OAuth2ProviderService implements OnApplicationShutdown {
 		// or any other implementation-specific internal IP address."
 		if (!strictRetrieval && (process.env.NODE_ENV !== 'test' || process.env.MISSKEY_TEST_CHECK_IP_RANGE === '1')) {
 			const lookup = await dns.lookup(clientUrl.hostname);
-			if (ipaddr.parse(lookup.address).range() !== 'unicast') {
+			if (isPrivateIp(lookup.address)) {
 				throw new InvalidRequestError('client_id resolves to disallowed IP range.');
 			}
 		}

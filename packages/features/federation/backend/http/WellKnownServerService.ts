@@ -5,7 +5,7 @@
 
 import { Inject, Injectable } from '@nestjs/common';
 import { IsNull } from 'typeorm';
-import vary from 'vary';
+import { vary } from 'vary';
 import { negotiateMediaType } from './negotiate-media-type.js';
 import { DI } from '@/di-symbols.js';
 import type { MiMeta, UsersRepository } from '@features/persistence/backend/repositories/models.js';

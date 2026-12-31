@@ -17,7 +17,7 @@ function setup() {
 	const resolver = vi.fn(async () => ({ id: 'resolved-from-host' }));
 	return {
 		resolver,
-		run: (source: string, importer: string | undefined) => handler.call({ resolve: resolver } as never, source, importer, { attributes: {}, isEntry: false, importerRawId: undefined, importerAttributes: {} }),
+		run: (source: string, importer: string | undefined) => handler.call({ resolve: resolver } as never, source, importer, { attributes: {}, isEntry: false, importerRawId: undefined, importerAttributes: {} } as never),
 	};
 }
 

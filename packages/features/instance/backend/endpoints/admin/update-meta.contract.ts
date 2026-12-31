@@ -8,7 +8,7 @@ import { oc, type Meta } from '@orpc/contract';
 import * as v from 'valibot';
 import { objectInput, objectInputWithRest } from '../input.schema.js';
 import { wireJson } from '../wire-json.schema.js';
-import { commonErrors } from '../../../../api/backend/transport/errors.schema.js';
+import { apiErrorData, commonErrors } from '../../../../api/backend/transport/errors.schema.js';
 
 export const updateMetaContract = oc.$meta({
 	requestName: 'admin/update-meta',
@@ -18,7 +18,7 @@ export const updateMetaContract = oc.$meta({
 	kind: 'write:admin:meta',
 } as const satisfies Meta & ApiProcedureMetadata)
 	.route({ method: 'POST', path: '/admin/update-meta', tags: ['admin'], successStatus: 204 })
-	.errors({ ...commonErrors })
+	.errors({ ...commonErrors, INVALID_EMAIL_SENDER: { status: 400, data: apiErrorData } })
 	.input(objectInput({
 	'disableRegistration': v.exactOptional(v.nullable(v.boolean())),
 	'pinnedUsers': v.exactOptional(v.nullable(v.array(v.string()))),

@@ -12,6 +12,7 @@ import type { Logger } from '@features/runtime/backend/logging/logger.js';
 import type { MiMeta, UserProfilesRepository } from '@features/persistence/backend/repositories/models.js';
 import { LoggerService } from '@features/runtime/backend/services/LoggerService.js';
 import { HttpRequestService } from '@features/runtime/backend/services/HttpRequestService.js';
+import { getEmailSender } from './email-sender.js';
 import { EmailTemplate } from './email-template.js';
 
 @Injectable()
@@ -66,10 +67,7 @@ export class EmailService {
 
 		try {
 			const info = await transporter.sendMail({
-				from: this.meta.name ? {
-					name: this.meta.name,
-					address: this.meta.email!,
-				} : this.meta.email!,
+				from: getEmailSender(this.meta),
 				to: to,
 				subject: subject,
 				text: text,
