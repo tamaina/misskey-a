@@ -5,7 +5,7 @@
 import type { WebhooksRepository } from '../../../../../persistence/backend/repositories/models.js';
 import { MiWebhook } from '../../../models/Webhook.js';
 import { authorizeLegacyChatWebhook } from '../../../legacy-chat-authorization.js';
-import { GlobalEventService } from '../../../../../runtime/backend/services/GlobalEventService.js';
+import { GlobalEventPublishService } from '../../../../../runtime/backend/services/GlobalEventPublishService.js';
 import { apiError } from '../../../../../api/backend/transport/orpc-error.js';
 import { iWebhooksUpdateErrors, iWebhooksUpdateContract } from './update.contract.js';
 import type { MiLocalUser } from '../../../../../users/backend/models/User.js';
@@ -13,7 +13,7 @@ import { createApiProcedure } from '@features/api/backend/transport/api-procedur
 import { requirePrincipal } from '../../../../../api/backend/transport/middleware.js';
 export interface IWebhooksUpdateDependencies {
 	webhooksRepository: WebhooksRepository;
-	globalEventService: Pick<GlobalEventService, 'publishInternalEvent'>;
+	globalEventService: Pick<GlobalEventPublishService, 'publishInternalEvent'>;
 }
 export function createIWebhooksUpdateProcedure(deps: IWebhooksUpdateDependencies) {
 	return createApiProcedure<MiLocalUser>()(iWebhooksUpdateContract)

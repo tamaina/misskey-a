@@ -8,7 +8,6 @@ import { DataSource } from 'typeorm';
 import * as Redis from 'ioredis';
 import type { MiDriveFile } from '@features/drive/backend/models/DriveFile.js';
 import { DI } from '@/di-symbols.js';
-import { bindThis } from '@features/runtime/backend/decorators.js';
 import { acquireChartInsertLock } from '@features/runtime/backend/cache/distributed-lock.js';
 import Chart from './core.js';
 import { ChartLoggerService } from '@features/statistics/backend/services/ChartLoggerService.js';
@@ -40,7 +39,6 @@ export default class DriveChart extends Chart<typeof schema> { // eslint-disable
 		return {};
 	}
 
-	@bindThis
 	public async update(file: MiDriveFile, isAdditional: boolean): Promise<void> {
 		const fileSizeKb = file.size / 1000;
 		await this.commit(file.userHost === null ? {

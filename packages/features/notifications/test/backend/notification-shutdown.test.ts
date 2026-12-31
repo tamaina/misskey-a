@@ -67,7 +67,7 @@ vi.mock('node:timers/promises', () => ({
 // Keep the actual NotificationService implementation; avoid bootstrapping its
 // collaborators' transitive server graph or any database infrastructure.
 vi.mock('@features/integrations/backend/services/UserWebhookService.js', () => ({ UserWebhookService: class {} }));
-vi.mock('@features/runtime/backend/services/GlobalEventService.js', () => ({ GlobalEventService: class {} }));
+vi.mock('@features/runtime/backend/services/GlobalEventPublishService.js', () => ({ GlobalEventPublishService: class {} }));
 vi.mock('../../backend/services/PushNotificationService.js', () => ({ PushNotificationService: class {} }));
 vi.mock('../../backend/serializers/NotificationEntityService.js', () => ({ NotificationEntityService: class {} }));
 vi.mock('@features/runtime/backend/services/IdService.js', () => ({ IdService: class {} }));

@@ -9,13 +9,12 @@ import { DI } from '@/di-symbols.js';
 import type { ChannelFollowingsRepository, ChannelsRepository, MiUser } from '@features/persistence/backend/repositories/models.js';
 import { MiChannel } from '@features/persistence/backend/repositories/models.js';
 import { IdService } from '@features/runtime/backend/services/IdService.js';
-import { GlobalEvents, GlobalEventService } from '@features/runtime/backend/services/GlobalEventService.js';
-import { bindThis } from '@features/runtime/backend/decorators.js';
+import { GlobalEvents, GlobalEventPublishService } from '@features/runtime/backend/services/GlobalEventPublishService.js';
 import type { MiLocalUser } from '@features/users/backend/models/User.js';
 import { RedisKVCache } from '@features/runtime/backend/cache/cache.js';
 import { IdentifiableError } from '@features/runtime/backend/errors/identifiable-error.js';
 import { isDuplicateKeyValueError } from '@features/persistence/backend/utility/is-duplicate-key-value-error.js';
-import { GlobalEventSubscriber, type InternalEvent } from '@features/runtime/backend/services/GlobalEventSubscriber.js';
+import { GlobalEventSubscribeService, type InternalEvent } from '@features/runtime/backend/services/GlobalEventSubscribeService.js';
 
 @Injectable()
 export class ChannelFollowingService implements OnModuleInit {
@@ -30,8 +29,8 @@ export class ChannelFollowingService implements OnModuleInit {
 		@Inject(DI.channelFollowingsRepository)
 		private channelFollowingsRepository: ChannelFollowingsRepository,
 		private idService: IdService,
-		private globalEventService: GlobalEventService,
-		globalEventSubscriber: GlobalEventSubscriber,
+		private globalEventService: GlobalEventPublishService,
+		globalEventSubscriber: GlobalEventSubscribeService,
 	) {
 		this.userFollowingChannelsCache = new RedisKVCache<Set<string>>(this.redisClient, 'userFollowingChannels', {
 			lifetime: 1000 * 60 * 30, // 30m
@@ -44,7 +43,7 @@ export class ChannelFollowingService implements OnModuleInit {
 			fromRedisConverter: (value) => new Set(JSON.parse(value)),
 		});
 
-		this.unsubscribe = globalEventSubscriber.subscribeInternal(this.onInternalEvent);
+		this.unsubscribe = globalEventSubscriber.subscribeInternal(event => this.onInternalEvent(event));
 	}
 
 	onModuleInit() {
@@ -58,7 +57,6 @@ export class ChannelFollowingService implements OnModuleInit {
 	 * @param {(boolean|undefined)} [opts.joinUser=undefined] チャンネルオーナーのユーザ情報をJOINするかどうか(falseまたは省略時はJOINしない).
 	 * @param {(boolean|undefined)} [opts.joinBannerFile=undefined] バナー画像のドライブファイルをJOINするかどうか(falseまたは省略時はJOINしない).
 	 */
-	@bindThis
 	public async list(
 		params: {
 			requestUserId: MiUser['id'],
@@ -94,7 +92,6 @@ export class ChannelFollowingService implements OnModuleInit {
 		}
 	}
 
-	@bindThis
 	public async follow(
 		requestUser: MiLocalUser,
 		targetChannel: MiChannel,
@@ -118,7 +115,6 @@ export class ChannelFollowingService implements OnModuleInit {
 		});
 	}
 
-	@bindThis
 	public async unfollow(
 		requestUser: MiLocalUser,
 		targetChannel: MiChannel,
@@ -134,7 +130,6 @@ export class ChannelFollowingService implements OnModuleInit {
 		});
 	}
 
-	@bindThis
 	private async onInternalEvent({ type, body }: InternalEvent): Promise<void> {
 		switch (type) {
 			case 'followChannel': {
@@ -148,13 +143,11 @@ export class ChannelFollowingService implements OnModuleInit {
 		}
 	}
 
-	@bindThis
 	public dispose(): void {
 		this.unsubscribe();
 		this.userFollowingChannelsCache.dispose();
 	}
 
-	@bindThis
 	public onApplicationShutdown(signal?: string | undefined): void {
 		this.dispose();
 	}

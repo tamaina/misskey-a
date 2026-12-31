@@ -3,6 +3,8 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 
+/* eslint-disable @typescript-eslint/unbound-method -- vitest expect()/method capture in these declaration tests */
+
 import { expect, test } from 'vitest';
 import { mockDeep } from 'vitest-mock-extended';
 import type { FlashsRepository } from '@features/persistence/backend/repositories/models.js';

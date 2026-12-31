@@ -5,7 +5,6 @@
 
 import type { AnnouncementsRepository, AnnouncementReadsRepository, MiAnnouncement, MiUser } from '@features/persistence/backend/repositories/models.js';
 import type { Packed } from '@features/index/backend/packed.schema.js';
-import { bindThis } from '@features/runtime/backend/decorators.js';
 import type { IdService } from '@features/runtime/backend/services/IdService.js';
 
 export class AnnouncementEntityService {
@@ -18,7 +17,6 @@ export class AnnouncementEntityService {
 	) {
 	}
 
-	@bindThis
 	public async pack(
 		src: MiAnnouncement['id'] | MiAnnouncement & { isRead?: boolean | null },
 		me?: { id: MiUser['id'] } | null | undefined,
@@ -54,7 +52,6 @@ export class AnnouncementEntityService {
 		};
 	}
 
-	@bindThis
 	public async packMany(
 		announcements: (MiAnnouncement['id'] | MiAnnouncement & { isRead?: boolean | null } | MiAnnouncement)[],
 		me?: { id: MiUser['id'] } | null | undefined,

@@ -5,7 +5,6 @@
 
 import { normalizeTag } from '../utility/normalize-tag.js';
 import type { HashtagsRepository, MiMeta } from '@features/persistence/backend/repositories/models.js';
-import { bindThis } from '@features/runtime/backend/decorators.js';
 import type { UtilityService } from '@features/federation/backend/services/UtilityService.js';
 import { Logger } from '@features/runtime/backend/logging/logger.js';
 import type * as Redis from 'ioredis';
@@ -45,14 +44,12 @@ export class HashtagService {
 	) {
 	}
 
-	@bindThis
 	public async updateHashtags(user: { id: MiUser['id']; host: MiUser['host']; }, tags: string[]) {
 		for (const tag of tags) {
 			await this.updateHashtag(user, tag);
 		}
 	}
 
-	@bindThis
 	public async updateUsertags(user: MiUser, tags: string[]) {
 		for (const tag of tags) {
 			await this.updateHashtag(user, tag, true, true);
@@ -63,7 +60,6 @@ export class HashtagService {
 		}
 	}
 
-	@bindThis
 	public async updateHashtag(user: { id: MiUser['id']; host: MiUser['host']; }, tag: string, isUserAttached = false, inc = true) {
 		tag = normalizeTag(tag);
 
@@ -159,7 +155,6 @@ export class HashtagService {
 		}
 	}
 
-	@bindThis
 	public async updateHashtagsRanking(hashtag: string, userId: MiUser['id']): Promise<void> {
 		const hiddenTags = this.meta.hiddenTags.map(t => normalizeTag(t));
 		if (hiddenTags.includes(hashtag)) return;
@@ -195,7 +190,6 @@ export class HashtagService {
 		redisPipeline.exec();
 	}
 
-	@bindThis
 	public async getChart(hashtag: string, range: number): Promise<number[]> {
 		const now = new Date();
 		now.setMinutes(Math.floor(now.getMinutes() / 10) * 10, 0, 0);
@@ -215,7 +209,6 @@ export class HashtagService {
 		return result.map(x => x[1]) as number[];
 	}
 
-	@bindThis
 	public async getCharts(hashtags: string[], range: number): Promise<Record<string, number[]>> {
 		const now = new Date();
 		now.setMinutes(Math.floor(now.getMinutes() / 10) * 10, 0, 0);

@@ -8,7 +8,6 @@ import type { Packed } from '@features/index/backend/packed.schema.js';
 import { MetaService } from '@features/instance/backend/services/MetaService.js';
 import { NoteEntityService } from '@features/notes/backend/serializers/NoteEntityService.js';
 import { NoteStreamingHidingService } from '@features/api/backend/transport/stream/NoteStreamingHidingService.js';
-import { bindThis } from '@features/runtime/backend/decorators.js';
 import { RoleService } from '@features/roles/backend/services/RoleService.js';
 import { isRenotePacked, isQuotePacked } from '@features/notes/backend/utility/is-renote.js';
 import type { JsonObject } from '@features/runtime/backend/formatting/json-value.js';
@@ -38,7 +37,6 @@ export class HybridTimelineChannel extends Channel {
 		//this.onNote = this.onNote.bind(this);
 	}
 
-	@bindThis
 	public async init(params: JsonObject): Promise<void> {
 		const policies = await this.roleService.getUserPolicies(this.user ? this.user.id : null, this.connection.isNativeOutput);
 		if (!policies.ltlAvailable) return;
@@ -51,8 +49,7 @@ export class HybridTimelineChannel extends Channel {
 		this.subscriber.on('notesStream', this.onNote);
 	}
 
-	@bindThis
-	private async onNote(note: Packed<'Note'>) {
+	private readonly onNote = async (note: Packed<'Note'>) => {
 		const isMe = this.user!.id === note.userId;
 
 		if (this.withFiles && (note.fileIds == null || note.fileIds.length === 0)) return;
@@ -107,9 +104,8 @@ export class HybridTimelineChannel extends Channel {
 		note = filtered;
 
 		this.send('note', await this.noteEntityService.withMyRenoteReaction(note, this.user?.id ?? null));
-	}
+	};
 
-	@bindThis
 	public dispose(): void {
 		// Unsubscribe events
 		this.subscriber.off('notesStream', this.onNote);

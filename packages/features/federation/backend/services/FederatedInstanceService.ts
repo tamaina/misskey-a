@@ -11,7 +11,6 @@ import { MemoryKVCache, RedisKVCache } from '@features/runtime/backend/cache/cac
 import { IdService } from '@features/runtime/backend/services/IdService.js';
 import { DI } from '@/di-symbols.js';
 import { UtilityService } from './UtilityService.js';
-import { bindThis } from '@features/runtime/backend/decorators.js';
 
 @Injectable()
 export class FederatedInstanceService implements OnApplicationShutdown {
@@ -46,7 +45,6 @@ export class FederatedInstanceService implements OnApplicationShutdown {
 		});
 	}
 
-	@bindThis
 	public async fetchOrRegister(host: string): Promise<MiInstance> {
 		host = this.utilityService.toPuny(host);
 
@@ -70,7 +68,6 @@ export class FederatedInstanceService implements OnApplicationShutdown {
 		}
 	}
 
-	@bindThis
 	public async fetch(host: string): Promise<MiInstance | null> {
 		host = this.utilityService.toPuny(host);
 
@@ -88,7 +85,6 @@ export class FederatedInstanceService implements OnApplicationShutdown {
 		}
 	}
 
-	@bindThis
 	public async update(id: MiInstance['id'], data: Partial<MiInstance>): Promise<void> {
 		const result = await this.instancesRepository.createQueryBuilder().update()
 			.set(data)
@@ -102,12 +98,10 @@ export class FederatedInstanceService implements OnApplicationShutdown {
 		this.federatedInstanceCache.set(result.host, result);
 	}
 
-	@bindThis
 	public dispose(): void {
 		this.federatedInstanceCache.dispose();
 	}
 
-	@bindThis
 	public onApplicationShutdown(signal?: string | undefined): void {
 		this.dispose();
 	}

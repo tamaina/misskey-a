@@ -23,7 +23,7 @@ import { McpStreamSubscriptionService } from '../../backend/McpStreamSubscriptio
 import { AntennaEventSubscriptionService } from '@features/timelines/backend/services/AntennaEventSubscriptionService.js';
 import type { QueueService } from '@features/runtime/backend/services/QueueService.js';
 import type { IdService } from '@features/runtime/backend/services/IdService.js';
-import type { GlobalEventSubscriber } from '@features/runtime/backend/services/GlobalEventSubscriber.js';
+import type { GlobalEventSubscribeService } from '@features/runtime/backend/services/GlobalEventSubscribeService.js';
 import { McpEventsService } from '../../backend/McpEventsService.js';
 import { call } from '@orpc/server';
 import { createIWebhooksCreateProcedure } from '@features/integrations/backend/endpoints/i/webhooks/create.js';
@@ -102,7 +102,7 @@ describe.skipIf(!socket)('isolated MCP Events PostgreSQL fixture', () => {
 		const explicit = { ...input, arguments: { channel: 'homeTimeline', params: { withRenotes: true, withFiles: false } } };
 		expect((await service.invoke('events/subscribe', explicit, context) as { id: string }).id).toBe(id);
 		expect((await repos.webhooksRepository.findOneByOrFail({ id })).mcpGeneration).toBe(row.mcpGeneration);
-		const subscriber = { subscribe: async () => () => {}, subscribeInternal: () => () => {} } as unknown as GlobalEventSubscriber; const queue = mockDeep<QueueService>();
+		const subscriber = { subscribe: async () => () => {}, subscribeInternal: () => () => {} } as unknown as GlobalEventSubscribeService; const queue = mockDeep<QueueService>();
 		native.authorize.mockResolvedValue({ webhook: row, frames: [] });
 		let listener = new McpStreamSubscriptionService(repos.webhooksRepository, native, queue, subscriber);
 		listener.onApplicationBootstrap(); await listener.onApplicationShutdown(); listener = new McpStreamSubscriptionService(repos.webhooksRepository, native, queue, subscriber); listener.onApplicationBootstrap();
@@ -224,7 +224,7 @@ describe.skipIf(!socket)('isolated MCP Events PostgreSQL fixture', () => {
 		const input = { cursor: null, ttlMs: 3600000, name: 'antenna.note' as const, arguments: { antennaId: antenna.id }, delivery: { mode: 'webhook' as const, url: 'https://callback.example/antenna', secret: 'whsec_' + Buffer.alloc(32, 42).toString('base64') } };
 		const subscribed = await service.subscribe(user.id, grant.id, input);
 		const queue = mockDeep<QueueService>(); const ids = mockDeep<IdService>(); ids.parse.mockReturnValue({ date: new Date(1000) });
-		const subscriber = { subscribe: async () => () => {}, subscribeInternal: () => () => {} } as unknown as GlobalEventSubscriber;
+		const subscriber = { subscribe: async () => () => {}, subscribeInternal: () => () => {} } as unknown as GlobalEventSubscribeService;
 		const first = new AntennaEventSubscriptionService(repos.webhooksRepository, queue, ids, subscriber);
 		const event = JSON.stringify({ channel: `antennaStream:${antenna.id}`, message: { type: 'note', body: { id: 'synthetic_note', text: 'PRIVATE_SYNTHETIC' } } });
 		await first.receive(event); await first.onApplicationShutdown();

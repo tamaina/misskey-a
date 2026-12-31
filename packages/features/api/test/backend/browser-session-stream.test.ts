@@ -10,7 +10,7 @@ import { Connection } from '../../backend/transport/stream/Connection.js';
 import { waitForChannelReady } from '../../../../backend/test-federation/test/channel-ready.js';
 import type { NotificationService } from '@features/notifications/backend/services/NotificationService.js';
 import type { BrowserSessionService } from '@features/auth/backend/services/BrowserSessionService.js';
-import type { StreamEventEmitter } from '@features/runtime/backend/services/GlobalEventService.js';
+import type { StreamEventEmitter } from '@features/runtime/backend/services/GlobalEventPublishService.js';
 
 function fixture(session = { id: 'session-a', userId: 'owner' }) {
 	const sessions = mockDeep<BrowserSessionService>(); sessions.isActive.mockResolvedValue(true);

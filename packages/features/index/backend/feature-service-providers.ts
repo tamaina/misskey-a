@@ -26,7 +26,7 @@ import { markupServices } from '@features/markup/backend/services.js';
 import { preferencesServices } from '@features/preferences/backend/services.js';
 import { ports } from '@features/index/backend/service-ports.js';
 import { IdService } from '@features/runtime/backend/services/IdService.js';
-import { GlobalEventService } from '@features/runtime/backend/services/GlobalEventService.js';
+import { GlobalEventPublishService } from '@features/runtime/backend/services/GlobalEventPublishService.js';
 import { ModerationLogService } from '@features/moderation/backend/services/ModerationLogService.js';
 import { UserEntityService } from '@features/users/backend/serializers/UserEntityService.js';
 import { NoteEntityService } from '@features/notes/backend/serializers/NoteEntityService.js';
@@ -46,7 +46,7 @@ const legacyServiceBindings = [
 	bindLegacyService(ports.httpRequestService, HttpRequestService),
 	bindLegacyService(ports.loggerService, LoggerService),
 	bindLegacyService(ports.idService, IdService),
-	bindLegacyService(ports.globalEventService, GlobalEventService),
+	bindLegacyService(ports.globalEventService, GlobalEventPublishService),
 	bindLegacyService(ports.moderationLogService, ModerationLogService),
 	bindLegacyService(ports.userEntityService, UserEntityService),
 	bindLegacyService(ports.noteEntityService, NoteEntityService),

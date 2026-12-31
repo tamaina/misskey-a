@@ -10,7 +10,6 @@ import type { Config } from '@/config.js';
 import type { IPoll } from '@features/notes/backend/models/Poll.js';
 import type { MiRemoteUser } from '@features/users/backend/models/User.js';
 import type { Logger } from '@features/runtime/backend/logging/logger.js';
-import { bindThis } from '@features/runtime/backend/decorators.js';
 import { getOneApId, isQuestion } from '../protocol/type.js';
 import { UtilityService } from './UtilityService.js';
 import { ApLoggerService } from './ApLoggerService.js';
@@ -42,7 +41,6 @@ export class ApQuestionService {
 		this.logger = this.apLoggerService.logger;
 	}
 
-	@bindThis
 	public async extractPollFromQuestion(source: string | IObject, resolver?: Resolver): Promise<IPoll> {
 		// eslint-disable-next-line no-param-reassign
 		if (resolver == null) resolver = await this.apResolverService.createResolver();
@@ -70,7 +68,6 @@ export class ApQuestionService {
 	 * @param uri URI of AP Question object
 	 * @returns true if updated
 	 */
-	@bindThis
 	public async updateQuestion(value: string | IObject, actor?: MiRemoteUser, resolver?: Resolver): Promise<boolean> {
 		const uri = typeof value === 'string' ? value : value.id;
 		if (uri == null) throw new Error('uri is null');

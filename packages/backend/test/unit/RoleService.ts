@@ -30,7 +30,7 @@ import { genAidx } from '@features/runtime/backend/id/aidx.js';
 import { CacheService } from '@features/users/backend/services/CacheService.js';
 import { IdService } from '@features/runtime/backend/services/IdService.js';
 import { FanoutTimelineService } from '@features/timelines/backend/services/FanoutTimelineService.js';
-import { GlobalEventService } from '@features/runtime/backend/services/GlobalEventService.js';
+import { GlobalEventPublishService } from '@features/runtime/backend/services/GlobalEventPublishService.js';
 import type { Packed } from '@features/index/backend/packed.schema.js';
 import { secureRndstr } from '@features/auth/backend/utility/secure-rndstr.js';
 import { NotificationService } from '@features/notifications/backend/services/NotificationService.js';
@@ -119,7 +119,7 @@ describe('RoleService', () => {
 				RoleService,
 				CacheService,
 				IdService,
-				GlobalEventService,
+				GlobalEventPublishService,
 				UserEntityService,
 				{
 					provide: NotificationService,
@@ -234,7 +234,7 @@ describe('RoleService', () => {
 			const pipeline = mock<ChainableCommander>();
 			const createPipeline = vi.spyOn(app.get<Redis>(DI.redisForTimelines), 'pipeline').mockReturnValue(pipeline);
 			const push = app.get(FanoutTimelineService).push;
-			const publish = vi.spyOn(app.get(GlobalEventService), 'publishRoleTimelineStream').mockImplementation(() => {});
+			const publish = vi.spyOn(app.get(GlobalEventPublishService), 'publishRoleTimelineStream').mockImplementation(() => {});
 			return { getUserRoles, pipeline, createPipeline, push, publish };
 		}
 

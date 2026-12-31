@@ -4,7 +4,6 @@
  */
 
 import * as Redis from 'ioredis';
-import { bindThis } from '../decorators.js';
 
 export class RedisKVCache<T> {
 	private readonly lifetime: number;
@@ -31,7 +30,6 @@ export class RedisKVCache<T> {
 		this.fromRedisConverter = opts.fromRedisConverter;
 	}
 
-	@bindThis
 	public async set(key: string, value: T): Promise<void> {
 		this.memoryCache.set(key, value);
 		if (this.lifetime === Infinity) {
@@ -48,7 +46,6 @@ export class RedisKVCache<T> {
 		}
 	}
 
-	@bindThis
 	public async get(key: string): Promise<T | undefined> {
 		const memoryCached = this.memoryCache.get(key);
 		if (memoryCached !== undefined) return memoryCached;
@@ -64,7 +61,6 @@ export class RedisKVCache<T> {
 		return value;
 	}
 
-	@bindThis
 	public async delete(key: string): Promise<void> {
 		this.memoryCache.delete(key);
 		await this.redisClient.del(`kvcache:${this.name}:${key}`);
@@ -77,7 +73,6 @@ export class RedisKVCache<T> {
 	 *   * Without an `await`, consecutive calls could race. An unlucky race could result in the older write overwriting the newer value.
 	 *   * Not awaiting here makes the entire cache non-consistent. The prevents many possible uses.
 	 */
-	@bindThis
 	public async fetch(key: string, fresh = false): Promise<T> {
 		// Authorization snapshots can use the native fetcher without reading or
 		// publishing stale shared cache state.
@@ -94,7 +89,6 @@ export class RedisKVCache<T> {
 		return value;
 	}
 
-	@bindThis
 	public async refresh(key: string) {
 		const value = await this.fetcher(key);
 		await this.set(key, value);
@@ -102,12 +96,10 @@ export class RedisKVCache<T> {
 		// TODO: イベント発行して他プロセスのメモリキャッシュも更新できるようにする
 	}
 
-	@bindThis
 	public gc() {
 		this.memoryCache.gc();
 	}
 
-	@bindThis
 	public dispose() {
 		this.memoryCache.dispose();
 	}
@@ -138,7 +130,6 @@ export class RedisSingleCache<T> {
 		this.fromRedisConverter = opts.fromRedisConverter;
 	}
 
-	@bindThis
 	public async set(value: T): Promise<void> {
 		this.memoryCache.set(value);
 		if (this.lifetime === Infinity) {
@@ -155,7 +146,6 @@ export class RedisSingleCache<T> {
 		}
 	}
 
-	@bindThis
 	public async get(): Promise<T | undefined> {
 		const memoryCached = this.memoryCache.get();
 		if (memoryCached !== undefined) return memoryCached;
@@ -171,7 +161,6 @@ export class RedisSingleCache<T> {
 		return value;
 	}
 
-	@bindThis
 	public async delete(): Promise<void> {
 		this.memoryCache.delete();
 		await this.redisClient.del(`singlecache:${this.name}`);
@@ -184,7 +173,6 @@ export class RedisSingleCache<T> {
 	 *   * Without an `await`, consecutive calls could race. An unlucky race could result in the older write overwriting the newer value.
 	 *   * Not awaiting here makes the entire cache non-consistent. The prevents many possible uses.
 	 */
-	@bindThis
 	public async fetch(): Promise<T> {
 		const cachedValue = await this.get();
 		if (cachedValue !== undefined) {
@@ -198,7 +186,6 @@ export class RedisSingleCache<T> {
 		return value;
 	}
 
-	@bindThis
 	public async refresh() {
 		const value = await this.fetcher();
 		await this.set(value);
@@ -216,7 +203,6 @@ export class MemoryKVCache<T> {
 		private readonly limit: number = Infinity,
 	) {}
 
-	@bindThis
 	/**
 	 * Mapにキャッシュをセットします
 	 * @deprecated これを直接呼び出すべきではない。InternalEventなどで変更を全てのプロセス/マシンに通知するべき
@@ -247,7 +233,6 @@ export class MemoryKVCache<T> {
 		});
 	}
 
-	@bindThis
 	public get(key: string): T | undefined {
 		const cached = this.cache.get(key);
 		if (cached == null) return undefined;
@@ -263,12 +248,10 @@ export class MemoryKVCache<T> {
 		return cached.value;
 	}
 
-	@bindThis
 	public getRaw(key: string): { date: number; value: T; } | undefined {
 		return this.cache.get(key);
 	}
 
-	@bindThis
 	public delete(key: string): void {
 		this.cache.delete(key);
 	}
@@ -277,7 +260,6 @@ export class MemoryKVCache<T> {
 	 * キャッシュがあればそれを返し、無ければfetcherを呼び出して結果をキャッシュ&返します
 	 * optional: キャッシュが存在してもvalidatorでfalseを返すとキャッシュ無効扱いにします
 	 */
-	@bindThis
 	public async fetch(key: string, fetcher: () => Promise<T>, validator?: (cachedValue: T) => boolean): Promise<T> {
 		const cachedValue = this.get(key);
 		if (cachedValue !== undefined) {
@@ -302,7 +284,6 @@ export class MemoryKVCache<T> {
 	 * キャッシュがあればそれを返し、無ければfetcherを呼び出して結果をキャッシュ&返します
 	 * optional: キャッシュが存在してもvalidatorでfalseを返すとキャッシュ無効扱いにします
 	 */
-	@bindThis
 	public async fetchMaybe(key: string, fetcher: () => Promise<T | undefined>, validator?: (cachedValue: T) => boolean): Promise<T | undefined> {
 		const cachedValue = this.get(key);
 		if (cachedValue !== undefined) {
@@ -325,7 +306,6 @@ export class MemoryKVCache<T> {
 		return value;
 	}
 
-	@bindThis
 	public gc(): void {
 		const now = Date.now();
 
@@ -335,7 +315,6 @@ export class MemoryKVCache<T> {
 		}
 	}
 
-	@bindThis
 	public dispose(): void {
 		clearInterval(this.gcIntervalHandle);
 	}
@@ -353,13 +332,11 @@ export class MemorySingleCache<T> {
 		private lifetime: number,
 	) {}
 
-	@bindThis
 	public set(value: T): void {
 		this.cachedAt = Date.now();
 		this.value = value;
 	}
 
-	@bindThis
 	public get(): T | undefined {
 		if (this.cachedAt == null) return undefined;
 		if ((Date.now() - this.cachedAt) > this.lifetime) {
@@ -370,7 +347,6 @@ export class MemorySingleCache<T> {
 		return this.value;
 	}
 
-	@bindThis
 	public delete() {
 		this.value = undefined;
 		this.cachedAt = null;
@@ -380,7 +356,6 @@ export class MemorySingleCache<T> {
 	 * キャッシュがあればそれを返し、無ければfetcherを呼び出して結果をキャッシュ&返します
 	 * optional: キャッシュが存在してもvalidatorでfalseを返すとキャッシュ無効扱いにします
 	 */
-	@bindThis
 	public async fetch(fetcher: () => Promise<T>, validator?: (cachedValue: T) => boolean): Promise<T> {
 		const cachedValue = this.get();
 		if (cachedValue !== undefined) {
@@ -405,7 +380,6 @@ export class MemorySingleCache<T> {
 	 * キャッシュがあればそれを返し、無ければfetcherを呼び出して結果をキャッシュ&返します
 	 * optional: キャッシュが存在してもvalidatorでfalseを返すとキャッシュ無効扱いにします
 	 */
-	@bindThis
 	public async fetchMaybe(fetcher: () => Promise<T | undefined>, validator?: (cachedValue: T) => boolean): Promise<T | undefined> {
 		const cachedValue = this.get();
 		if (cachedValue !== undefined) {

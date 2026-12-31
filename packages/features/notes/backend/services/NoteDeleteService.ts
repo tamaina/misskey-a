@@ -15,11 +15,10 @@ import type { Config } from '@/config.js';
 import { NotesChart } from '@features/statistics/backend/charts/notes.js';
 import { PerUserNotesChart } from '@features/statistics/backend/charts/per-user-notes.js';
 import { InstanceChart } from '@features/statistics/backend/charts/instance.js';
-import { GlobalEventService } from '@features/runtime/backend/services/GlobalEventService.js';
+import { GlobalEventPublishService } from '@features/runtime/backend/services/GlobalEventPublishService.js';
 import { ApRendererService } from '@features/federation/backend/services/ApRendererService.js';
 import { ApDeliverManagerService } from '@features/federation/backend/services/ApDeliverManagerService.js';
 import { UserEntityService } from '@features/users/backend/serializers/UserEntityService.js';
-import { bindThis } from '@features/runtime/backend/decorators.js';
 import { SearchService } from '@features/note-search/backend/services/SearchService.js';
 import { ModerationLogService } from '@features/moderation/backend/services/ModerationLogService.js';
 import { isQuote, isRenote } from '../utility/is-renote.js';
@@ -43,7 +42,7 @@ export class NoteDeleteService {
 		private instancesRepository: InstancesRepository,
 
 		private userEntityService: UserEntityService,
-		private globalEventService: GlobalEventService,
+		private globalEventService: GlobalEventPublishService,
 		private relayService: RelayService,
 		private federatedInstanceService: FederatedInstanceService,
 		private apRendererService: ApRendererService,
@@ -127,7 +126,6 @@ export class NoteDeleteService {
 		}
 	}
 
-	@bindThis
 	private async getMentionedRemoteUsers(note: MiNote) {
 		const where = [] as any[];
 
@@ -153,7 +151,6 @@ export class NoteDeleteService {
 		}) as MiRemoteUser[];
 	}
 
-	@bindThis
 	private async getRenotedOrRepliedRemoteUsers(note: MiNote) {
 		const query = this.notesRepository.createQueryBuilder('note')
 			.leftJoinAndSelect('note.user', 'user')
@@ -167,7 +164,6 @@ export class NoteDeleteService {
 		return remoteUsers;
 	}
 
-	@bindThis
 	private async deliverToConcerned(user: { id: MiLocalUser['id']; host: null; }, note: MiNote, content: any) {
 		this.apDeliverManagerService.deliverToFollowers(user, content);
 		this.relayService.deliverToRelays(user, content);

@@ -8,7 +8,6 @@ import { In, LessThan } from 'typeorm';
 import { DI } from '@/di-symbols.js';
 import type { AntennasRepository, RoleAssignmentsRepository, UserIpsRepository } from '@features/persistence/backend/repositories/models.js';
 import type { Logger } from '@features/runtime/backend/logging/logger.js';
-import { bindThis } from '@features/runtime/backend/decorators.js';
 import { IdService } from '@features/runtime/backend/services/IdService.js';
 import type { Config } from '@/config.js';
 import { ReversiService } from '@features/games/reversi/backend/services/ReversiService.js';
@@ -39,7 +38,6 @@ export class CleanProcessorService {
 		this.logger = this.queueLoggerService.logger.createSubLogger('clean');
 	}
 
-	@bindThis
 	public async process(): Promise<void> {
 		this.logger.info('Cleaning...');
 

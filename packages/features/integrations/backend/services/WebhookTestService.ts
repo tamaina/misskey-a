@@ -5,7 +5,6 @@
 
 import { Injectable } from '@nestjs/common';
 import { MiAbuseUserReport, MiNote, MiUser, MiWebhook } from '@features/persistence/backend/repositories/models.js';
-import { bindThis } from '@features/runtime/backend/decorators.js';
 import { MiSystemWebhook, type SystemWebhookEventType } from '../models/SystemWebhook.js';
 import { type AbuseReportPayload, SystemWebhookPayload, SystemWebhookService } from './SystemWebhookService.js';
 import { type Packed } from '@features/index/backend/packed.schema.js';
@@ -159,7 +158,6 @@ export class WebhookTestService {
 	 * - Webhookそのものの有効・無効設定（active）
 	 * - 送信対象イベント（on）に関する設定
 	 */
-	@bindThis
 	public async testUserWebhook<T extends WebhookEventTypes>(
 		params: {
 			webhookId: MiWebhook['id'],
@@ -260,7 +258,6 @@ export class WebhookTestService {
 	 * - Webhookそのものの有効・無効設定（isActive）
 	 * - 送信対象イベント（on）に関する設定
 	 */
-	@bindThis
 	public async testSystemWebhook<T extends SystemWebhookEventType>(
 		params: {
 			webhookId: MiSystemWebhook['id'],
@@ -334,7 +331,6 @@ export class WebhookTestService {
 		}
 	}
 
-	@bindThis
 	private async generateAbuseReport(override?: Partial<MiAbuseUserReport>): Promise<AbuseReportPayload> {
 		const result: MiAbuseUserReport = {
 			id: 'dummy-abuse-report1',
@@ -362,7 +358,6 @@ export class WebhookTestService {
 		};
 	}
 
-	@bindThis
 	private async toPackedNote(note: MiNote, detail = true, override?: Packed<'Note'>): Promise<Packed<'Note'>> {
 		return {
 			id: note.id,
@@ -405,7 +400,6 @@ export class WebhookTestService {
 		};
 	}
 
-	@bindThis
 	private async toPackedUserLite(user: MiUser, override?: Packed<'UserLite'>): Promise<Packed<'UserLite'>> {
 		return {
 			id: user.id,
@@ -431,7 +425,6 @@ export class WebhookTestService {
 		};
 	}
 
-	@bindThis
 	private async toPackedUserDetailedNotMe(user: MiUser, override?: Packed<'UserDetailedNotMe'>): Promise<Packed<'UserDetailedNotMe'>> {
 		return {
 			...await this.toPackedUserLite(user),

@@ -16,7 +16,7 @@ const pending = vi.hoisted(() => ({ promises: [] as Promise<unknown>[], delay: v
 vi.mock('@features/runtime/backend/async/promise-tracker.js', () => ({ trackPromise: (promise: Promise<unknown>) => pending.promises.push(promise) }));
 vi.mock('node:timers/promises', () => ({ setTimeout: (...args: unknown[]) => { pending.delay(...args); return Promise.resolve(); } }));
 vi.mock('@features/integrations/backend/services/UserWebhookService.js', () => ({ UserWebhookService: class {} }));
-vi.mock('@features/runtime/backend/services/GlobalEventService.js', () => ({ GlobalEventService: class {} }));
+vi.mock('@features/runtime/backend/services/GlobalEventPublishService.js', () => ({ GlobalEventPublishService: class {} }));
 vi.mock('@features/notifications/backend/services/PushNotificationService.js', () => ({ PushNotificationService: class {} }));
 vi.mock('@features/runtime/backend/services/IdService.js', () => ({ IdService: class {} }));
 vi.mock('@features/users/backend/services/CacheService.js', () => ({ CacheService: class {} }));

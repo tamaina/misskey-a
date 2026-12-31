@@ -7,7 +7,6 @@ import { Injectable } from '@nestjs/common';
 import * as mfm from 'mfm-js';
 import { MfmService } from '@features/markup/backend/services/MfmService.js';
 import type { MiNote } from '@features/notes/backend/models/Note.js';
-import { bindThis } from '@features/runtime/backend/decorators.js';
 import { extractApHashtagObjects } from '../protocol/models/tag.js';
 import type { IObject } from '../protocol/type.js';
 
@@ -18,7 +17,6 @@ export class ApMfmService {
 	) {
 	}
 
-	@bindThis
 	public htmlToMfm(
 		html: string,
 		options: {
@@ -30,7 +28,6 @@ export class ApMfmService {
 		return this.mfmService.fromHtml(html, { hashtagNames, hasQuote: options.hasQuote });
 	}
 
-	@bindThis
 	public getNoteHtml(note: Pick<MiNote, 'text' | 'mentionedRemoteUsers'>, extraHtml: string | null = null) {
 		let noMisskeyContent = false;
 		const srcMfm = (note.text ?? '');

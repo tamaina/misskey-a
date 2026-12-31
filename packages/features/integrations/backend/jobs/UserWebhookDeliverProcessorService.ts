@@ -14,7 +14,6 @@ import type { Config } from '@/config.js';
 import type { Logger } from '@features/runtime/backend/logging/logger.js';
 import { discardResponseBody, HttpRequestService } from '@features/runtime/backend/services/HttpRequestService.js';
 import { StatusError } from '@features/runtime/backend/http/status-error.js';
-import { bindThis } from '@features/runtime/backend/decorators.js';
 import { QueueLoggerService } from '@features/runtime/backend/queue/QueueLoggerService.js';
 import { UserWebhookDeliverJobData } from '@features/runtime/backend/queue/types.js';
 import { canDeliverLegacyChatWebhook } from '../legacy-chat-authorization.js';
@@ -64,7 +63,6 @@ export class UserWebhookDeliverProcessorService {
 		throw new Error(`MCP callback status ${response.status}`);
 	}
 
-	@bindThis
 	public async process(job: Bull.Job<UserWebhookDeliverJobData>): Promise<string> {
 		if (job.data.mode === 'mcp') return this.processMcp(job.data);
 		// Older producers can serialize MCP rows as legacy jobs. Fail closed also

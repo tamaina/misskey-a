@@ -12,7 +12,7 @@ import { assertLegacyMfaManagement } from '../../../mfa-policy.js';
 import { withLockedMfaProfile } from '../../../locked-mfa-profile.js';
 import { UserEntityService } from '@features/users/backend/serializers/UserEntityService.js';
 import type { UserProfilesRepository } from '@features/persistence/backend/repositories/models.js';
-import { GlobalEventService } from '@features/runtime/backend/services/GlobalEventService.js';
+import { GlobalEventPublishService } from '@features/runtime/backend/services/GlobalEventPublishService.js';
 import { UserAuthService } from '../../../services/UserAuthService.js';
 
 import { I2faDoneContract } from '../../../api.definition.js';
@@ -28,7 +28,7 @@ export interface I2faDoneDependencies {
 	userProfilesRepository: UserProfilesRepository;
 	userEntityService: Pick<UserEntityService, 'packSelf'>;
 	userAuthService: Pick<UserAuthService, 'validateOtp'>;
-	globalEventService: Pick<GlobalEventService, 'publishMainStream'>;
+	globalEventService: Pick<GlobalEventPublishService, 'publishMainStream'>;
 }
 export function createI2faDoneProcedure(deps: I2faDoneDependencies) {
 	return createApiProcedure<MiLocalUser>()(I2faDoneContract).use(requirePrincipal<MiLocalUser>()).use(legacyManagementOnly()).handler(async ({ input, context }) => {

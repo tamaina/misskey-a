@@ -15,17 +15,16 @@ import type { SudoIdentity } from '../sudo.js';
 import dns from 'node:dns/promises';
 import { Inject, Injectable, OnApplicationShutdown } from '@nestjs/common';
 import httpLinkHeader from 'http-link-header';
-import ipaddr from 'ipaddr.js';
 import fastifyCors from '@fastify/cors';
 import { verifyChallenge } from 'pkce-challenge';
 import { findAll, findOne, textContent } from 'domutils';
 import { permissions as kinds } from 'misskey-js';
+import { isPrivateIp } from '@features/runtime/backend/utility/is-private-ip.js';
 import { HttpRequestService } from '@features/runtime/backend/services/HttpRequestService.js';
-import { bindThis } from '@features/runtime/backend/decorators.js';
 import { IdService } from '@features/runtime/backend/services/IdService.js';
 import { AuthenticateService } from '../transport/AuthenticateService.js';
 import { CacheService } from '@features/users/backend/services/CacheService.js';
-import { GlobalEventService } from '@features/runtime/backend/services/GlobalEventService.js';
+import { GlobalEventPublishService } from '@features/runtime/backend/services/GlobalEventPublishService.js';
 import { RoleService } from '@features/roles/backend/services/RoleService.js';
 import { LoggerService } from '@features/runtime/backend/services/LoggerService.js';
 import { Logger } from '@features/runtime/backend/logging/logger.js';
@@ -518,7 +517,7 @@ export class OAuth2ProviderService implements OnApplicationShutdown {
 		private readonly authenticateService: AuthenticateService,
 		@Inject(SudoService) private readonly local: CredentialIssuanceAuthorization,
 		private rateLimiterService: RateLimiterService,
-		private globalEventService: GlobalEventService,
+		private globalEventService: GlobalEventPublishService,
 	) {
 		this.#state = new OAuthStateStore(redis);
 		this.#logger = loggerService.getLogger('oauth');
@@ -561,7 +560,7 @@ export class OAuth2ProviderService implements OnApplicationShutdown {
 		// or any other implementation-specific internal IP address."
 		if (!strictRetrieval && (process.env.NODE_ENV !== 'test' || process.env.MISSKEY_TEST_CHECK_IP_RANGE === '1')) {
 			const lookup = await dns.lookup(clientUrl.hostname);
-			if (ipaddr.parse(lookup.address).range() !== 'unicast') {
+			if (isPrivateIp(lookup.address)) {
 				throw new InvalidRequestError('client_id resolves to disallowed IP range.');
 			}
 		}
@@ -671,7 +670,6 @@ export class OAuth2ProviderService implements OnApplicationShutdown {
 		};
 	}
 
-	@bindThis
 	public async createServer(fastify: FastifyInstance): Promise<void> {
 		registerFormBodyParser(fastify);
 
@@ -821,7 +819,6 @@ export class OAuth2ProviderService implements OnApplicationShutdown {
 		});
 	}
 
-	@bindThis
 	public async createTokenServer(fastify: FastifyInstance): Promise<void> {
 		registerFormBodyParser(fastify);
 		fastify.register(fastifyCors);
@@ -924,12 +921,10 @@ export class OAuth2ProviderService implements OnApplicationShutdown {
 		});
 	}
 
-	@bindThis
 	public dispose(): void {
 		// State expires in shared Redis; this service does not own the Redis connection.
 	}
 
-	@bindThis
 	public onApplicationShutdown(signal?: string | undefined): void {
 		this.dispose();
 	}

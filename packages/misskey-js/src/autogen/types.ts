@@ -99689,6 +99689,16 @@ export interface operations {
                             /** @constant */
                             code: 'INVALID_PARAM';
                             message: string;
+                        } | {
+                            id: string;
+                            /** @enum {string} */
+                            kind: 'client' | 'permission' | 'server';
+                            info?: {
+                                [key: string]: unknown;
+                            };
+                            /** @constant */
+                            code: 'INVALID_EMAIL_SENDER';
+                            message: string;
                         };
                     };
                 };

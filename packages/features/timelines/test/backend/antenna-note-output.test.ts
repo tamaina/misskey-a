@@ -22,7 +22,7 @@ import { NoteEntityService } from '@features/notes/backend/serializers/NoteEntit
 import { NoteStreamingHidingService } from '@features/api/backend/transport/stream/NoteStreamingHidingService.js';
 import { CacheService } from '@features/users/backend/services/CacheService.js';
 import type { ModuleRef } from '@nestjs/core';
-import type { StreamEventEmitter } from '@features/runtime/backend/services/GlobalEventService.js';
+import type { StreamEventEmitter } from '@features/runtime/backend/services/GlobalEventPublishService.js';
 import type { MiLocalUser } from '@features/users/backend/models/User.js';
 import type { MiAccessToken } from '@features/auth/backend/models/AccessToken.js';
 import type { Packed } from '@features/index/backend/packed.schema.js';

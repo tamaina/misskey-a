@@ -12,7 +12,7 @@ import { assertLegacyMfaManagement } from '../../../mfa-policy.js';
 import { withLockedMfaProfile } from '../../../locked-mfa-profile.js';
 import { UserEntityService } from '@features/users/backend/serializers/UserEntityService.js';
 import type { UserProfilesRepository } from '@features/persistence/backend/repositories/models.js';
-import { GlobalEventService } from '@features/runtime/backend/services/GlobalEventService.js';
+import { GlobalEventPublishService } from '@features/runtime/backend/services/GlobalEventPublishService.js';
 import { apiError } from '@features/api/backend/transport/orpc-error.js';
 import { UserAuthService } from '../../../services/UserAuthService.js';
 
@@ -36,7 +36,7 @@ export interface I2faUnregisterDependencies {
 	userProfilesRepository: UserProfilesRepository;
 	userEntityService: Pick<UserEntityService, 'packSelf'>;
 	userAuthService: Pick<UserAuthService, 'twoFactorAuthenticate'>;
-	globalEventService: Pick<GlobalEventService, 'publishMainStream'>;
+	globalEventService: Pick<GlobalEventPublishService, 'publishMainStream'>;
 }
 export function createI2faUnregisterProcedure(deps: I2faUnregisterDependencies) {
 	return createApiProcedure<MiLocalUser>()(I2faUnregisterContract).use(requirePrincipal<MiLocalUser>()).use(legacyManagementOnly()).handler(async ({ input, context }) => {

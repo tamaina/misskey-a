@@ -11,8 +11,8 @@ import type { Config } from '@/config.js';
 import type { Logger } from '@features/runtime/backend/logging/logger.js';
 import type { MiMeta, UserProfilesRepository } from '@features/persistence/backend/repositories/models.js';
 import { LoggerService } from '@features/runtime/backend/services/LoggerService.js';
-import { bindThis } from '@features/runtime/backend/decorators.js';
 import { HttpRequestService } from '@features/runtime/backend/services/HttpRequestService.js';
+import { getEmailSender } from './email-sender.js';
 import { EmailTemplate } from './email-template.js';
 
 @Injectable()
@@ -36,7 +36,6 @@ export class EmailService {
 		this.logger = this.loggerService.getLogger('email');
 	}
 
-	@bindThis
 	public async sendEmail(to: string, subject: string, html: string, text: string) {
 		if (!this.meta.enableEmail) return;
 
@@ -68,10 +67,7 @@ export class EmailService {
 
 		try {
 			const info = await transporter.sendMail({
-				from: this.meta.name ? {
-					name: this.meta.name,
-					address: this.meta.email!,
-				} : this.meta.email!,
+				from: getEmailSender(this.meta),
 				to: to,
 				subject: subject,
 				text: text,
@@ -85,7 +81,6 @@ export class EmailService {
 		}
 	}
 
-	@bindThis
 	public async validateEmailForAccount(emailAddress: string): Promise<{
 		available: boolean;
 		reason: null | 'used' | 'format' | 'disposable' | 'mx' | 'smtp' | 'banned' | 'network' | 'blacklist';

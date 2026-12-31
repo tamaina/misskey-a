@@ -15,8 +15,9 @@ import { fastifyFailureSchema } from './session-errors.schema.js';
 
 /** Apply the applications' original HTTP statuses after native output validation. */
 function sessionStatusInterceptor(): NonNullable<StandardHandlerOptions<AuthSessionContext>['interceptors']>[number] {
-	return async ({ next, context }) => {
-		const result = await next();
+	return async (options) => {
+		const result = await options.next();
+		const context = options.context;
 		if (!result.matched || result.response.status < 200 || result.response.status >= 300 || context.response.status === undefined) return result;
 		return { ...result, response: { ...result.response, status: context.response.status } };
 	};

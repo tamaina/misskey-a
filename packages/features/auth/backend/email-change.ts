@@ -12,7 +12,7 @@ import type { MiMeta } from '@features/persistence/backend/repositories/models.j
 import type { BrowserSessionIdentity } from '@features/api/backend/transport/context.js';
 import type { EmailService } from '@features/email/backend/services/EmailService.js';
 import type { UserEntityService } from '@features/users/backend/serializers/UserEntityService.js';
-import type { GlobalEventService } from '@features/runtime/backend/services/GlobalEventService.js';
+import type { GlobalEventPublishService } from '@features/runtime/backend/services/GlobalEventPublishService.js';
 import { apiError } from '@features/api/backend/transport/orpc-error.js';
 import type { Config } from '@/config.js';
 import { MiBrowserSession } from './models/BrowserSession.js';
@@ -36,7 +36,7 @@ export interface EmailChangeDependencies {
 	serverSettings: Pick<MiMeta, 'emailRequiredForSignup'>;
 	emailService: Pick<EmailService, 'sendEmail' | 'validateEmailForAccount'>;
 	userEntityService: Pick<UserEntityService, 'packSelf'>;
-	globalEventService: Pick<GlobalEventService, 'publishMainStream'>;
+	globalEventService: Pick<GlobalEventPublishService, 'publishMainStream'>;
 }
 type EmailState = Pick<MiUserProfile, 'email' | 'emailVerified' | 'emailVerifyCode'>;
 export function emailChangeTargetStamp(email: string | null, profile: EmailState): string {

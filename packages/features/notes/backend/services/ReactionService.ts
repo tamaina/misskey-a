@@ -12,7 +12,7 @@ import type { MiNote } from '../models/Note.js';
 import { IdService } from '@features/runtime/backend/services/IdService.js';
 import type { MiNoteReaction } from '../models/NoteReaction.js';
 import { isDuplicateKeyValueError } from '@features/persistence/backend/utility/is-duplicate-key-value-error.js';
-import { GlobalEventService } from '@features/runtime/backend/services/GlobalEventService.js';
+import { GlobalEventPublishService } from '@features/runtime/backend/services/GlobalEventPublishService.js';
 import { NotificationService } from '@features/notifications/backend/services/NotificationService.js';
 import { PerUserReactionsChart } from '@features/statistics/backend/charts/per-user-reactions.js';
 import { emojiRegex } from '@features/emojis/backend/utility/emoji-regex.js';
@@ -20,7 +20,6 @@ import { ApDeliverManagerService } from '@features/federation/backend/services/A
 import { NoteEntityService } from '../serializers/NoteEntityService.js';
 import { UserEntityService } from '@features/users/backend/serializers/UserEntityService.js';
 import { ApRendererService } from '@features/federation/backend/services/ApRendererService.js';
-import { bindThis } from '@features/runtime/backend/decorators.js';
 import { UtilityService } from '@features/federation/backend/services/UtilityService.js';
 import { UserBlockingService } from '@features/relationships/backend/services/UserBlockingService.js';
 import { CustomEmojiService } from '@features/emojis/backend/services/CustomEmojiService.js';
@@ -94,7 +93,7 @@ export class ReactionService {
 		private reactionsBufferingService: ReactionsBufferingService,
 		private idService: IdService,
 		private featuredService: FeaturedService,
-		private globalEventService: GlobalEventService,
+		private globalEventService: GlobalEventPublishService,
 		private apRendererService: ApRendererService,
 		private apDeliverManagerService: ApDeliverManagerService,
 		private notificationService: NotificationService,
@@ -102,7 +101,6 @@ export class ReactionService {
 	) {
 	}
 
-	@bindThis
 	public async create(user: { id: MiUser['id']; host: MiUser['host']; isBot: MiUser['isBot'] }, note: MiNote, _reaction?: string | null) {
 		// Check blocking
 		if (note.userId !== user.id) {
@@ -287,7 +285,6 @@ export class ReactionService {
 		//#endregion
 	}
 
-	@bindThis
 	public async delete(user: { id: MiUser['id']; host: MiUser['host']; isBot: MiUser['isBot']; }, note: MiNote) {
 		// if already unreacted
 		const exist = await this.noteReactionsRepository.findOneBy({
@@ -343,7 +340,6 @@ export class ReactionService {
 	 * - 文字列タイプのレガシーな形式のリアクションを現在の形式に変換する
 	 * - ローカルのリアクションのホストを `@.` にする（`decodeReaction()`の効果）
 	 */
-	@bindThis
 	public convertLegacyReaction(reaction: string): string {
 		reaction = this.decodeReaction(reaction).reaction;
 		if (Object.keys(legacies).includes(reaction)) return legacies[reaction];
@@ -356,7 +352,6 @@ export class ReactionService {
 	 * - ローカルのリアクションのホストを `@.` にする（`decodeReaction()`の効果）
 	 * - データベース上には存在する「0個のリアクションがついている」という情報を削除する
 	 */
-	@bindThis
 	public convertLegacyReactions(reactions: MiNote['reactions']): MiNote['reactions'] {
 		return Object.entries(reactions)
 			.filter(([, count]) => {
@@ -381,7 +376,6 @@ export class ReactionService {
 			}, {});
 	}
 
-	@bindThis
 	public normalize(reaction: string | null): string {
 		if (reaction == null) return FALLBACK;
 
@@ -401,7 +395,6 @@ export class ReactionService {
 		return FALLBACK;
 	}
 
-	@bindThis
 	public decodeReaction(str: string): DecodedReaction {
 		const custom = str.match(decodeCustomEmojiRegexp);
 

@@ -7,7 +7,6 @@ import type { FlashLikesRepository } from '@features/persistence/backend/reposit
 import type { } from '@features/relationships/backend/models/Blocking.js';
 import type { MiUser } from '@features/users/backend/models/User.js';
 import type { MiFlashLike } from '../models/FlashLike.js';
-import { bindThis } from '@features/runtime/backend/decorators.js';
 import type { FlashEntityService } from './FlashEntityService.js';
 
 export class FlashLikeEntityService {
@@ -18,7 +17,6 @@ export class FlashLikeEntityService {
 	) {
 	}
 
-	@bindThis
 	public async pack(
 		src: MiFlashLike['id'] | MiFlashLike,
 		me?: { id: MiUser['id'] } | null | undefined,
@@ -31,7 +29,6 @@ export class FlashLikeEntityService {
 		};
 	}
 
-	@bindThis
 	public packMany(
 		likes: MiFlashLike[],
 		me: { id: MiUser['id'] },

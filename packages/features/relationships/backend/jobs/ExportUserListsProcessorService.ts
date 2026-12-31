@@ -14,7 +14,6 @@ import { DriveService } from '@features/drive/backend/services/DriveService.js';
 import { createTemp } from '@features/runtime/backend/io/create-temp.js';
 import { UtilityService } from '@features/federation/backend/services/UtilityService.js';
 import { NotificationService } from '@features/notifications/backend/services/NotificationService.js';
-import { bindThis } from '@features/runtime/backend/decorators.js';
 import { QueueLoggerService } from '@features/runtime/backend/queue/QueueLoggerService.js';
 import type * as Bull from 'bullmq';
 import type { DbJobDataWithUser } from '@features/runtime/backend/queue/types.js';
@@ -41,7 +40,6 @@ export class ExportUserListsProcessorService {
 		this.logger = this.queueLoggerService.logger.createSubLogger('export-user-lists');
 	}
 
-	@bindThis
 	public async process(job: Bull.Job<DbJobDataWithUser>): Promise<void> {
 		this.logger.info(`Exporting user lists of ${job.data.user.id} ...`);
 

@@ -25,7 +25,7 @@ import { EmailService } from '@features/email/backend/services/EmailService.js';
 import { RoleService } from '@features/roles/backend/services/RoleService.js';
 import { MetaService } from '@features/instance/backend/services/MetaService.js';
 import { ModerationLogService } from '@features/moderation/backend/services/ModerationLogService.js';
-import { GlobalEventService } from '@features/runtime/backend/services/GlobalEventService.js';
+import { GlobalEventPublishService } from '@features/runtime/backend/services/GlobalEventPublishService.js';
 import { RecipientMethod } from '@features/moderation/backend/models/AbuseReportNotificationRecipient.js';
 import { SystemWebhookService } from '@features/integrations/backend/services/SystemWebhookService.js';
 import { UserEntityService } from '@features/users/backend/serializers/UserEntityService.js';
@@ -129,7 +129,7 @@ describe('AbuseReportNotificationService', () => {
 						provide: ModerationLogService, useFactory: () => ({ log: () => Promise.resolve() }),
 					},
 					{
-						provide: GlobalEventService, useFactory: () => ({ publishAdminStream: vi.fn() }),
+						provide: GlobalEventPublishService, useFactory: () => ({ publishAdminStream: vi.fn() }),
 					},
 				],
 			})

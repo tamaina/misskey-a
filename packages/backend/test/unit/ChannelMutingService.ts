@@ -9,7 +9,7 @@ import { afterEach, beforeEach, describe, expect, beforeAll, afterAll, test } fr
 import { Test, TestingModule } from '@nestjs/testing';
 import { GlobalModule } from '@features/boot/backend/assembly/GlobalModule.js';
 import { CoreModule } from '@features/boot/backend/assembly/CoreModule.js';
-import { GlobalEventService } from '@features/runtime/backend/services/GlobalEventService.js';
+import { GlobalEventPublishService } from '@features/runtime/backend/services/GlobalEventPublishService.js';
 import { IdService } from '@features/runtime/backend/services/IdService.js';
 import { ChannelMutingService } from '@features/channels/backend/services/ChannelMutingService.js';
 import {
@@ -105,7 +105,7 @@ describe('ChannelMutingService', () => {
 				CoreModule,
 			],
 			providers: [
-				GlobalEventService,
+				GlobalEventPublishService,
 				IdService,
 				ChannelMutingService,
 			],

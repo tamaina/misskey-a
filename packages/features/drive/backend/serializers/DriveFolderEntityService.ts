@@ -8,7 +8,6 @@ import { awaitAll } from '@features/runtime/backend/async/await-all.js';
 import type { Packed } from '@features/index/backend/packed.schema.js';
 import type { } from '@features/relationships/backend/models/Blocking.js';
 import type { MiDriveFolder } from '../models/DriveFolder.js';
-import { bindThis } from '@features/runtime/backend/decorators.js';
 import type { IdService } from '@features/runtime/backend/services/IdService.js';
 import { In } from 'typeorm';
 import { uniqueByKey } from '@features/runtime/backend/data/unique-by-key.js';
@@ -24,7 +23,6 @@ export class DriveFolderEntityService {
 	) {
 	}
 
-	@bindThis
 	public async pack(
 		src: MiDriveFolder['id'] | MiDriveFolder,
 		options?: {

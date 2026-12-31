@@ -10,7 +10,7 @@ import { DI } from '@/di-symbols.js';
 import type { WebhooksRepository } from '@features/persistence/backend/repositories/models.js';
 import { IdService } from '@features/runtime/backend/services/IdService.js';
 import { QueueService } from '@features/runtime/backend/services/QueueService.js';
-import { GlobalEventSubscriber, type GlobalEvent } from '@features/runtime/backend/services/GlobalEventSubscriber.js';
+import { GlobalEventSubscribeService, type GlobalEvent } from '@features/runtime/backend/services/GlobalEventSubscribeService.js';
 
 function isObject(value: unknown): value is Record<string, unknown> {
 	return typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -28,7 +28,7 @@ export class AntennaEventSubscriptionService implements OnApplicationBootstrap, 
 		@Inject(DI.webhooksRepository) private readonly webhooks: WebhooksRepository,
 		private readonly queue: QueueService,
 		private readonly ids: IdService,
-		private readonly globalEventSubscriber: GlobalEventSubscriber,
+		private readonly globalEventSubscriber: GlobalEventSubscribeService,
 	) { }
 
 	private readonly onEvent = (event: GlobalEvent) => {

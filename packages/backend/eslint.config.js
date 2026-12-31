@@ -52,6 +52,13 @@ export default [
 		},
 	},
 	{
+		// Vitest の expect(mock.method) も検出されるため、通常の lint 対象に適用する
+		files: ['src/**/*.{ts,tsx}', 'test-federation/**/*.ts', 'packages/features/*/backend/**/*.{ts,tsx,mts}', 'packages/features/*/contract/**/*.ts', 'packages/features/*/shared/**/*.ts', 'packages/features/games/*/backend/**/*.{ts,tsx,mts}', '../features/*/backend/**/*.{ts,tsx,mts}', '../features/*/contract/**/*.ts', '../features/*/shared/**/*.ts', '../features/games/*/backend/**/*.{ts,tsx,mts}'],
+		rules: {
+			'@typescript-eslint/unbound-method': 'error',
+		},
+	},
+	{
 		files: ['**/contract/**/*.ts', '**/shared/**/*.ts', '**/*.contract.ts', '**/api.definition.ts', '**/*.schema.ts', '**/api/backend/transport/policy.types.ts'],
 		rules: {
 			'no-restricted-imports': ['error', {

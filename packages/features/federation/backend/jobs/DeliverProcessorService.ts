@@ -18,7 +18,6 @@ import { ApRequestChart } from '@features/statistics/backend/charts/ap-request.j
 import { FederationChart } from '@features/statistics/backend/charts/federation.js';
 import { StatusError } from '@features/runtime/backend/http/status-error.js';
 import { UtilityService } from '../services/UtilityService.js';
-import { bindThis } from '@features/runtime/backend/decorators.js';
 import { QueueLoggerService } from '@features/runtime/backend/queue/QueueLoggerService.js';
 import type { DeliverJobData } from '@features/runtime/backend/queue/types.js';
 
@@ -48,7 +47,6 @@ export class DeliverProcessorService {
 		this.logger = this.queueLoggerService.logger.createSubLogger('deliver');
 	}
 
-	@bindThis
 	public async process(job: Bull.Job<DeliverJobData>): Promise<string> {
 		const { host } = new URL(job.data.to);
 

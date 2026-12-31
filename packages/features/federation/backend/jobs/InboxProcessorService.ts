@@ -21,7 +21,6 @@ import * as Acct from '@features/federation/backend/utility/acct.js';
 import { UtilityService } from '../services/UtilityService.js';
 import { JsonLdError, JsonLdService } from '../services/JsonLdService.js';
 import { ApInboxService } from '../services/ApInboxService.js';
-import { bindThis } from '@features/runtime/backend/decorators.js';
 import { IdentifiableError } from '@features/runtime/backend/errors/identifiable-error.js';
 import { CollapsedQueue } from '@features/runtime/backend/async/collapsed-queue.js';
 import { MiNote } from '@features/notes/backend/models/Note.js';
@@ -59,10 +58,9 @@ export class InboxProcessorService implements OnApplicationShutdown {
 		private queueLoggerService: QueueLoggerService,
 	) {
 		this.logger = this.queueLoggerService.logger.createSubLogger('inbox');
-		this.updateInstanceQueue = new CollapsedQueue(process.env.NODE_ENV !== 'test' ? 60 * 1000 * 5 : 0, this.collapseUpdateInstanceJobs, this.performUpdateInstance);
+		this.updateInstanceQueue = new CollapsedQueue(process.env.NODE_ENV !== 'test' ? 60 * 1000 * 5 : 0, this.collapseUpdateInstanceJobs.bind(this), this.performUpdateInstance.bind(this));
 	}
 
-	@bindThis
 	public async process(job: Bull.Job<InboxJobData>): Promise<string> {
 		const signature = normalizeInboxJobSignature(job.data.signature);
 		let activity = job.data.activity;
@@ -313,7 +311,6 @@ export class InboxProcessorService implements OnApplicationShutdown {
 		return 'ok';
 	}
 
-	@bindThis
 	public collapseUpdateInstanceJobs(oldJob: UpdateInstanceJob, newJob: UpdateInstanceJob) {
 		const latestRequestReceivedAt = oldJob.latestRequestReceivedAt < newJob.latestRequestReceivedAt
 			? newJob.latestRequestReceivedAt
@@ -325,7 +322,6 @@ export class InboxProcessorService implements OnApplicationShutdown {
 		};
 	}
 
-	@bindThis
 	public async performUpdateInstance(id: string, job: UpdateInstanceJob) {
 		await this.federatedInstanceService.update(id, {
 			latestRequestReceivedAt: new Date(),
@@ -335,12 +331,10 @@ export class InboxProcessorService implements OnApplicationShutdown {
 		});
 	}
 
-	@bindThis
 	public async dispose(): Promise<void> {
 		return this.disposing ??= this.updateInstanceQueue.performAllNow();
 	}
 
-	@bindThis
 	async onApplicationShutdown(signal?: string) {
 		await this.dispose();
 	}

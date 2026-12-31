@@ -47,7 +47,7 @@ test('following cache excludes inactive rows and invalidates both suspension tra
 		expect(await service.userFollowingsCache.fetch('viewer')).toEqual({ author: { withReplies: true } });
 		for (const state of [true, false]) {
 			suspended = state;
-			await Reflect.get(service, 'onInternalEvent')({ type: 'userChangeSuspendedState', body: { id: 'viewer', isSuspended: state } });
+			await Reflect.get(service, 'onInternalEvent').call(service, { type: 'userChangeSuspendedState', body: { id: 'viewer', isSuspended: state } });
 			expect(await service.userFollowingsCache.fetch('viewer')).toEqual(state ? {} : { author: { withReplies: true } });
 		}
 		expect(following.find).toHaveBeenLastCalledWith({
@@ -56,7 +56,7 @@ test('following cache excludes inactive rows and invalidates both suspension tra
 		expect(redis.del).toHaveBeenCalledWith('kvcache:activeUserFollowings:viewer');
 		suspended = true;
 		redis.del.mockRejectedValueOnce(new Error('Redis unavailable'));
-		await expect(Reflect.get(service, 'onInternalEvent')({ type: 'userChangeSuspendedState', body: { id: 'viewer', isSuspended: true } })).rejects.toThrow('Redis unavailable');
+		await expect(Reflect.get(service, 'onInternalEvent').call(service, { type: 'userChangeSuspendedState', body: { id: 'viewer', isSuspended: true } })).rejects.toThrow('Redis unavailable');
 		expect(service.userByIdCache.get('viewer')?.isSuspended).toBe(true);
 	} finally {
 		service.dispose();
@@ -88,7 +88,7 @@ for (const method of ['followers', 'following'] as const) {
 				setResponseType: vi.fn(),
 			});
 			const reply = { code: vi.fn(), header: vi.fn() };
-			const result = await Reflect.get(service, method)({ params: { user: 'owner' }, query: { page: String(page), cursor: 'cursor' } }, reply);
+			const result = await Reflect.get(service, method).call(service, { params: { user: 'owner' }, query: { page: String(page), cursor: 'cursor' } }, reply);
 			expect(result.totalItems).toBe(1);
 			expect(following.countBy).toHaveBeenCalledWith({ [relationKey]: 'owner', isFollowerSuspended: false });
 			if (page) {

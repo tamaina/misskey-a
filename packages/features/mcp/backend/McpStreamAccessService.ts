@@ -16,7 +16,7 @@ import { RoleService } from '@features/roles/backend/services/RoleService.js';
 import { ChatService } from '@features/chat/backend/services/ChatService.js';
 import { isJsonObject } from '@features/runtime/backend/formatting/json-value.js';
 import type { ConnectionRequest, NativeStreamFrame } from '@features/api/backend/transport/stream/Connection.js';
-import type { StreamEventEmitter } from '@features/runtime/backend/services/GlobalEventService.js';
+import type { StreamEventEmitter } from '@features/runtime/backend/services/GlobalEventPublishService.js';
 import type { MiMeta, NotesRepository, WebhooksRepository, ChatMessagesRepository, ChatRoomsRepository } from '@features/persistence/backend/repositories/models.js';
 import type { StreamOccurrence, StreamSubscription } from './stream-types.js';
 

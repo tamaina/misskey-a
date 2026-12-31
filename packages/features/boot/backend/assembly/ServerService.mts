@@ -10,7 +10,7 @@ import { Inject, Injectable, OnApplicationShutdown } from '@nestjs/common';
 import Fastify, { type FastifyInstance } from 'fastify';
 import fastifyStatic from '@fastify/static';
 import { IsNull } from 'typeorm';
-import { GlobalEventService } from '@features/runtime/backend/services/GlobalEventService.js';
+import { GlobalEventPublishService } from '@features/runtime/backend/services/GlobalEventPublishService.js';
 import type { Config } from '@/config.js';
 import type { EmojisRepository, MiMeta, UserProfilesRepository, UsersRepository } from '@features/persistence/backend/repositories/models.js';
 import { DI } from '@/di-symbols.js';
@@ -19,7 +19,6 @@ import * as Acct from '@features/federation/backend/utility/acct.js';
 import { genIdenticon } from '@features/users/backend/utility/gen-identicon.js';
 import { UserEntityService } from '@features/users/backend/serializers/UserEntityService.js';
 import { LoggerService } from '@features/runtime/backend/services/LoggerService.js';
-import { bindThis } from '@features/runtime/backend/decorators.js';
 import { envOption } from '@/env.js';
 import { ActivityPubServerService } from '@features/federation/backend/http/ActivityPubServerService.js';
 import { NodeinfoServerService } from '@features/instance/backend/http/NodeinfoServerService.js';
@@ -69,7 +68,7 @@ export class ServerService implements OnApplicationShutdown {
 		private fileServerService: FileServerService,
 		private healthServerService: HealthServerService,
 		private clientServerService: ClientServerService,
-		private globalEventService: GlobalEventService,
+		private globalEventService: GlobalEventPublishService,
 		private loggerService: LoggerService,
 		private oauth2ProviderService: OAuth2ProviderService,
 		private mcpApiService: McpApiService,
@@ -77,7 +76,6 @@ export class ServerService implements OnApplicationShutdown {
 		this.logger = this.loggerService.getLogger('server', 'gray');
 	}
 
-	@bindThis
 	public async launch(): Promise<void> {
 		const fastify = Fastify({
 			trustProxy: this.config.trustProxy,
@@ -149,15 +147,15 @@ export class ServerService implements OnApplicationShutdown {
 		}
 
 		fastify.register(app => registerMcpServer(app, this.mcpApiService, this.config));
-		fastify.register(this.apiServerService.createServer, { prefix: '/api' });
-		fastify.register(this.openApiServerService.createServer);
-		fastify.register(this.fileServerService.createServer);
-		fastify.register(this.activityPubServerService.createServer);
-		fastify.register(this.nodeinfoServerService.createServer);
-		fastify.register(this.wellKnownServerService.createServer);
-		fastify.register(this.oauth2ProviderService.createServer, { prefix: '/oauth' });
-		fastify.register(this.oauth2ProviderService.createTokenServer, { prefix: '/oauth/token' });
-		fastify.register(this.healthServerService.createServer, { prefix: '/healthz' });
+		fastify.register(this.apiServerService.createServer.bind(this.apiServerService), { prefix: '/api' });
+		fastify.register(this.openApiServerService.createServer.bind(this.openApiServerService));
+		fastify.register(this.fileServerService.createServer.bind(this.fileServerService));
+		fastify.register(this.activityPubServerService.createServer.bind(this.activityPubServerService));
+		fastify.register(this.nodeinfoServerService.createServer.bind(this.nodeinfoServerService));
+		fastify.register(this.wellKnownServerService.createServer.bind(this.wellKnownServerService));
+		fastify.register(this.oauth2ProviderService.createServer.bind(this.oauth2ProviderService), { prefix: '/oauth' });
+		fastify.register(this.oauth2ProviderService.createTokenServer.bind(this.oauth2ProviderService), { prefix: '/oauth/token' });
+		fastify.register(this.healthServerService.createServer.bind(this.healthServerService), { prefix: '/healthz' });
 
 		fastify.get<{ Params: { path: string }; Querystring: { static?: any; badge?: any; }; }>('/emoji/:path(.*)', async (request, reply) => {
 			const path = request.params.path;
@@ -248,7 +246,7 @@ export class ServerService implements OnApplicationShutdown {
 			}
 		});
 
-		fastify.register(this.clientServerService.createServer);
+		fastify.register(this.clientServerService.createServer.bind(this.clientServerService));
 
 		await this.streamingApiServerService.attach(fastify.server);
 
@@ -289,7 +287,6 @@ export class ServerService implements OnApplicationShutdown {
 		}
 	}
 
-	@bindThis
 	public drain(): Promise<void> {
 		return this.draining ??= (async () => {
 			if (!this.#fastify) return;
@@ -299,7 +296,6 @@ export class ServerService implements OnApplicationShutdown {
 		})();
 	}
 
-	@bindThis
 	public async dispose(): Promise<void> {
 		// Legacy direct Nest callers retain their bounded cleanup. Process boot
 		// awaits drain() itself and owns the overall shutdown deadline instead.
@@ -321,7 +317,6 @@ export class ServerService implements OnApplicationShutdown {
 		return this.#fastify;
 	}
 
-	@bindThis
 	async onApplicationShutdown(signal: string): Promise<void> {
 		await this.dispose();
 	}

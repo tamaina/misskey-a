@@ -3,6 +3,8 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 
+/* eslint-disable @typescript-eslint/unbound-method -- vitest expect()/method capture in these declaration tests */
+
 import { describe, expect, test, vi } from 'vitest';
 import type { ModuleRef } from '@nestjs/core';
 import type { FollowRequestsRepository, NotesRepository, UsersRepository, MiNote, MiUser } from '@features/persistence/backend/repositories/models.js';

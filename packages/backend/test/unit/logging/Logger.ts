@@ -190,16 +190,4 @@ describe('Logger', () => {
 		expect(mocks.write.mock.calls[0][0].compatibility?.data).toEqual({ e: error });
 	});
 
-	test('keeps public methods bound when called separately', () => {
-		const logger = new Logger('root');
-		const info = logger.info;
-
-		info('bound');
-
-		expect(mocks.write).toHaveBeenCalledWith(expect.objectContaining({
-			level: 'info',
-			message: 'bound',
-			context: [{ name: 'root', color: undefined }],
-		}));
-	});
 });

@@ -15,7 +15,7 @@ import { isDuplicateKeyValueError } from '@features/persistence/backend/utility/
 import { FILE_TYPE_BROWSERSAFE } from '@features/drive/backend/file-types.js';
 import { IdentifiableError } from '@features/runtime/backend/errors/identifiable-error.js';
 import { contentDisposition } from '@features/drive/backend/utility/content-disposition.js';
-import { GlobalEventService } from '@features/runtime/backend/services/GlobalEventService.js';
+import { GlobalEventPublishService } from '@features/runtime/backend/services/GlobalEventPublishService.js';
 import { VideoProcessingService } from '@features/drive/backend/services/VideoProcessingService.js';
 import { ImageProcessingService } from '@features/drive/backend/services/ImageProcessingService.js';
 import { QueueService } from '@features/runtime/backend/services/QueueService.js';
@@ -28,7 +28,6 @@ import { S3Service, type S3UploadSource } from '@features/runtime/backend/servic
 import { InternalStorageService } from '@features/runtime/backend/services/InternalStorageService.js';
 import { UserEntityService } from '@features/users/backend/serializers/UserEntityService.js';
 import { FileInfoService } from '@features/drive/backend/services/FileInfoService.js';
-import { bindThis } from '@features/runtime/backend/decorators.js';
 import { RoleService } from '@features/roles/backend/services/RoleService.js';
 import { correctFilename } from '@features/drive/backend/utility/correct-filename.js';
 import { isMimeImage } from '@features/drive/backend/utility/is-mime-image.js';
@@ -122,7 +121,7 @@ export class DriveService {
 		private s3Service: S3Service,
 		private imageProcessingService: ImageProcessingService,
 		private videoProcessingService: VideoProcessingService,
-		private globalEventService: GlobalEventService,
+		private globalEventService: GlobalEventPublishService,
 		private queueService: QueueService,
 		private roleService: RoleService,
 		private moderationLogService: ModerationLogService,
@@ -145,7 +144,6 @@ export class DriveService {
 	 * @param hash Hash for original
 	 * @param size Size for original
 	 */
-	@bindThis
 	private async save(file: MiDriveFile, path: string, name: string, type: string, hash: string, size: number): Promise<MiDriveFile> {
 	// thunbnail, webpublic を必要なら生成
 		const alts = await this.generateAlts(path, type, !file.uri);
@@ -282,7 +280,6 @@ export class DriveService {
 	 * @param type Content-Type for original
 	 * @param generateWeb Generate webpublic or not
 	 */
-	@bindThis
 	public async generateAlts(path: string, type: string, generateWeb: boolean) {
 		if (type.startsWith('video/')) {
 			if (this.config.videoThumbnailGenerator != null) {
@@ -387,7 +384,6 @@ export class DriveService {
 	/**
 	 * Upload to ObjectStorage
 	 */
-	@bindThis
 	private async upload(storageMeta: MiMeta, key: string, source: S3UploadSource, type: string, ext?: string | null, filename?: string) {
 		if (type === 'image/apng') type = 'image/png';
 		if (!FILE_TYPE_BROWSERSAFE.includes(type)) type = 'application/octet-stream';
@@ -412,7 +408,6 @@ export class DriveService {
 	}
 
 	// Expire oldest file (without avatar or banner) of remote user
-	@bindThis
 	private async expireOldFile(user: MiRemoteUser, driveCapacity: number) {
 		const q = this.driveFilesRepository.createQueryBuilder('file')
 			.where('file.userId = :userId', { userId: user.id })
@@ -444,7 +439,6 @@ export class DriveService {
 	 * Add file to drive
 	 *
 	 */
-	@bindThis
 	public async addFile({
 		user,
 		path,
@@ -676,7 +670,6 @@ export class DriveService {
 		return file;
 	}
 
-	@bindThis
 	public async updateFile(file: MiDriveFile, values: Partial<MiDriveFile>, updater: MiUser) {
 		const alwaysMarkNsfw = (await this.roleService.getUserPolicies(file.userId)).alwaysMarkNsfw;
 
@@ -732,7 +725,6 @@ export class DriveService {
 		return fileObj;
 	}
 
-	@bindThis
 	public async moveFiles(fileIds: MiDriveFile['id'][], folderId: MiDriveFolder['id'] | null, userId: MiUser['id']) {
 		const folder = folderId ? await this.driveFoldersRepository.findOneByOrFail({
 			id: folderId,
@@ -747,7 +739,6 @@ export class DriveService {
 		});
 	}
 
-	@bindThis
 	public async deleteFile(file: MiDriveFile, isExpired = false, deleter?: MiUser) {
 		if (file.storedInternal) {
 			this.internalStorageService.del(file.accessKey!);
@@ -774,7 +765,6 @@ export class DriveService {
 		this.deletePostProcess(file, isExpired, deleter);
 	}
 
-	@bindThis
 	public async deleteFileSync(file: MiDriveFile, isExpired = false, deleter?: MiUser) {
 		if (file.storedInternal) {
 			this.internalStorageService.del(file.accessKey!);
@@ -805,7 +795,6 @@ export class DriveService {
 		await this.deletePostProcess(file, isExpired, deleter);
 	}
 
-	@bindThis
 	private async deletePostProcess(file: MiDriveFile, isExpired = false, deleter?: MiUser) {
 		// リモートファイル期限切れ削除後は直リンクにする
 		if (isExpired && file.userHost !== null && file.uri != null) {
@@ -849,7 +838,6 @@ export class DriveService {
 		}
 	}
 
-	@bindThis
 	public async deleteObjectStorageFile(key: string, storageMeta: MiMeta = this.meta) {
 		try {
 			const param = {
@@ -870,7 +858,6 @@ export class DriveService {
 		}
 	}
 
-	@bindThis
 	public async uploadFromUrl({
 		url,
 		user,

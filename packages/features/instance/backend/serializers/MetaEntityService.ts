@@ -9,7 +9,6 @@ import type { NativeMetaLite, NativeMetaDetailed } from './native-meta.js';
 import type { MiMeta } from '../models/Meta.js';
 import type { AdsRepository } from '@features/persistence/backend/repositories/models.js';
 import { MAX_NOTE_TEXT_LENGTH } from '@features/notes/backend/request.schema.js';
-import { bindThis } from '@features/runtime/backend/decorators.js';
 import type { SystemAccountService } from '@features/users/backend/services/SystemAccountService.js';
 import type { Config } from '@/config.js';
 import { DEFAULT_POLICIES } from '@features/roles/backend/services/RoleService.js';
@@ -25,7 +24,6 @@ export class MetaEntityService {
 		private systemAccountService: Pick<SystemAccountService, 'fetch'>,
 	) { }
 
-	@bindThis
 	public async pack(meta?: MiMeta): Promise<NativeMetaLite> {
 		let instance = meta;
 
@@ -134,7 +132,6 @@ export class MetaEntityService {
 		return packed;
 	}
 
-	@bindThis
 	public async packDetailed(meta?: MiMeta): Promise<NativeMetaDetailed> {
 		let instance = meta;
 

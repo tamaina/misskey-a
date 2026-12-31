@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 import type { WebhooksRepository } from '../../../../../persistence/backend/repositories/models.js';
-import { GlobalEventService } from '../../../../../runtime/backend/services/GlobalEventService.js';
+import { GlobalEventPublishService } from '../../../../../runtime/backend/services/GlobalEventPublishService.js';
 import { apiError } from '../../../../../api/backend/transport/orpc-error.js';
 import { iWebhooksDeleteErrors, iWebhooksDeleteContract } from './delete.contract.js';
 import type { MiLocalUser } from '../../../../../users/backend/models/User.js';
@@ -11,7 +11,7 @@ import { createApiProcedure } from '@features/api/backend/transport/api-procedur
 import { requirePrincipal } from '../../../../../api/backend/transport/middleware.js';
 export interface IWebhooksDeleteDependencies {
 	webhooksRepository: WebhooksRepository;
-	globalEventService: Pick<GlobalEventService, 'publishInternalEvent'>;
+	globalEventService: Pick<GlobalEventPublishService, 'publishInternalEvent'>;
 }
 export function createIWebhooksDeleteProcedure(deps: IWebhooksDeleteDependencies) {
 	return createApiProcedure<MiLocalUser>()(iWebhooksDeleteContract)

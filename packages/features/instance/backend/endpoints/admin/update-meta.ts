@@ -6,6 +6,8 @@ import { createApiProcedure } from '@features/api/backend/transport/api-procedur
 import type { ApiActor } from '@features/api/backend/transport/context.js';
 import type { MiMeta } from '../../models/Meta.js';
 import { requirePrincipal } from '@features/api/backend/transport/middleware.js';
+import { apiError } from '@features/api/backend/transport/orpc-error.js';
+import { isValidEmailSender } from '@features/email/backend/services/email-sender.js';
 import { updateMetaContract } from './update-meta.contract.js';
 import type { InstanceApiDependencies } from '../../api.implementation.js';
 export type UpdateMetaDependencies = Pick<InstanceApiDependencies, 'serverSettings' | 'metaService' | 'moderationLogService'>;
@@ -439,6 +441,16 @@ export function createUpdateMetaProcedure<Actor extends ApiActor>(deps: UpdateMe
 			if (ps.showRoleBadgesOfRemoteUsers !== undefined) {
 				set.showRoleBadgesOfRemoteUsers = ps.showRoleBadgesOfRemoteUsers;
 			}
+			// 送信元に関係する設定が変わるときだけ検証し、無関係な設定の保存は妨げない
+			// (サーバー名は、有無によって送信元の形式が変わる)
+			const isNamePresenceChanged = ps.name !== undefined && Boolean(ps.name) !== Boolean(deps.serverSettings.name);
+			if (ps.email !== undefined || ps.enableEmail !== undefined || isNamePresenceChanged) {
+				const next = { ...deps.serverSettings, ...set };
+				if (next.enableEmail && !await isValidEmailSender(next)) {
+					throw apiError({ code: 'INVALID_EMAIL_SENDER', message: 'The sender address in the email server settings ("email") is missing or invalid. Specify a plain address such as "misskey@example.com".', id: '4384b6ce-2a9b-42b5-aa28-329fdf878643' });
+				}
+			}
+
 			const before = await deps.metaService.fetch(true);
 			await deps.metaService.update(set);
 			const after = await deps.metaService.fetch(true);

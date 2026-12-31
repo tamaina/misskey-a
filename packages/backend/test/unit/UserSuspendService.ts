@@ -23,7 +23,7 @@ import {
 import { DI } from '@/di-symbols.js';
 import { UserEntityService } from '@features/users/backend/serializers/UserEntityService.js';
 import { QueueService } from '@features/runtime/backend/services/QueueService.js';
-import { GlobalEventService } from '@features/runtime/backend/services/GlobalEventService.js';
+import { GlobalEventPublishService } from '@features/runtime/backend/services/GlobalEventPublishService.js';
 import { ApRendererService } from '@features/federation/backend/services/ApRendererService.js';
 import { ModerationLogService } from '@features/moderation/backend/services/ModerationLogService.js';
 import { AccountUpdateService } from '@features/users/backend/services/AccountUpdateService.js';
@@ -46,7 +46,7 @@ describe('UserSuspendService', () => {
 	let followRequestsRepository: FollowRequestsRepository;
 	let userEntityService: Mocked<UserEntityService>;
 	let queueService: Mocked<QueueService>;
-	let globalEventService: Mocked<GlobalEventService>;
+	let globalEventService: Mocked<GlobalEventPublishService>;
 	let apRendererService: Mocked<ApRendererService>;
 	let moderationLogService: Mocked<ModerationLogService>;
 	const createdUserIds: string[] = [];
@@ -117,7 +117,7 @@ describe('UserSuspendService', () => {
 					}),
 				},
 				{
-					provide: GlobalEventService,
+					provide: GlobalEventPublishService,
 					useFactory: () => ({
 						publishInternalEvent: vi.fn(),
 					}),
@@ -165,7 +165,7 @@ describe('UserSuspendService', () => {
 		followRequestsRepository = app.get<FollowRequestsRepository>(DI.followRequestsRepository);
 		userEntityService = app.get<UserEntityService>(UserEntityService) as Mocked<UserEntityService>;
 		queueService = app.get<QueueService>(QueueService) as Mocked<QueueService>;
-		globalEventService = app.get<GlobalEventService>(GlobalEventService) as Mocked<GlobalEventService>;
+		globalEventService = app.get<GlobalEventPublishService>(GlobalEventPublishService) as Mocked<GlobalEventPublishService>;
 		apRendererService = app.get<ApRendererService>(ApRendererService) as Mocked<ApRendererService>;
 		moderationLogService = app.get<ModerationLogService>(ModerationLogService) as Mocked<ModerationLogService>;
 	});

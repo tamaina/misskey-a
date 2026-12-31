@@ -9,7 +9,7 @@ import { mockDeep } from 'vitest-mock-extended';
 import { Connection } from '../../backend/transport/stream/Connection.js';
 import { waitForChannelReady, waitForNoteReady } from '../../../../backend/test-federation/test/channel-ready.js';
 import type { BrowserSessionService } from '@features/auth/backend/services/BrowserSessionService.js';
-import type { StreamEventEmitter } from '@features/runtime/backend/services/GlobalEventService.js';
+import type { StreamEventEmitter } from '@features/runtime/backend/services/GlobalEventPublishService.js';
 
 // These unrelated constructors require built game packages; dispatch and the
 // connection queue remain real, while the channel factory is isolated below.

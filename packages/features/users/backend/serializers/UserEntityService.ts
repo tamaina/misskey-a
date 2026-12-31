@@ -42,7 +42,6 @@ import type {
 	UserSecurityKeysRepository,
 	UsersRepository,
 } from '@features/persistence/backend/repositories/models.js';
-import { bindThis } from '@features/runtime/backend/decorators.js';
 import { RoleService } from '@features/roles/backend/services/RoleService.js';
 import { ApPersonService } from '@features/federation/backend/services/ApPersonService.js';
 import { FederatedInstanceService } from '@features/federation/backend/services/FederatedInstanceService.js';
@@ -179,7 +178,6 @@ export class UserEntityService implements OnModuleInit {
 	public isRemoteUser = isRemoteUser;
 	public isSuspendedEither = isSuspendedEither;
 
-	@bindThis
 	public async getRelation(me: MiUser['id'], target: MiUser['id']): Promise<UserRelation> {
 		const [
 			following,
@@ -255,7 +253,6 @@ export class UserEntityService implements OnModuleInit {
 		};
 	}
 
-	@bindThis
 	public async getRelations(me: MiUser['id'], targets: MiUser['id'][]): Promise<Map<MiUser['id'], UserRelation>> {
 		const [
 			followers,
@@ -330,7 +327,6 @@ export class UserEntityService implements OnModuleInit {
 		);
 	}
 
-	@bindThis
 	public async getHasUnreadAntenna(userId: MiUser['id']): Promise<boolean> {
 		/*
 		const myAntennas = (await this.antennaService.getAntennas()).filter(a => a.userId === userId);
@@ -347,7 +343,6 @@ export class UserEntityService implements OnModuleInit {
 		return false; // TODO
 	}
 
-	@bindThis
 	public async getNotificationsInfo(userId: MiUser['id']): Promise<{
 		hasUnread: boolean;
 		unreadCount: number;
@@ -378,7 +373,6 @@ export class UserEntityService implements OnModuleInit {
 		return response;
 	}
 
-	@bindThis
 	public async getHasPendingReceivedFollowRequest(userId: MiUser['id']): Promise<boolean> {
 		const count = await this.followRequestsRepository.countBy({
 			followeeId: userId,
@@ -387,7 +381,6 @@ export class UserEntityService implements OnModuleInit {
 		return count > 0;
 	}
 
-	@bindThis
 	public getOnlineStatus(user: MiUser): 'unknown' | 'online' | 'active' | 'offline' {
 		if (user.hideOnlineStatus) return 'unknown';
 		if (user.lastActiveDate == null) return 'unknown';
@@ -399,7 +392,6 @@ export class UserEntityService implements OnModuleInit {
 		);
 	}
 
-	@bindThis
 	public getIdenticonUrl(user: MiUser): string {
 		if ((user.host == null || user.host === this.config.host) && user.username.includes('.') && this.meta.iconUrl) { // ローカルのシステムアカウントの場合
 			return this.meta.iconUrl;
@@ -408,13 +400,11 @@ export class UserEntityService implements OnModuleInit {
 		}
 	}
 
-	@bindThis
 	public getUserUri(user: MiLocalUser | MiPartialLocalUser | MiRemoteUser | MiPartialRemoteUser): string {
 		return this.isRemoteUser(user)
 			? user.uri : this.genLocalUserUri(user.id);
 	}
 
-	@bindThis
 	public genLocalUserUri(userId: string): string {
 		return `${this.config.url}/users/${userId}`;
 	}

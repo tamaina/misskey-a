@@ -15,7 +15,7 @@ import { SystemWebhooksRepository, UsersRepository } from '@features/persistence
 import { IdService } from '@features/runtime/backend/services/IdService.js';
 import { GlobalModule } from '@features/boot/backend/assembly/GlobalModule.js';
 import { ModerationLogService } from '@features/moderation/backend/services/ModerationLogService.js';
-import { GlobalEventService } from '@features/runtime/backend/services/GlobalEventService.js';
+import { GlobalEventPublishService } from '@features/runtime/backend/services/GlobalEventPublishService.js';
 import { DI } from '@/di-symbols.js';
 import { QueueService } from '@features/runtime/backend/services/QueueService.js';
 import { LoggerService } from '@features/runtime/backend/services/LoggerService.js';
@@ -72,7 +72,7 @@ describe('SystemWebhookService', () => {
 					SystemWebhookService,
 					IdService,
 					LoggerService,
-					GlobalEventService,
+					GlobalEventPublishService,
 					{
 						provide: QueueService, useFactory: () => ({ systemWebhookDeliver: vi.fn() }),
 					},

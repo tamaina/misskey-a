@@ -19,7 +19,7 @@ import { packedJsonObjectSchema } from '@features/users/backend/json-value.schem
 import type { MiDriveFile } from '../../backend/models/DriveFile.js';
 import type { DriveFileEntityService } from '../../backend/serializers/DriveFileEntityService.js';
 import type { DriveService } from '../../backend/services/DriveService.js';
-import type { GlobalEventService } from '@features/runtime/backend/services/GlobalEventService.js';
+import type { GlobalEventPublishService } from '@features/runtime/backend/services/GlobalEventPublishService.js';
 import type { RoleService } from '@features/roles/backend/services/RoleService.js';
 import type { DriveFileSelectorRepository } from '../../backend/selector.repository.js';
 import type { MiLocalUser } from '@features/users/backend/models/User.js';
@@ -80,7 +80,7 @@ test('drive defaults and comment/folder bounds retain Unicode code point behavio
 test('URL upload returns before downloading and retains request IP, headers and stream marker', async () => {
 	const drive = mockDeep<DriveService>();
 	const serializer = mockDeep<DriveFileEntityService>();
-	const events = mockDeep<GlobalEventService>();
+	const events = mockDeep<GlobalEventPublishService>();
 	const actor = mockDeep<MiLocalUser>({ id: 'owner1' });
 	let finish: (file: MiDriveFile) => void = () => { throw new Error('Upload not started'); };
 	drive.uploadFromUrl.mockImplementation(() => new Promise(resolve => { finish = resolve; }));

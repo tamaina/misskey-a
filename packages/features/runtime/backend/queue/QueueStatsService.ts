@@ -5,10 +5,9 @@
 
 import { Inject, Injectable } from '@nestjs/common';
 import Xev from 'xev';
-import { GlobalEventService } from '@features/runtime/backend/services/GlobalEventService.js';
+import { GlobalEventPublishService } from '@features/runtime/backend/services/GlobalEventPublishService.js';
 import * as Bull from 'bullmq';
 import { QueueService } from '@features/runtime/backend/services/QueueService.js';
-import { bindThis } from '../decorators.js';
 import { DI } from '@/di-symbols.js';
 import type { Config } from '@/config.js';
 import { QUEUE, baseQueueOptions } from './const.js';
@@ -31,14 +30,13 @@ export class QueueStatsService implements OnApplicationShutdown {
 		private config: Config,
 
 		private queueService: QueueService,
-		private globalEventService: GlobalEventService,
+		private globalEventService: GlobalEventPublishService,
 	) {
 	}
 
 	/**
 	 * Report queue stats regularly
 	 */
-	@bindThis
 	public start(): void {
 		if (this.intervalId || this.disposing) return;
 		const log = [] as any[];
@@ -107,7 +105,6 @@ export class QueueStatsService implements OnApplicationShutdown {
 		this.intervalId = setInterval(runTick, interval);
 	}
 
-	@bindThis
 	public dispose(): Promise<void> {
 		return this.disposing ??= (async () => {
 			clearInterval(this.intervalId ?? undefined);
@@ -118,7 +115,6 @@ export class QueueStatsService implements OnApplicationShutdown {
 		})();
 	}
 
-	@bindThis
 	public async onApplicationShutdown(): Promise<void> {
 		await this.dispose();
 	}

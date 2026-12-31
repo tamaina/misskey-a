@@ -7,14 +7,14 @@ import { createApiProcedure } from '@features/api/backend/transport/api-procedur
 import { requirePrincipal } from '@features/api/backend/transport/middleware.js';
 import { apiError } from '@features/api/backend/transport/orpc-error.js';
 import type { MiLocalUser } from '@features/users/backend/models/User.js';
-import type { GlobalEventService } from '@features/runtime/backend/services/GlobalEventService.js';
+import type { GlobalEventPublishService } from '@features/runtime/backend/services/GlobalEventPublishService.js';
 import type { BrowserSessionService } from '../../services/BrowserSessionService.js';
 import type { UserIpsRepository } from '@features/persistence/backend/repositories/models.js';
 import { ISessionIpsContract, ISessionsContract, ISessionsRevokeContract, ISignoutContract } from '../../api.definition.js';
 
 export interface BrowserSessionDependencies {
 	browserSessionService: Pick<BrowserSessionService, 'listOwned' | 'revokeOwned'>;
-	globalEventService: Pick<GlobalEventService, 'publishInternalEvent'>;
+	globalEventService: Pick<GlobalEventPublishService, 'publishInternalEvent'>;
 }
 
 export interface SessionIpsDependencies {

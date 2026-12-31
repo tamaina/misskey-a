@@ -13,7 +13,7 @@ import { assertLegacyMfaManagement, assertMfaFactorRetained } from '../../../mfa
 import { withLockedMfaProfile } from '../../../locked-mfa-profile.js';
 import type { UserProfilesRepository, UserSecurityKeysRepository } from '@features/persistence/backend/repositories/models.js';
 import { UserEntityService } from '@features/users/backend/serializers/UserEntityService.js';
-import { GlobalEventService } from '@features/runtime/backend/services/GlobalEventService.js';
+import { GlobalEventPublishService } from '@features/runtime/backend/services/GlobalEventPublishService.js';
 import { apiError } from '@features/api/backend/transport/orpc-error.js';
 import { UserAuthService } from '../../../services/UserAuthService.js';
 
@@ -38,7 +38,7 @@ export interface I2faRemoveKeyDependencies {
 	userProfilesRepository: UserProfilesRepository;
 	userEntityService: Pick<UserEntityService, 'packSelf'>;
 	userAuthService: Pick<UserAuthService, 'twoFactorAuthenticate'>;
-	globalEventService: Pick<GlobalEventService, 'publishMainStream'>;
+	globalEventService: Pick<GlobalEventPublishService, 'publishMainStream'>;
 }
 export function createI2faRemoveKeyProcedure(deps: I2faRemoveKeyDependencies) {
 	return createApiProcedure<MiLocalUser>()(I2faRemoveKeyContract).use(requirePrincipal<MiLocalUser>()).use(legacyManagementOnly()).handler(async ({ input, context }) => {

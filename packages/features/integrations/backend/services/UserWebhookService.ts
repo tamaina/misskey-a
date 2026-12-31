@@ -9,11 +9,10 @@ import * as Redis from 'ioredis';
 import { MiUser, type WebhooksRepository } from '@features/persistence/backend/repositories/models.js';
 import { MiWebhook, WebhookEventTypes } from '../models/Webhook.js';
 import { DI } from '@/di-symbols.js';
-import { bindThis } from '@features/runtime/backend/decorators.js';
-import { GlobalEvents } from '@features/runtime/backend/services/GlobalEventService.js';
+import { GlobalEvents } from '@features/runtime/backend/services/GlobalEventPublishService.js';
 import type { Packed } from '@features/index/backend/packed.schema.js';
 import { QueueService } from '@features/runtime/backend/services/QueueService.js';
-import { GlobalEventSubscriber, type InternalEvent } from '@features/runtime/backend/services/GlobalEventSubscriber.js';
+import { GlobalEventSubscribeService, type InternalEvent } from '@features/runtime/backend/services/GlobalEventSubscribeService.js';
 import type { DeepReadonly } from '@features/runtime/backend/types.js';
 
 export type NotificationWebhookOccurrence = Pick<Packed<'Notification'>, 'id' | 'createdAt' | 'type'>;
@@ -42,12 +41,11 @@ export class UserWebhookService implements OnApplicationShutdown {
 		@Inject(DI.webhooksRepository)
 		private webhooksRepository: WebhooksRepository,
 		private queueService: QueueService,
-		globalEventSubscriber: GlobalEventSubscriber,
+		globalEventSubscriber: GlobalEventSubscribeService,
 	) {
-		this.unsubscribe = globalEventSubscriber.subscribeInternal(this.onInternalEvent);
+		this.unsubscribe = globalEventSubscriber.subscribeInternal(event => this.onInternalEvent(event));
 	}
 
-	@bindThis
 	public async getActiveWebhooks() {
 		if (!this.activeWebhooksFetched) {
 			this.activeWebhooks = await this.webhooksRepository.findBy({
@@ -63,7 +61,6 @@ export class UserWebhookService implements OnApplicationShutdown {
 	/**
 	 * UserWebhook の一覧を取得する.
 	 */
-	@bindThis
 	public fetchWebhooks(params?: {
 		ids?: MiWebhook['id'][];
 		isActive?: MiWebhook['active'];
@@ -89,7 +86,6 @@ export class UserWebhookService implements OnApplicationShutdown {
 	 * UserWebhook をWebhook配送キューに追加する
 	 * @see QueueService.userWebhookDeliver
 	 */
-	@bindThis
 	public async enqueueUserWebhook<T extends WebhookEventTypes>(
 		userId: MiUser['id'],
 		type: T,
@@ -109,7 +105,6 @@ export class UserWebhookService implements OnApplicationShutdown {
 		);
 	}
 
-	@bindThis
 	private onInternalEvent({ type, body }: InternalEvent): void {
 		switch (type) {
 			case 'webhookCreated': {
@@ -158,12 +153,10 @@ export class UserWebhookService implements OnApplicationShutdown {
 		}
 	}
 
-	@bindThis
 	public dispose(): void {
 		this.unsubscribe();
 	}
 
-	@bindThis
 	public onApplicationShutdown(signal?: string | undefined): void {
 		this.dispose();
 	}

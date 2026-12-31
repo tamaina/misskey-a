@@ -12,7 +12,7 @@ import type { Config } from '@/config.js';
 import type { MiMeta } from '@features/persistence/backend/repositories/models.js';
 import type { UserEntityService } from '@features/users/backend/serializers/UserEntityService.js';
 import type { QueueService } from '@features/runtime/backend/services/QueueService.js';
-import type { GlobalEventService } from '@features/runtime/backend/services/GlobalEventService.js';
+import type { GlobalEventPublishService } from '@features/runtime/backend/services/GlobalEventPublishService.js';
 import { apiError } from '@features/api/backend/transport/orpc-error.js';
 import { MiUser } from '@features/users/backend/models/User.js';
 import { generateNativeUserToken } from './utility/token.js';
@@ -45,7 +45,7 @@ export interface SecuritySettingsDependencies {
 	queue: Pick<QueueService, 'createDeleteAccountJob'>;
 	totp: Pick<TotpService, 'validateOtp'>;
 	users: Pick<UserEntityService, 'packSelf'>;
-	events: Pick<GlobalEventService, 'publishMainStream' | 'publishInternalEvent'>;
+	events: Pick<GlobalEventPublishService, 'publishMainStream' | 'publishInternalEvent'>;
 }
 const failure = () => apiError({ code: 'CONFIRMATION_FAILED', status: 403, message: 'Confirmation failed. Please start again.', id: '02a02d68-a11b-4c7d-ae71-d44702501456' });
 const lastFactor = () => apiError({ code: 'LAST_AUTHENTICATION_FACTOR', status: 400, message: 'Keep an available sign-in factor, or explicitly disable MFA first.', id: '9e5ca763-35a0-49fd-bd75-c0ba57438280' });

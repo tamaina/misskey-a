@@ -16,7 +16,7 @@ import { rolesContract } from './api.definition.js';
 import type { UsersRepository, RolesRepository, RoleAssignmentsRepository, NotesRepository, MiNote } from '@features/persistence/backend/repositories/models.js';
 import { FanoutTimelineService } from '@features/timelines/backend/services/FanoutTimelineService.js';
 import { ChannelMutingService } from '@features/channels/backend/services/ChannelMutingService.js';
-import { GlobalEventService } from '@features/runtime/backend/services/GlobalEventService.js';
+import { GlobalEventPublishService } from '@features/runtime/backend/services/GlobalEventPublishService.js';
 import { MetaService } from '@features/instance/backend/services/MetaService.js';
 import { implement } from '@orpc/server';
 import { createAdminRolesAssignProcedure } from './endpoints/admin/roles/assign.js';
@@ -74,7 +74,7 @@ export interface RolesDependencies<Actor extends ApiActor> {
 		packMany(notes: MiNote[], actor: Actor): Promise<Outputs['rolesNotes']>;
 	};
 	metaService: Pick<MetaService, 'fetch' | 'update'>;
-	globalEventService: Pick<GlobalEventService, 'publishInternalEvent'>;
+	globalEventService: Pick<GlobalEventPublishService, 'publishInternalEvent'>;
 	moderationLogService: Pick<ModerationLogService, 'log'>;
 	fanoutTimelineService: Pick<FanoutTimelineService, 'get'>;
 	channelMutingService: Pick<ChannelMutingService, 'list'>;
@@ -124,7 +124,7 @@ export class RolesApiProvider {
 			queryService, idService, roleService: roles, roleEntityService,
 			userEntityService: { pack: async (row, actor, options) => toPackedUserDetailed(await userEntityService.pack(row, actor, options)), packMany: async (rows, actor, options) => (await userEntityService.packMany(rows, actor, options)).map(toPackedUserDetailed) },
 			noteEntityService,
-			metaService, globalEventService: moduleRef.get(GlobalEventService, { strict: false }), moderationLogService,
+			metaService, globalEventService: moduleRef.get(GlobalEventPublishService, { strict: false }), moderationLogService,
 			fanoutTimelineService: moduleRef.get(FanoutTimelineService, { strict: false }), channelMutingService: moduleRef.get(ChannelMutingService, { strict: false }),
 		});
 		return this.router;

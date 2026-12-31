@@ -7,7 +7,6 @@ import type { MiUserListMembership, UserListMembershipsRepository, UserListsRepo
 import type { Packed } from '@features/index/backend/packed.schema.js';
 import type { } from '../models/Blocking.js';
 import type { MiUserList } from '../models/UserList.js';
-import { bindThis } from '@features/runtime/backend/decorators.js';
 import type { IdService } from '@features/runtime/backend/services/IdService.js';
 import type { UserEntityService } from '@features/users/backend/serializers/UserEntityService.js';
 
@@ -22,7 +21,6 @@ export class UserListEntityService {
 	) {
 	}
 
-	@bindThis
 	public async pack(
 		src: MiUserList['id'] | MiUserList,
 	): Promise<Packed<'UserList'>> {
@@ -41,7 +39,6 @@ export class UserListEntityService {
 		};
 	}
 
-	@bindThis
 	public async packMembershipsMany(
 		memberships: MiUserListMembership[],
 	) {

@@ -10,7 +10,7 @@ import { assertLegacyMfaManagement } from '../../../mfa-policy.js';
 import { withLockedMfaProfile } from '../../../locked-mfa-profile.js';
 import type { UserSecurityKeysRepository } from '@features/persistence/backend/repositories/models.js';
 import { UserEntityService } from '@features/users/backend/serializers/UserEntityService.js';
-import { GlobalEventService } from '@features/runtime/backend/services/GlobalEventService.js';
+import { GlobalEventPublishService } from '@features/runtime/backend/services/GlobalEventPublishService.js';
 import { apiError } from '@features/api/backend/transport/orpc-error.js';
 
 import { I2faUpdateKeyContract } from '../../../api.definition.js';
@@ -38,7 +38,7 @@ export interface I2faUpdateKeyDependencies {
 	db: DataSource;
 	userSecurityKeysRepository: UserSecurityKeysRepository;
 	userEntityService: Pick<UserEntityService, 'packSelf'>;
-	globalEventService: Pick<GlobalEventService, 'publishMainStream'>;
+	globalEventService: Pick<GlobalEventPublishService, 'publishMainStream'>;
 }
 export function createI2faUpdateKeyProcedure(deps: I2faUpdateKeyDependencies) {
 	return createApiProcedure<MiLocalUser>()(I2faUpdateKeyContract).use(requirePrincipal<MiLocalUser>()).use(legacyManagementOnly()).handler(async ({ input, context }) => {

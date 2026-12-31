@@ -9,7 +9,7 @@ import { Inject, Injectable } from '@nestjs/common';
 import { negotiateMediaType } from './negotiate-media-type.js';
 import { parseRequestSignature } from '@misskey-dev/node-http-message-signatures';
 import { Brackets, In, IsNull, LessThan, Not } from 'typeorm';
-import vary from 'vary';
+import { vary } from 'vary';
 import secureJson from 'secure-json-parse';
 import { DI } from '@/di-symbols.js';
 import type { FollowingsRepository, NotesRepository, EmojisRepository, NoteReactionsRepository, UserProfilesRepository, UserNotePiningsRepository, UsersRepository, FollowRequestsRepository, MiMeta } from '@features/persistence/backend/repositories/models.js';
@@ -25,7 +25,6 @@ import type { MiNote } from '@features/notes/backend/models/Note.js';
 import { QueryService } from '@features/notes/backend/services/QueryService.js';
 import { UtilityService } from '@features/federation/backend/services/UtilityService.js';
 import { UserEntityService } from '@features/users/backend/serializers/UserEntityService.js';
-import { bindThis } from '@features/runtime/backend/decorators.js';
 import { IActivity } from '@features/federation/backend/protocol/type.js';
 import { isQuote, isRenote } from '@features/notes/backend/utility/is-renote.js';
 import * as Acct from '@features/federation/backend/utility/acct.js';
@@ -82,7 +81,6 @@ export class ActivityPubServerService {
 		//this.createServer = this.createServer.bind(this);
 	}
 
-	@bindThis
 	private setResponseType(request: FastifyRequest, reply: FastifyReply): void {
 		const accept = negotiateMediaType(request.raw, [ACTIVITY_JSON, LD_JSON]);
 		if (accept === LD_JSON) {
@@ -96,7 +94,6 @@ export class ActivityPubServerService {
 	 * Pack Create<Note> or Announce Activity
 	 * @param note Note
 	 */
-	@bindThis
 	private async packActivity(note: MiNote): Promise<any> {
 		if (isRenote(note) && !isQuote(note)) {
 			const renote = await this.notesRepository.findOneByOrFail({ id: note.renoteId });
@@ -106,7 +103,6 @@ export class ActivityPubServerService {
 		return this.apRendererService.renderCreate(await this.apRendererService.renderNote(note, false), note);
 	}
 
-	@bindThis
 	private inbox(request: FastifyRequest, reply: FastifyReply) {
 		if (this.meta.federation === 'none') {
 			reply.code(403);
@@ -207,7 +203,6 @@ export class ActivityPubServerService {
 		reply.code(202);
 	}
 
-	@bindThis
 	private async followers(
 		request: FastifyRequest<{ Params: { user: string; }; Querystring: { cursor?: string; page?: string; }; }>,
 		reply: FastifyReply,
@@ -305,7 +300,6 @@ export class ActivityPubServerService {
 		}
 	}
 
-	@bindThis
 	private async following(
 		request: FastifyRequest<{ Params: { user: string; }; Querystring: { cursor?: string; page?: string; }; }>,
 		reply: FastifyReply,
@@ -403,7 +397,6 @@ export class ActivityPubServerService {
 		}
 	}
 
-	@bindThis
 	private async featured(request: FastifyRequest<{ Params: { user: string; }; }>, reply: FastifyReply) {
 		if (this.meta.federation === 'none') {
 			reply.code(403);
@@ -446,7 +439,6 @@ export class ActivityPubServerService {
 		return (this.apRendererService.addContext(rendered));
 	}
 
-	@bindThis
 	private async outbox(
 		request: FastifyRequest<{
 			Params: { user: string; };
@@ -563,7 +555,6 @@ export class ActivityPubServerService {
 		}
 	}
 
-	@bindThis
 	private async getUserNotesFromDb(ps: {
 		untilId: string | null,
 		sinceId: string | null,
@@ -582,7 +573,6 @@ export class ActivityPubServerService {
 			.getMany();
 	}
 
-	@bindThis
 	private async userInfo(request: FastifyRequest, reply: FastifyReply, user: MiUser | null) {
 		if (this.meta.federation === 'none') {
 			reply.code(403);
@@ -609,7 +599,6 @@ export class ActivityPubServerService {
 		return (this.apRendererService.addContext(await this.apRendererService.renderPerson(user as MiLocalUser)));
 	}
 
-	@bindThis
 	public createServer(fastify: FastifyInstance, options: FastifyPluginOptions, done: (err?: Error) => void) {
 		fastify.addConstraintStrategy({
 			name: 'apOrHtml',

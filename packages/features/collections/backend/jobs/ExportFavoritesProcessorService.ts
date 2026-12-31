@@ -13,7 +13,6 @@ import { DriveService } from '@features/drive/backend/services/DriveService.js';
 import { createTemp } from '@features/runtime/backend/io/create-temp.js';
 import type { MiPoll } from '@features/notes/backend/models/Poll.js';
 import type { MiNote } from '@features/notes/backend/models/Note.js';
-import { bindThis } from '@features/runtime/backend/decorators.js';
 import { IdService } from '@features/runtime/backend/services/IdService.js';
 import { NotificationService } from '@features/notifications/backend/services/NotificationService.js';
 import { QueryService } from '@features/notes/backend/services/QueryService.js';
@@ -45,7 +44,6 @@ export class ExportFavoritesProcessorService {
 		this.logger = this.queueLoggerService.logger.createSubLogger('export-favorites');
 	}
 
-	@bindThis
 	public async process(job: Bull.Job<DbJobDataWithUser>): Promise<void> {
 		this.logger.info(`Exporting favorites of ${job.data.user.id} ...`);
 

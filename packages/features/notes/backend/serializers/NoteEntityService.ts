@@ -12,7 +12,6 @@ import { awaitAll } from '@features/runtime/backend/async/await-all.js';
 import type { MiUser } from '@features/users/backend/models/User.js';
 import type { MiNote } from '../models/Note.js';
 import type { UsersRepository, NotesRepository, FollowingsRepository, PollsRepository, PollVotesRepository, NoteReactionsRepository, ChannelsRepository, MiMeta } from '@features/persistence/backend/repositories/models.js';
-import { bindThis } from '@features/runtime/backend/decorators.js';
 import { DebounceLoader } from '@features/runtime/backend/async/loader.js';
 import { IdService } from '@features/runtime/backend/services/IdService.js';
 import { shouldHideNoteByTime } from '../utility/should-hide-note-by-time.js';
@@ -75,7 +74,7 @@ export class NoteEntityService implements OnModuleInit {
 	private reactionsBufferingService: ReactionsBufferingService;
 	private idService: IdService;
 	private cacheService: CacheService;
-	private noteLoader = new DebounceLoader(this.findNoteOrFail);
+	private noteLoader = new DebounceLoader(this.findNoteOrFail.bind(this));
 
 	constructor(
 		private moduleRef: ModuleRef,
@@ -124,7 +123,6 @@ export class NoteEntityService implements OnModuleInit {
 		this.cacheService = this.moduleRef.get('CacheService');
 	}
 
-	@bindThis
 	private treatVisibility(packedNote: Packed<'Note'>): Packed<'Note'>['visibility'] {
 		if (packedNote.visibility === 'public' || packedNote.visibility === 'home') {
 			const followersOnlyBefore = packedNote.user.makeNotesFollowersOnlyBefore;
@@ -135,7 +133,6 @@ export class NoteEntityService implements OnModuleInit {
 		return packedNote.visibility;
 	}
 
-	@bindThis
 	public async shouldHideNote(packedNote: Packed<'Note'>, meId: MiUser['id'] | null): Promise<boolean> {
 		if (meId === packedNote.userId) return false;
 		// TODO: isVisibleForMe を使うようにしても良さそう(型違うけど)
@@ -188,7 +185,6 @@ export class NoteEntityService implements OnModuleInit {
 		return false;
 	}
 
-	@bindThis
 	public hideNote(packedNote: Packed<'Note'>): void {
 		packedNote.visibleUserIds = undefined;
 		packedNote.fileIds = [];
@@ -200,7 +196,6 @@ export class NoteEntityService implements OnModuleInit {
 		// TODO: hiddenReason みたいなのを提供しても良さそう
 	}
 
-	@bindThis
 	private async populatePoll(note: Pick<MiNote, 'id'>, meId: MiUser['id'] | null) {
 		const poll = await this.pollsRepository.findOneByOrFail({ noteId: note.id });
 		const choices = poll.choices.map(c => ({
@@ -239,7 +234,6 @@ export class NoteEntityService implements OnModuleInit {
 		};
 	}
 
-	@bindThis
 	public async withMyPollVotes(note: Packed<'Note'>, meId: MiUser['id'] | null): Promise<Packed<'Note'>> {
 		const [poll, renote, reply] = await Promise.all([
 			note.poll ? this.populatePoll(note, meId) : note.poll,
@@ -252,7 +246,6 @@ export class NoteEntityService implements OnModuleInit {
 		return { ...note, poll, renote, reply };
 	}
 
-	@bindThis
 	public async populateMyReaction(note: { id: MiNote['id']; reactions: MiNote['reactions']; reactionAndUserPairCache?: MiNote['reactionAndUserPairCache']; }, meId: MiUser['id'], _hint_?: {
 		myReactions: Map<MiNote['id'], string | null>;
 	}) {
@@ -293,7 +286,6 @@ export class NoteEntityService implements OnModuleInit {
 		return undefined;
 	}
 
-	@bindThis
 	public async withMyRenoteReaction(note: Packed<'Note'>, meId: MiUser['id'] | null): Promise<Packed<'Note'>> {
 		if (meId == null) return note;
 		if (!isRenotePacked(note) || isQuotePacked(note)) return note;
@@ -310,7 +302,6 @@ export class NoteEntityService implements OnModuleInit {
 		};
 	}
 
-	@bindThis
 	public async isVisibleForMe(note: MiNote, meId: MiUser['id'] | null): Promise<boolean> {
 		// This code must always be synchronized with the checks in QueryService.generateVisibilityQuery.
 		// visibility が specified かつ自分が指定されていなかったら非表示
@@ -365,7 +356,6 @@ export class NoteEntityService implements OnModuleInit {
 		return true;
 	}
 
-	@bindThis
 	public async packAttachedFiles(fileIds: MiNote['fileIds'], packedFiles: Map<MiNote['fileIds'][number], Packed<'DriveFile'> | null>): Promise<Packed<'DriveFile'>[]> {
 		const missingIds = [];
 		for (const id of fileIds) {
@@ -380,7 +370,6 @@ export class NoteEntityService implements OnModuleInit {
 		return fileIds.map(id => packedFiles.get(id)).filter(x => x != null);
 	}
 
-	@bindThis
 	public async pack(
 		src: MiNote['id'] | MiNote,
 		me?: { id: MiUser['id'] } | null | undefined,
@@ -514,7 +503,6 @@ export class NoteEntityService implements OnModuleInit {
 		return packed;
 	}
 
-	@bindThis
 	public async packMany(
 		notes: MiNote[],
 		me?: { id: MiUser['id'] } | null | undefined,
@@ -612,7 +600,6 @@ export class NoteEntityService implements OnModuleInit {
 		})));
 	}
 
-	@bindThis
 	public aggregateNoteEmojis(notes: MiNote[]) {
 		const emojis: { name: string | null; host: string | null; }[] = [];
 		const pushEmojis = (names: string[], host: string | null) => {
@@ -647,7 +634,6 @@ export class NoteEntityService implements OnModuleInit {
 		return emojis.filter(x => x.name != null && x.host != null) as { name: string; host: string; }[];
 	}
 
-	@bindThis
 	private findNoteOrFail(id: string): Promise<MiNote> {
 		return this.notesRepository.findOneOrFail({
 			where: { id },
@@ -659,7 +645,6 @@ export class NoteEntityService implements OnModuleInit {
 		});
 	}
 
-	@bindThis
 	public async fetchDiffs(noteIds: MiNote['id'][], meId: MiUser['id'] | null = null) {
 		if (noteIds.length === 0) return [];
 		// TODO: ugcVisibilityForVisitor が local の場合の扱いを shouldHideNote と揃える

@@ -8,8 +8,7 @@ import type { OnApplicationShutdown } from '@nestjs/common';
 import * as Redis from 'ioredis';
 import type { MiUser, SystemWebhooksRepository } from '@features/persistence/backend/repositories/models.js';
 import { DI } from '@/di-symbols.js';
-import { bindThis } from '@features/runtime/backend/decorators.js';
-import { GlobalEvents, GlobalEventService } from '@features/runtime/backend/services/GlobalEventService.js';
+import { GlobalEvents, GlobalEventPublishService } from '@features/runtime/backend/services/GlobalEventPublishService.js';
 import { IdService } from '@features/runtime/backend/services/IdService.js';
 import { QueueService } from '@features/runtime/backend/services/QueueService.js';
 import { ModerationLogService } from '@features/moderation/backend/services/ModerationLogService.js';
@@ -17,7 +16,7 @@ import { LoggerService } from '@features/runtime/backend/services/LoggerService.
 import { Packed } from '@features/index/backend/packed.schema.js';
 import { AbuseReportResolveType } from '@features/moderation/backend/models/AbuseUserReport.js';
 import { ModeratorInactivityRemainingTime } from '@features/moderation/backend/jobs/CheckModeratorsActivityProcessorService.js';
-import { GlobalEventSubscriber, type InternalEvent } from '@features/runtime/backend/services/GlobalEventSubscriber.js';
+import { GlobalEventSubscribeService, type InternalEvent } from '@features/runtime/backend/services/GlobalEventSubscribeService.js';
 import { MiSystemWebhook, type SystemWebhookEventType } from '@features/integrations/backend/models/SystemWebhook.js';
 import Logger from '@features/runtime/backend/logging/logger.js';
 import type { DeepReadonly } from '@features/runtime/backend/types.js';
@@ -62,13 +61,12 @@ export class SystemWebhookService implements OnApplicationShutdown {
 		private idService: IdService,
 		private queueService: QueueService,
 		private moderationLogService: ModerationLogService,
-		private globalEventService: GlobalEventService,
-		globalEventSubscriber: GlobalEventSubscriber,
+		private globalEventService: GlobalEventPublishService,
+		globalEventSubscriber: GlobalEventSubscribeService,
 	) {
-		this.unsubscribe = globalEventSubscriber.subscribeInternal(this.onInternalEvent);
+		this.unsubscribe = globalEventSubscriber.subscribeInternal(event => this.onInternalEvent(event));
 	}
 
-	@bindThis
 	public async fetchActiveSystemWebhooks() {
 		if (!this.activeSystemWebhooksFetched) {
 			this.activeSystemWebhooks = await this.systemWebhooksRepository.findBy({
@@ -83,7 +81,6 @@ export class SystemWebhookService implements OnApplicationShutdown {
 	/**
 	 * SystemWebhook の一覧を取得する.
 	 */
-	@bindThis
 	public fetchSystemWebhooks(params?: {
 		ids?: MiSystemWebhook['id'][];
 		isActive?: MiSystemWebhook['isActive'];
@@ -108,7 +105,6 @@ export class SystemWebhookService implements OnApplicationShutdown {
 	/**
 	 * SystemWebhook を作成する.
 	 */
-	@bindThis
 	public async createSystemWebhook(
 		params: {
 			isActive: MiSystemWebhook['isActive'];
@@ -139,7 +135,6 @@ export class SystemWebhookService implements OnApplicationShutdown {
 	/**
 	 * SystemWebhook を更新する.
 	 */
-	@bindThis
 	public async updateSystemWebhook(
 		params: {
 			id: MiSystemWebhook['id'];
@@ -176,7 +171,6 @@ export class SystemWebhookService implements OnApplicationShutdown {
 	/**
 	 * SystemWebhook を削除する.
 	 */
-	@bindThis
 	public async deleteSystemWebhook(id: MiSystemWebhook['id'], updater: MiUser) {
 		const webhook = await this.systemWebhooksRepository.findOneByOrFail({ id });
 		await this.systemWebhooksRepository.delete(id);
@@ -193,7 +187,6 @@ export class SystemWebhookService implements OnApplicationShutdown {
 	 * SystemWebhook をWebhook配送キューに追加する
 	 * @see QueueService.systemWebhookDeliver
 	 */
-	@bindThis
 	public async enqueueSystemWebhook<T extends SystemWebhookEventType>(
 		type: T,
 		content: SystemWebhookPayload<T>,
@@ -212,7 +205,6 @@ export class SystemWebhookService implements OnApplicationShutdown {
 		);
 	}
 
-	@bindThis
 	private onInternalEvent({ type, body }: InternalEvent): void {
 		switch (type) {
 			case 'systemWebhookCreated': {
@@ -243,12 +235,10 @@ export class SystemWebhookService implements OnApplicationShutdown {
 		}
 	}
 
-	@bindThis
 	public dispose(): void {
 		this.unsubscribe();
 	}
 
-	@bindThis
 	public onApplicationShutdown(signal?: string | undefined): void {
 		this.dispose();
 	}

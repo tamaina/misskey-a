@@ -3,6 +3,8 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 
+/* eslint-disable @typescript-eslint/unbound-method -- vitest expect()/method capture in these declaration tests */
+
 import 'reflect-metadata';
 import { readFileSync } from 'node:fs';
 import { MODULE_METADATA } from '@nestjs/common/constants.js';
@@ -26,6 +28,11 @@ import type { MiLocalUser } from '@features/users/backend/models/User.js';
 import type { SelectQueryBuilder } from 'typeorm';
 import type { FactoryProvider, InjectionToken, Provider } from '@nestjs/common';
 import type { Inputs } from '@features/index/backend/service-definitions.js';
+
+function bound<T extends object, K extends keyof T>(obj: T, key: K): T[K] {
+	const value = obj[key];
+	return (typeof value === 'function' ? (value as (...args: unknown[]) => unknown).bind(obj) : value) as T[K];
+}
 
 const date = new Date('2026-01-02T03:04:05.000Z');
 const factoryProviders = featureServiceProviders.filter((provider): provider is FactoryProvider => typeof provider === 'object' && 'useFactory' in provider && typeof provider.provide === 'symbol');
@@ -173,7 +180,7 @@ describe('annotation-free feature services preserve behavior', () => {
 		const services = announcementServices.create(deps);
 		const pack = vi.spyOn(services.AnnouncementEntityService, 'pack');
 		const moderator = mockDeep<MiLocalUser>({ id: 'moderator' });
-		const create = services.AnnouncementService.create;
+		const create = bound(services.AnnouncementService, 'create');
 		const result = await create({ title: 'Title', text: 'Text', imageUrl: '' }, moderator);
 		expect(deps.announcementsRepository.insertOne).toHaveBeenCalledWith(expect.objectContaining({ id: 'announcement', imageUrl: null, updatedAt: null }));
 		expect(pack).toHaveBeenCalledWith(announcement);
@@ -189,10 +196,10 @@ describe('annotation-free feature services preserve behavior', () => {
 		deps.announcementsRepository.findOneByOrFail.mockResolvedValue(announcement);
 		deps.announcementReadsRepository.countBy.mockResolvedValue(1);
 		const services = announcementServices.create(deps);
-		const get = services.AnnouncementService.getAnnouncement;
+		const get = bound(services.AnnouncementService, 'getAnnouncement');
 		await expect(get('private', mockDeep<MiLocalUser>({ id: 'other' }))).rejects.toMatchObject({ name: 'EntityNotFoundError' });
 		expect(deps.announcementReadsRepository.findOneBy).not.toHaveBeenCalled();
-		const pack = services.AnnouncementEntityService.pack;
+		const pack = bound(services.AnnouncementEntityService, 'pack');
 		const packed = await pack({ ...announcement, isRead: undefined }, { id: 'owner' });
 		expect(packed).toMatchObject({ forYou: true, isRead: true });
 		expect(deps.announcementReadsRepository.countBy).toHaveBeenCalledWith({ announcementId: 'private', userId: 'owner' });
@@ -210,7 +217,7 @@ describe('annotation-free feature services preserve behavior', () => {
 		expect(deps.clipsRepository.insertOne).not.toHaveBeenCalled();
 		const clip = mockDeep<MiClip>({ id: 'clip', userId: 'owner' });
 		deps.clipsRepository.findOneBy.mockResolvedValue(clip);
-		const deleteClip = services.ClipService.delete;
+		const deleteClip = bound(services.ClipService, 'delete');
 		await deleteClip(actor, 'clip');
 		expect(deps.clipsRepository.findOneBy).toHaveBeenCalledWith({ id: 'clip', userId: 'owner' });
 		expect(deps.clipsRepository.delete).toHaveBeenCalledWith('clip');

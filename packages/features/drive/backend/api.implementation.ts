@@ -25,7 +25,7 @@ import { IdService } from '@features/runtime/backend/services/IdService.js';
 import { ChatService } from '@features/chat/backend/services/ChatService.js';
 import { ChatEntityService } from '@features/chat/backend/serializers/ChatEntityService.js';
 import { NoteEntityService } from '@features/notes/backend/serializers/NoteEntityService.js';
-import { GlobalEventService } from '@features/runtime/backend/services/GlobalEventService.js';
+import { GlobalEventPublishService } from '@features/runtime/backend/services/GlobalEventPublishService.js';
 import { DriveFolderEntityService } from './serializers/DriveFolderEntityService.js';
 import { driveManagementContract } from './api.definition.js';
 import { createAdminDeleteAllFilesOfAUserProcedure } from './endpoints/admin/delete-all-files-of-a-user.js';
@@ -94,7 +94,7 @@ export interface DriveManagementDependencies {
 	chatEntityService: Pick<ChatEntityService, 'packMessagesDetailed'>;
 	notesRepository: NotesRepository;
 	noteEntityService: Pick<NoteEntityService, 'packMany'>;
-	globalEventService: Pick<GlobalEventService, 'publishMainStream' | 'publishDriveStream'>;
+	globalEventService: Pick<GlobalEventPublishService, 'publishMainStream' | 'publishDriveStream'>;
 	driveFoldersRepository: DriveFoldersRepository;
 	driveFolderEntityService: Pick<DriveFolderEntityService, 'pack'>;
 }
@@ -151,7 +151,7 @@ export class DriveManagementApiProvider {
 			chatEntityService: this.moduleRef.get(ChatEntityService, { strict: false }),
 			notesRepository: this.moduleRef.get<NotesRepository>(DI.notesRepository, { strict: false }),
 			noteEntityService: this.moduleRef.get(NoteEntityService, { strict: false }),
-			globalEventService: this.moduleRef.get(GlobalEventService, { strict: false }),
+			globalEventService: this.moduleRef.get(GlobalEventPublishService, { strict: false }),
 			driveFoldersRepository: this.moduleRef.get<DriveFoldersRepository>(DI.driveFoldersRepository, { strict: false }),
 			driveFolderEntityService: this.moduleRef.get(DriveFolderEntityService, { strict: false }),
 		});

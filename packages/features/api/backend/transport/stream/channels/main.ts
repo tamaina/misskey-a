@@ -6,9 +6,8 @@
 import { Inject, Injectable, Scope } from '@nestjs/common';
 import { isInstanceMuted, isUserFromMutedInstance } from '@features/relationships/backend/utility/is-instance-muted.js';
 import { NoteEntityService } from '@features/notes/backend/serializers/NoteEntityService.js';
-import { bindThis } from '@features/runtime/backend/decorators.js';
 import type { JsonObject } from '@features/runtime/backend/formatting/json-value.js';
-import type { MainEventTypes, EventTypesToEventPayload } from '@features/runtime/backend/services/GlobalEventService.js';
+import type { MainEventTypes, EventTypesToEventPayload } from '@features/runtime/backend/services/GlobalEventPublishService.js';
 import Channel, { type ChannelRequest } from '../channel.js';
 import { REQUEST } from '@nestjs/core';
 
@@ -28,7 +27,6 @@ export class MainChannel extends Channel {
 		super(request);
 	}
 
-	@bindThis
 	public async init(params: JsonObject): Promise<boolean> {
 		if (!this.user) return false;
 
@@ -36,8 +34,7 @@ export class MainChannel extends Channel {
 		return true;
 	}
 
-	@bindThis
-	private async onData(data: EventTypesToEventPayload<MainEventTypes>) {
+	private readonly onData = async (data: EventTypesToEventPayload<MainEventTypes>) => {
 		switch (data.type) {
 			case 'notification': {
 				// Ignore notifications from instances the user has muted
@@ -67,9 +64,8 @@ export class MainChannel extends Channel {
 		}
 
 		this.send(data.type, data.body);
-	}
+	};
 
-	@bindThis
 	public dispose() {
 		this.subscriber.off(`mainStream:${this.user?.id}`, this.onData);
 	}

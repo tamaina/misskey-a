@@ -9,11 +9,10 @@ import { DataSource } from 'typeorm';
 import { DI } from '@/di-symbols.js';
 import { MiMeta } from '../models/Meta.js';
 import { updateInstanceMeta } from '../models/update-instance-meta.js';
-import { GlobalEventService } from '@features/runtime/backend/services/GlobalEventService.js';
-import type { GlobalEvents } from '@features/runtime/backend/services/GlobalEventService.js';
-import { bindThis } from '@features/runtime/backend/decorators.js';
+import { GlobalEventPublishService } from '@features/runtime/backend/services/GlobalEventPublishService.js';
+import type { GlobalEvents } from '@features/runtime/backend/services/GlobalEventPublishService.js';
 import { FeaturedService } from '@features/discovery/backend/services/FeaturedService.js';
-import { GlobalEventSubscriber, type InternalEvent } from '@features/runtime/backend/services/GlobalEventSubscriber.js';
+import { GlobalEventSubscribeService, type InternalEvent } from '@features/runtime/backend/services/GlobalEventSubscribeService.js';
 import type { DeepReadonly } from '@features/runtime/backend/types.js';
 
 @Injectable()
@@ -27,8 +26,8 @@ export class MetaService implements OnApplicationShutdown {
 		private db: DataSource,
 
 		private featuredService: FeaturedService,
-		private globalEventService: GlobalEventService,
-		globalEventSubscriber: GlobalEventSubscriber,
+		private globalEventService: GlobalEventPublishService,
+		globalEventSubscriber: GlobalEventSubscribeService,
 	) {
 		if (process.env.NODE_ENV !== 'test') {
 			this.intervalId = setInterval(() => {
@@ -39,10 +38,9 @@ export class MetaService implements OnApplicationShutdown {
 			}, 1000 * 60 * 5);
 		}
 
-		this.unsubscribe = globalEventSubscriber.subscribeInternal(this.onInternalEvent);
+		this.unsubscribe = globalEventSubscriber.subscribeInternal(event => this.onInternalEvent(event));
 	}
 
-	@bindThis
 	private onInternalEvent({ type, body }: InternalEvent): void {
 		switch (type) {
 			case 'metaUpdated': {
@@ -60,7 +58,6 @@ export class MetaService implements OnApplicationShutdown {
 	// fetch(true) は必ずDBから取得するため、Redis由来の共有データを返さない
 	public async fetch(noCache: true): Promise<MiMeta>;
 	public async fetch(noCache?: boolean): Promise<DeepReadonly<MiMeta>>;
-	@bindThis
 	public async fetch(noCache = false): Promise<DeepReadonly<MiMeta>> {
 		if (!noCache && this.cache) return this.cache;
 
@@ -95,7 +92,6 @@ export class MetaService implements OnApplicationShutdown {
 		});
 	}
 
-	@bindThis
 	public async update(data: Partial<MiMeta>): Promise<MiMeta> {
 		const { before, after: updated } = await updateInstanceMeta(this.db, data);
 
@@ -119,13 +115,11 @@ export class MetaService implements OnApplicationShutdown {
 		return updated;
 	}
 
-	@bindThis
 	public dispose(): void {
 		clearInterval(this.intervalId);
 		this.unsubscribe();
 	}
 
-	@bindThis
 	public onApplicationShutdown(signal?: string | undefined): void {
 		this.dispose();
 	}

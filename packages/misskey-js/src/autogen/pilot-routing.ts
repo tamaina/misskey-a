@@ -15006,6 +15006,9 @@ export default {
 					},
 					"INTERNAL_ERROR": {
 						"status": 500
+					},
+					"INVALID_EMAIL_SENDER": {
+						"status": 400
 					}
 				},
 				"meta": {

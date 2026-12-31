@@ -6,11 +6,10 @@
 import { Injectable, Inject } from '@nestjs/common';
 import * as v from 'valibot';
 import { IdService } from '@features/runtime/backend/services/IdService.js';
-import { GlobalEventService } from '@features/runtime/backend/services/GlobalEventService.js';
+import { GlobalEventPublishService } from '@features/runtime/backend/services/GlobalEventPublishService.js';
 import { Logger } from '@features/runtime/backend/logging/logger.js';
 import type { AntennasRepository } from '@features/persistence/backend/repositories/models.js';
 import { DI } from '@/di-symbols.js';
-import { bindThis } from '@features/runtime/backend/decorators.js';
 import { importedAntennaSchema } from '@features/portability/backend/antenna-artifact.schema.js';
 import { QueueLoggerService } from '@features/runtime/backend/queue/QueueLoggerService.js';
 import { DBAntennaImportJobData } from '@features/runtime/backend/queue/types.js';
@@ -26,12 +25,11 @@ export class ImportAntennasProcessorService {
 
 		private queueLoggerService: QueueLoggerService,
 		private idService: IdService,
-		private globalEventService: GlobalEventService,
+		private globalEventService: GlobalEventPublishService,
 	) {
 		this.logger = this.queueLoggerService.logger.createSubLogger('import-antennas');
 	}
 
-	@bindThis
 	public async process(job: Pick<Bull.Job<DBAntennaImportJobData>, 'data'>): Promise<void> {
 		const now = new Date();
 		try {

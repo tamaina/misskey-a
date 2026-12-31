@@ -8,8 +8,7 @@ import { Not, IsNull } from 'typeorm';
 import type { FollowingsRepository, MiMeta, MiUser, UsersRepository } from '@features/persistence/backend/repositories/models.js';
 import { QueueService } from '@features/runtime/backend/services/QueueService.js';
 import { DI } from '@/di-symbols.js';
-import { bindThis } from '@features/runtime/backend/decorators.js';
-import { GlobalEventService } from '@features/runtime/backend/services/GlobalEventService.js';
+import { GlobalEventPublishService } from '@features/runtime/backend/services/GlobalEventPublishService.js';
 import { UserEntityService } from '../serializers/UserEntityService.js';
 import { ApRendererService } from '@features/federation/backend/services/ApRendererService.js';
 import { ModerationLogService } from '@features/moderation/backend/services/ModerationLogService.js';
@@ -30,13 +29,12 @@ export class DeleteAccountService {
 		private userEntityService: UserEntityService,
 		private apRendererService: ApRendererService,
 		private queueService: QueueService,
-		private globalEventService: GlobalEventService,
+		private globalEventService: GlobalEventPublishService,
 		private moderationLogService: ModerationLogService,
 		private systemAccountService: SystemAccountService,
 	) {
 	}
 
-	@bindThis
 	public async deleteAccount(user: {
 		id: string;
 		host: string | null;
@@ -76,7 +74,6 @@ export class DeleteAccountService {
 		this.globalEventService.publishInternalEvent('userChangeDeletedState', { id: user.id, isDeleted: true });
 	}
 	/** Called after the guarded deletion intent has committed, before physical deletion. */
-	@bindThis
 	public async deliverDeletion(user: { id: string; host: string | null }): Promise<void> {
 		// 物理削除する前にDelete activityを送信する
 		if (this.userEntityService.isLocalUser(user)) {

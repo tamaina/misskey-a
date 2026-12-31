@@ -12,7 +12,7 @@ import { GlobalModule } from '@features/boot/backend/assembly/GlobalModule.js';
 import { type ModerationLogsRepository, EmojisRepository } from '@features/persistence/backend/repositories/models.js';
 import { ModerationLogService } from '@features/moderation/backend/services/ModerationLogService.js';
 import { IdService } from '@features/runtime/backend/services/IdService.js';
-import { GlobalEventService } from '@features/runtime/backend/services/GlobalEventService.js';
+import { GlobalEventPublishService } from '@features/runtime/backend/services/GlobalEventPublishService.js';
 import { CustomEmojiService } from '@features/emojis/backend/services/CustomEmojiService.js';
 import { MiEmoji } from '@features/emojis/backend/models/Emoji.js';
 
@@ -39,7 +39,7 @@ describe('CustomEmojiService', () => {
 						inject: [DI.moderationLogsRepository, IdService],
 						useFactory: (repository: ModerationLogsRepository, id: IdService) => new ModerationLogService(repository, id),
 					},
-					GlobalEventService,
+					GlobalEventPublishService,
 				],
 			})
 			.compile();

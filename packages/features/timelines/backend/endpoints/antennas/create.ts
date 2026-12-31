@@ -8,7 +8,7 @@ import { toPackedAntenna } from '@features/timelines/backend/antenna.schema.js';
 import { requirePrincipal } from '@features/api/backend/transport/middleware.js';
 import { antennasCreateContract, antennasCreateErrors } from './create.contract.js';
 import { IdService } from '@features/runtime/backend/services/IdService.js';
-import { GlobalEventService } from '@features/runtime/backend/services/GlobalEventService.js';
+import { GlobalEventPublishService } from '@features/runtime/backend/services/GlobalEventPublishService.js';
 import { RoleService } from '@features/roles/backend/services/RoleService.js';
 import { apiError } from '@features/api/backend/transport/orpc-error.js';
 import { AntennaEntityService } from '../../serializers/AntennaEntityService.js';
@@ -21,7 +21,7 @@ export interface AntennasCreateDependencies {
 	antennaEntityService: AntennaEntityService;
 	roleService: RoleService;
 	idService: IdService;
-	globalEventService: GlobalEventService;
+	globalEventService: GlobalEventPublishService;
 }
 export function createAntennasCreateProcedure<Actor extends MiLocalUser>(deps: AntennasCreateDependencies) {
 	return createApiProcedure<Actor>()(antennasCreateContract).use(requirePrincipal<Actor>())

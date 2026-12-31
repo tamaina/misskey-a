@@ -10,7 +10,7 @@ import { assertLegacyMfaManagement, assertSameMfaPolicy } from '@features/auth/b
 import { legacyManagementOnly } from '@features/auth/backend/legacy-management.js';
 import { queueCommittedAccountDeletion } from '@features/auth/backend/account-deletion.js';
 import type { AccountDeletionDependencies } from '@features/auth/backend/account-deletion.js';
-import type { GlobalEventService } from '@features/runtime/backend/services/GlobalEventService.js';
+import type { GlobalEventPublishService } from '@features/runtime/backend/services/GlobalEventPublishService.js';
 import type { UserAuthService } from '@features/auth/backend/services/UserAuthService.js';
 import type { DeleteAccountService } from '../../services/DeleteAccountService.js';
 import { MiUser } from '../../models/User.js';
@@ -26,7 +26,7 @@ export interface IDeleteAccountDependencies extends AccountDeletionDependencies 
 	userProfilesRepository: UserProfilesRepository;
 	userAuthService: UserAuthService;
 	deleteAccountService: DeleteAccountService;
-	globalEventService: Pick<GlobalEventService, 'publishInternalEvent'>;
+	globalEventService: Pick<GlobalEventPublishService, 'publishInternalEvent'>;
 }
 /** Legacy native credentials keep their password/factor proof, but use the same
  * locked deletion intent. Browser sessions use the sudo settings operation.

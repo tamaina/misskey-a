@@ -7,10 +7,9 @@ import { Inject, Injectable } from '@nestjs/common';
 import * as Redis from 'ioredis';
 import { In } from 'typeorm';
 import { FanoutTimelineService } from './FanoutTimelineService.js';
-import type { GlobalEvents } from '@features/runtime/backend/services/GlobalEventService.js';
-import { GlobalEventService } from '@features/runtime/backend/services/GlobalEventService.js';
+import type { GlobalEvents } from '@features/runtime/backend/services/GlobalEventPublishService.js';
+import { GlobalEventPublishService } from '@features/runtime/backend/services/GlobalEventPublishService.js';
 import { UtilityService } from '@features/federation/backend/services/UtilityService.js';
-import { bindThis } from '@features/runtime/backend/decorators.js';
 import { DI } from '@/di-symbols.js';
 import * as Acct from '@features/federation/backend/utility/acct.js';
 import type { Packed } from '@features/index/backend/packed.schema.js';
@@ -21,7 +20,7 @@ import type { MiNote } from '@features/notes/backend/models/Note.js';
 import type { MiUser } from '@features/users/backend/models/User.js';
 import { CacheService } from '@features/users/backend/services/CacheService.js';
 import type { OnApplicationShutdown } from '@nestjs/common';
-import { GlobalEventSubscriber, type InternalEvent } from '@features/runtime/backend/services/GlobalEventSubscriber.js';
+import { GlobalEventSubscribeService, type InternalEvent } from '@features/runtime/backend/services/GlobalEventSubscribeService.js';
 import type { DeepReadonly } from '@features/runtime/backend/types.js';
 
 type NoteUser = Pick<MiUser, 'id' | 'username' | 'host' | 'isBot'>;
@@ -71,17 +70,16 @@ export class AntennaService implements OnApplicationShutdown {
 
 		private cacheService: CacheService,
 		private utilityService: UtilityService,
-		private globalEventService: GlobalEventService,
+		private globalEventService: GlobalEventPublishService,
 		private fanoutTimelineService: FanoutTimelineService,
-		globalEventSubscriber: GlobalEventSubscriber,
+		globalEventSubscriber: GlobalEventSubscribeService,
 	) {
 		this.antennasFetched = false;
 		this.antennas = [];
 
-		this.unsubscribe = globalEventSubscriber.subscribeInternal(this.onInternalEvent);
+		this.unsubscribe = globalEventSubscriber.subscribeInternal(event => this.onInternalEvent(event));
 	}
 
-	@bindThis
 	private onInternalEvent({ type, body }: InternalEvent): void {
 		switch (type) {
 			case 'antennaCreated':
@@ -120,7 +118,6 @@ export class AntennaService implements OnApplicationShutdown {
 		}
 	}
 
-	@bindThis
 	public async addNoteToAntennas(note: MiNote, noteUser: NoteUser): Promise<CachedAntenna[]> {
 		const antennas = await this.getAntennas();
 		// 本文と投稿者の acct は必要になった時点で正規化し、このノートの判定中だけ共有する
@@ -141,7 +138,6 @@ export class AntennaService implements OnApplicationShutdown {
 
 	// NOTE: フォローしているユーザーのノート、リストのユーザーのノート、グループのユーザーのノート指定はパフォーマンス上の理由で無効になっている
 
-	@bindThis
 	public async checkHitAntenna(antenna: CachedAntenna, note: MiNote | Packed<'Note'>, noteUser: NoteUser, noteCache: NoteMatchCache = {}): Promise<boolean> {
 		if (antenna.excludeNotesInSensitiveChannel && note.channel?.isSensitive) return false;
 
@@ -208,7 +204,6 @@ export class AntennaService implements OnApplicationShutdown {
 		return true;
 	}
 
-	@bindThis
 	private getAntennaKeywords(antenna: CachedAntenna): { keywords: string[][]; excludeKeywords: string[][] } {
 		let cached = this.antennaKeywordsCache.get(antenna);
 		if (cached == null) {
@@ -222,7 +217,6 @@ export class AntennaService implements OnApplicationShutdown {
 	}
 
 	// 上限の導入前に保存されたものなど、上限を超える指定があっても評価する数・長さは上限までに抑える
-	@bindThis
 	private normalizeKeywords(keywords: CachedAntenna['keywords'], caseSensitive: boolean): string[][] {
 		const result: string[][] = [];
 
@@ -247,7 +241,6 @@ export class AntennaService implements OnApplicationShutdown {
 		return result;
 	}
 
-	@bindThis
 	private getAntennaUserAccts(antenna: CachedAntenna): Set<string> {
 		let accts = this.antennaUserAcctsCache.get(antenna);
 		if (accts == null) {
@@ -260,7 +253,6 @@ export class AntennaService implements OnApplicationShutdown {
 		return accts;
 	}
 
-	@bindThis
 	public async getAntennas() {
 		if (!this.antennasFetched) {
 			this.antennas = await this.antennasRepository.findBy({
@@ -272,7 +264,6 @@ export class AntennaService implements OnApplicationShutdown {
 		return this.antennas;
 	}
 
-	@bindThis
 	public async onMoveAccount(src: MiUser, dst: MiUser): Promise<void> {
 		// There is a possibility for users to add the srcUser to their antennas, but it's low, so we don't check it.
 
@@ -317,12 +308,10 @@ export class AntennaService implements OnApplicationShutdown {
 		}
 	}
 
-	@bindThis
 	public dispose(): void {
 		this.unsubscribe();
 	}
 
-	@bindThis
 	public onApplicationShutdown(signal?: string | undefined): void {
 		this.dispose();
 	}

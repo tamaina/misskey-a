@@ -11,13 +11,13 @@ import * as Redis from 'ioredis';
 import type { LoggerService } from '../../../runtime/backend/services/LoggerService.js';
 import { resetDb } from '../utility/reset-db.js';
 import type { MetaService } from '../../../instance/backend/services/MetaService.js';
-import type { GlobalEventService } from '../../../runtime/backend/services/GlobalEventService.js';
+import type { GlobalEventPublishService } from '../../../runtime/backend/services/GlobalEventPublishService.js';
 export interface ResetDbDependencies {
 	db: DataSource;
 	redisClient: Pick<Redis.Redis, 'flushdb'>;
 	loggerService: Pick<LoggerService, 'getLogger'>;
 	metaService: Pick<MetaService, 'fetch'>;
-	globalEventService: Pick<GlobalEventService, 'publishInternalEvent'>;
+	globalEventService: Pick<GlobalEventPublishService, 'publishInternalEvent'>;
 }
 export function createResetDbProcedure<Actor extends ApiActor>(deps: ResetDbDependencies) {
 	return createApiProcedure<Actor>()(resetDbContract)

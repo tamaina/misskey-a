@@ -39,7 +39,7 @@ import { Injectable } from '@nestjs/common';
 import { ModuleRef } from '@nestjs/core';
 import { DI } from '@/di-symbols.js';
 import { IdService } from '@features/runtime/backend/services/IdService.js';
-import { GlobalEventService } from '@features/runtime/backend/services/GlobalEventService.js';
+import { GlobalEventPublishService } from '@features/runtime/backend/services/GlobalEventPublishService.js';
 import { RoleService } from '@features/roles/backend/services/RoleService.js';
 import { AntennaEntityService } from './serializers/AntennaEntityService.js';
 import type { UserListsRepository, AntennasRepository, NotesRepository, MiMeta, FollowingsRepository, UserListMembershipsRepository } from '@features/persistence/backend/repositories/models.js';
@@ -89,7 +89,7 @@ export class TimelinesApiProvider {
 			antennaEntityService: this.moduleRef.get(AntennaEntityService, { strict: false }),
 			roleService: this.moduleRef.get(RoleService, { strict: false }),
 			idService: this.moduleRef.get(IdService, { strict: false }),
-			globalEventService: this.moduleRef.get(GlobalEventService, { strict: false }),
+			globalEventService: this.moduleRef.get(GlobalEventPublishService, { strict: false }),
 			notesRepository: this.moduleRef.get<NotesRepository>(DI.notesRepository, { strict: false }),
 			noteEntityService: this.moduleRef.get(NoteEntityService, { strict: false }),
 			queryService: this.moduleRef.get(QueryService, { strict: false }),

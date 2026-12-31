@@ -3,6 +3,8 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 
+/* eslint-disable @typescript-eslint/unbound-method -- vitest expect()/method capture in these declaration tests */
+
 import type { InferSchemaOutput } from '@orpc/contract';
 import { expect, expectTypeOf, test } from 'vitest';
 import * as v from 'valibot';

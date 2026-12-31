@@ -10,7 +10,7 @@ import { Connection } from '@features/api/backend/transport/stream/Connection.js
 import type { ConnectionRequest } from '@features/api/backend/transport/stream/Connection.js';
 import type { MiUser } from '@features/users/backend/models/User.js';
 import type { MiAccessToken } from '@features/auth/backend/models/AccessToken.js';
-import type { StreamEventEmitter } from '@features/runtime/backend/services/GlobalEventService.js';
+import type { StreamEventEmitter } from '@features/runtime/backend/services/GlobalEventPublishService.js';
 
 @Injectable()
 export class AntennaNoteAccessService {

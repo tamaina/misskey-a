@@ -6,7 +6,6 @@
 import { Inject, Injectable } from '@nestjs/common';
 import * as Redis from 'ioredis';
 import { DataSource } from 'typeorm';
-import { bindThis } from '@features/runtime/backend/decorators.js';
 import { DI } from '@/di-symbols.js';
 import { readyRef } from '@features/boot/backend/node/ready.js';
 import type { FastifyInstance, FastifyPluginOptions } from 'fastify';
@@ -37,7 +36,6 @@ export class HealthServerService {
 		private meilisearch: Meilisearch | null,
 	) {}
 
-	@bindThis
 	public createServer(fastify: FastifyInstance, options: FastifyPluginOptions, done: (err?: Error) => void) {
 		fastify.get('/', async (request, reply) => {
 			reply.code(await Promise.all([

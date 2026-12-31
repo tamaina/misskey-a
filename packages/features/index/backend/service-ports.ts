@@ -9,7 +9,7 @@ import type { UserEntityService } from '@features/users/backend/serializers/User
 import type { NoteEntityService } from '@features/notes/backend/serializers/NoteEntityService.js';
 import type { DriveFileEntityService } from '@features/drive/backend/serializers/DriveFileEntityService.js';
 import type { IdService } from '@features/runtime/backend/services/IdService.js';
-import type { GlobalEventService } from '@features/runtime/backend/services/GlobalEventService.js';
+import type { GlobalEventPublishService } from '@features/runtime/backend/services/GlobalEventPublishService.js';
 import type { ModerationLogService } from '@features/moderation/backend/services/ModerationLogService.js';
 import type { RoleService } from '@features/roles/backend/services/RoleService.js';
 import type { QueryService } from '@features/notes/backend/services/QueryService.js';
@@ -43,7 +43,7 @@ export const ports = {
 	noteEntityService: legacyPort<'noteEntityService', NoteEntityService>('noteEntityService'),
 	driveFileEntityService: legacyPort<'driveFileEntityService', DriveFileEntityService>('driveFileEntityService'),
 	idService: legacyPort<'idService', IdService>('idService'),
-	globalEventService: legacyPort<'globalEventService', GlobalEventService>('globalEventService'),
+	globalEventService: legacyPort<'globalEventService', GlobalEventPublishService>('globalEventService'),
 	moderationLogService: legacyPort<'moderationLogService', ModerationLogService>('moderationLogService'),
 	roleService: legacyPort<'roleService', RoleService>('roleService'),
 	queryService: legacyPort<'queryService', QueryService>('queryService'),
