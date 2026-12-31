@@ -105,6 +105,10 @@ describe('ThemeManager', () => {
 		const { themeManager } = await loadThemeModule();
 		const changed = vi.fn();
 		themeManager.on('themeChanged', changed);
+		// 起動時の最初の適用ではView Transitionを使わないので、事前に適用しておく
+		themeManager.updateTheme(previewTheme);
+		await vi.waitFor(() => assert.strictEqual(changed.mock.calls.length, 1));
+		changed.mockClear();
 		const error = vi.spyOn(console, 'error').mockImplementation(() => {});
 		Object.defineProperty(document, 'startViewTransition', {
 			configurable: true,
@@ -133,6 +137,11 @@ describe('ThemeManager', () => {
 		const changed = vi.fn();
 		themeManager.on('themeChanging', changing);
 		themeManager.on('themeChanged', changed);
+		// 起動時の最初の適用ではView Transitionを使わないので、事前に適用しておく
+		themeManager.updateTheme(previewTheme);
+		await vi.waitFor(() => assert.strictEqual(changed.mock.calls.length, 1));
+		changing.mockClear();
+		changed.mockClear();
 		let finish!: () => void;
 		const finished = new Promise<void>(resolve => { finish = resolve; });
 		Object.defineProperty(document, 'startViewTransition', {
@@ -156,6 +165,10 @@ describe('ThemeManager', () => {
 		const { themeManager } = await loadThemeModule();
 		const changed = vi.fn();
 		themeManager.on('themeChanged', changed);
+		// 起動時の最初の適用ではView Transitionを使わないので、事前に適用しておく
+		themeManager.updateTheme(previewTheme);
+		await vi.waitFor(() => assert.strictEqual(changed.mock.calls.length, 1));
+		changed.mockClear();
 		themeManager.once('themeChanging', () => { throw new Error('update callback failed'); });
 		const error = vi.spyOn(console, 'error').mockImplementation(() => {});
 		Object.defineProperty(document, 'startViewTransition', {

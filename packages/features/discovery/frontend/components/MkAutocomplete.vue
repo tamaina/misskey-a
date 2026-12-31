@@ -13,7 +13,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 			</span>
 			<span>@{{ acct(user) }}</span>
 		</li>
-		<li tabindex="-1" :class="$style.item" @click="chooseUser()" @keydown="onKeydown">{{ globalLocale.sfc.selectUser }}</li>
+		<li tabindex="-1" :class="$style.item" @click="chooseUser()" @keydown="onKeydown">{{ componentLocale.sfc.selectUser }}</li>
 	</ol>
 	<ol v-else-if="type === 'hashtag' && hashtags.length > 0" ref="suggests" :class="$style.list">
 		<li v-for="hashtag in hashtags" tabindex="-1" :class="$style.item" @click="complete(type, hashtag)" @keydown="onKeydown">
@@ -185,7 +185,7 @@ const emit = defineEmits<{
 
 const suggests = ref<Element>();
 const rootEl = useTemplateRef('rootEl');
-const globalLocale = useLocale<Locale>(import.meta.url);
+const componentLocale = useLocale<Locale, { selectUser: string }>('/features/discovery/frontend/components/MkAutocomplete.vue');
 
 const fetching = ref(true);
 const users = ref<Misskey.entities.User[]>([]);

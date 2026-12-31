@@ -46,7 +46,7 @@ test('search markers preserve SFC locale references for the public VVI runtime',
 		throw new Error('Expected VVI config and transform hooks');
 	}
 	await configureVvi.call({} as never, { root: resolve('.'), command: 'build', base: '/vite/', build: { ssr: false } } as never);
-	const transformed = await transformVvi.handler.call({} as never, serverRulesSource, serverRulesFile, { rawId: serverRulesFile, attributes: {}, moduleType: 'js' } as never);
+	const transformed = await transformVvi.handler.call({} as never, serverRulesSource, serverRulesFile, { rawId: serverRulesFile, attributes: {}, moduleType: 'js', phase: 'evaluation' });
 	const transformedCode = typeof transformed === 'string' ? transformed : transformed?.code?.toString() ?? serverRulesSource;
 	expect(transformedCode).not.toContain('<locale');
 	expect(transformedCode).toContain('$locale.sfc.serverRules');
@@ -61,7 +61,7 @@ test('search markers preserve SFC locale references for the public VVI runtime',
 	const loadHook = plugin.load;
 	const load = typeof loadHook === 'function' ? loadHook : loadHook?.handler;
 	if (typeof load !== 'function') throw new Error('Expected a load hook');
-	const generated = await load.call({ addWatchFile: () => {} } as never, `search-index-individual:${serverRulesFile}.ts`, { rawId: `search-index-individual:${serverRulesFile}.ts`, attributes: {} } as never);
+	const generated = await load.call({ addWatchFile: () => {} } as never, `search-index-individual:${serverRulesFile}.ts`, { rawId: `search-index-individual:${serverRulesFile}.ts`, attributes: {}, phase: 'evaluation' });
 	expect(generated).not.toContain("import { i18n }");
 	expect(generated).toContain("import { createComponentLocale } from 'vite-vue-internationalization/runtime';");
 	expect(generated).toContain("${createComponentLocale('/features/instance/frontend/pages/admin/server-rules.vue').serverRules}");
@@ -109,7 +109,7 @@ test('migrated settings/admin search labels survive VVI and individual index gen
 	for (const [page, keys] of restoredSearchLabels) {
 		const file = resolve('../features', page);
 		const source = readFileSync(file, 'utf8');
-		const transformed = await vvi.transform.handler.call({} as never, source, file, { rawId: file, attributes: {}, moduleType: 'js' } as never);
+		const transformed = await vvi.transform.handler.call({} as never, source, file, { rawId: file, attributes: {}, moduleType: 'js', phase: 'evaluation' });
 		const code = typeof transformed === 'string' ? transformed : transformed?.code?.toString() ?? source;
 		const reference = (key: string) => `\${createComponentLocale('/features/${page}').${key}}`;
 		const expectedLabels = page.endsWith('/mute-block.vue')
@@ -134,7 +134,7 @@ test('migrated settings/admin search labels survive VVI and individual index gen
 			const loadHook = pluginCreateSearchIndexVirtualModule(options, assigner).load;
 			const load = typeof loadHook === 'function' ? loadHook : loadHook?.handler;
 			if (typeof load !== 'function') throw new Error('Expected a load hook');
-			const generated = await load.call({ addWatchFile: () => {} } as never, `search-index-individual:${file}.ts`, { rawId: `search-index-individual:${file}.ts`, attributes: {} } as never);
+			const generated = await load.call({ addWatchFile: () => {} } as never, `search-index-individual:${file}.ts`, { rawId: `search-index-individual:${file}.ts`, attributes: {}, phase: 'evaluation' });
 			for (const label of expectedLabels) expect(generated, page).toContain(label);
 		}
 	}
@@ -174,7 +174,7 @@ for (const section of ['settings', 'admin']) {
 		const loadHook = plugin.load;
 		const load = typeof loadHook === 'function' ? loadHook : loadHook?.handler;
 		if (typeof load !== 'function') throw new Error('Expected a load hook');
-		const generated = await load.call({} as never, `\0${options.mainVirtualModule}`, { rawId: `\0${options.mainVirtualModule}`, attributes: {} } as never);
+		const generated = await load.call({} as never, `\0${options.mainVirtualModule}`, { rawId: `\0${options.mainVirtualModule}`, attributes: {}, phase: 'evaluation' });
 		for (const file of files) expect(generated).toContain(resolve(file));
 	});
 }
@@ -208,7 +208,7 @@ test('virtual VVI transform retains every settings/admin file containing search 
 			const id = resolve(file);
 			const source = readFileSync(id, 'utf8');
 			if (!source.includes('<SearchMarker')) continue;
-			const transformed = await vvi.transform.handler.call({} as never, source, id, { rawId: id, attributes: {}, moduleType: 'js' } as never);
+			const transformed = await vvi.transform.handler.call({} as never, source, id, { rawId: id, attributes: {}, moduleType: 'js', phase: 'evaluation' });
 			const code = typeof transformed === 'string' ? transformed : transformed?.code?.toString() ?? source;
 			const assigned = new MarkerIdAssigner().processFile(id, code)?.code;
 			expect(collectFileMarkers(id, assigned, resolve('..')).length, file).toBeGreaterThan(0);

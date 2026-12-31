@@ -32,7 +32,7 @@ describe('UserListChannel #10443', () => {
 
 		// EventEmitter.emit は非同期リスナーの完了を待たないため、登録された関数を直接 await する。
 		let onNote!: (note: Note) => Promise<void>;
-		const sendMessageToWs = vi.fn();
+		const sendChannelMessage = vi.fn();
 		const connection = {
 			user: { id: 'viewer' },
 			userMutedInstances: new Set<string>(),
@@ -45,7 +45,7 @@ describe('UserListChannel #10443', () => {
 					if (event === 'notesStream') onNote = listener;
 				},
 			},
-			sendMessageToWs,
+			sendChannelMessage,
 		};
 		const channel = new UserListChannel(lists, memberships, {
 			id: 'channel', connection: connection as unknown as Connection,
@@ -65,13 +65,13 @@ describe('UserListChannel #10443', () => {
 		} as Note;
 
 		await onNote(note);
-		expect(sendMessageToWs).toHaveBeenCalledWith('channel', { id: 'channel', type: 'note', body: note });
-		sendMessageToWs.mockClear();
+		expect(sendChannelMessage).toHaveBeenCalledWith('channel', 'note', note);
+		sendChannelMessage.mockClear();
 
 		if (mute === 'user') connection.userIdsWhoMeMuting.add(original.userId);
 		else connection.userMutedInstances.add(original.user.host);
 
 		await onNote(note);
-		expect(sendMessageToWs).not.toHaveBeenCalled();
+		expect(sendChannelMessage).not.toHaveBeenCalled();
 	});
 });
