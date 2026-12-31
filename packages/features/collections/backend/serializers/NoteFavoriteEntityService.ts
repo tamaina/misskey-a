@@ -7,7 +7,6 @@ import type { NoteFavoritesRepository } from '@features/persistence/backend/repo
 import type { } from '@features/relationships/backend/models/Blocking.js';
 import type { MiUser } from '@features/users/backend/models/User.js';
 import type { MiNoteFavorite } from '../models/NoteFavorite.js';
-import { bindThis } from '@features/runtime/backend/decorators.js';
 import type { IdService } from '@features/runtime/backend/services/IdService.js';
 import type { NoteEntityService } from '@features/notes/backend/serializers/NoteEntityService.js';
 
@@ -20,7 +19,6 @@ export class NoteFavoriteEntityService {
 	) {
 	}
 
-	@bindThis
 	public async pack(
 		src: MiNoteFavorite['id'] | MiNoteFavorite,
 		me?: { id: MiUser['id'] } | null | undefined,
@@ -35,7 +33,6 @@ export class NoteFavoriteEntityService {
 		};
 	}
 
-	@bindThis
 	public packMany(
 		favorites: any[],
 		me: { id: MiUser['id'] },

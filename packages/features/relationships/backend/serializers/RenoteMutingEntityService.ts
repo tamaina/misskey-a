@@ -9,7 +9,6 @@ import type { Packed } from '@features/index/backend/packed.schema.js';
 import type { } from '../models/Blocking.js';
 import type { MiUser } from '@features/users/backend/models/User.js';
 import type { MiRenoteMuting } from '../models/RenoteMuting.js';
-import { bindThis } from '@features/runtime/backend/decorators.js';
 import type { IdService } from '@features/runtime/backend/services/IdService.js';
 import type { UserEntityService } from '@features/users/backend/serializers/UserEntityService.js';
 
@@ -22,7 +21,6 @@ export class RenoteMutingEntityService {
 	) {
 	}
 
-	@bindThis
 	public async pack(
 		src: MiRenoteMuting['id'] | MiRenoteMuting,
 		me?: { id: MiUser['id'] } | null | undefined,
@@ -42,7 +40,6 @@ export class RenoteMutingEntityService {
 		});
 	}
 
-	@bindThis
 	public async packMany(
 		mutings: MiRenoteMuting[],
 		me: { id: MiUser['id'] },

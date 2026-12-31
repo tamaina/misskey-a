@@ -14,7 +14,6 @@ import { createTempDir } from '@features/runtime/backend/io/create-temp.js';
 import { ZipFile } from '@features/runtime/backend/io/zip.js';
 import { DriveService } from '@features/drive/backend/services/DriveService.js';
 import { DownloadService } from '@features/runtime/backend/services/DownloadService.js';
-import { bindThis } from '@features/runtime/backend/decorators.js';
 import { QueueLoggerService } from '@features/runtime/backend/queue/QueueLoggerService.js';
 import type * as Bull from 'bullmq';
 import type { DbUserImportJobData } from '@features/runtime/backend/queue/types.js';
@@ -75,7 +74,6 @@ export class ImportCustomEmojisProcessorService {
 		this.logger = this.queueLoggerService.logger.createSubLogger('import-custom-emojis');
 	}
 
-	@bindThis
 	public async process(job: Bull.Job<DbUserImportJobData>): Promise<void> {
 		this.logger.info('Importing custom emojis ...');
 
@@ -189,7 +187,6 @@ export class ImportCustomEmojisProcessorService {
 		}
 	}
 
-	@bindThis
 	private async importEmoji(record: EmojiRecord, emojiPath: string): Promise<void> {
 		const emojiInfo = record.emoji;
 		try {

@@ -17,7 +17,6 @@ import { createTemp, createTempDir } from '@features/runtime/backend/io/create-t
 import { ZipArchive } from '@features/runtime/backend/io/zip.js';
 import { DownloadService } from '@features/runtime/backend/services/DownloadService.js';
 import { NotificationService } from '@features/notifications/backend/services/NotificationService.js';
-import { bindThis } from '@features/runtime/backend/decorators.js';
 import { QueueLoggerService } from '@features/runtime/backend/queue/QueueLoggerService.js';
 import type * as Bull from 'bullmq';
 
@@ -43,7 +42,6 @@ export class ExportCustomEmojisProcessorService {
 		this.logger = this.queueLoggerService.logger.createSubLogger('export-custom-emojis');
 	}
 
-	@bindThis
 	public async process(job: Bull.Job): Promise<void> {
 		this.logger.info('Exporting custom emojis ...');
 

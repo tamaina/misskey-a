@@ -9,7 +9,6 @@ import { DataSource, Logger, type QueryRunner } from 'typeorm';
 import { entities as charts } from '@features/statistics/backend/charts/registry.js';
 import { Config } from '@/config.js';
 import { Logger as MisskeyLogger } from '@features/runtime/backend/logging/logger.js';
-import { bindThis } from '@features/runtime/backend/decorators.js';
 
 import { MiAbuseUserReport } from '@features/moderation/backend/models/AbuseUserReport.js';
 import { MiAbuseReportNotificationRecipient } from '@features/moderation/backend/models/AbuseReportNotificationRecipient.js';
@@ -118,7 +117,6 @@ class MyCustomLogger implements Logger {
 	constructor(private props: LoggerProps = {}) {
 	}
 
-	@bindThis
 	private transformQueryLog(sql: string, opts?: {
 		prefix?: string;
 	}) {
@@ -130,7 +128,6 @@ class MyCustomLogger implements Logger {
 		return modded;
 	}
 
-	@bindThis
 	private transformParameters(parameters?: any[]) {
 		if (this.props.enableQueryParamLogging && parameters && parameters.length > 0) {
 			return parameters.map(stringifyParameter);
@@ -139,7 +136,6 @@ class MyCustomLogger implements Logger {
 		return undefined;
 	}
 
-	@bindThis
 	public logQuery(query: string, parameters?: any[], queryRunner?: QueryRunner) {
 		const prefix = (this.props.printReplicationMode && queryRunner)
 			? `[${queryRunner.getReplicationMode()}] `
@@ -147,7 +143,6 @@ class MyCustomLogger implements Logger {
 		sqlLogger.info(this.transformQueryLog(query, { prefix }), this.transformParameters(parameters));
 	}
 
-	@bindThis
 	public logQueryError(error: string, query: string, parameters?: any[], queryRunner?: QueryRunner) {
 		const prefix = (this.props.printReplicationMode && queryRunner)
 			? `[${queryRunner.getReplicationMode()}] `
@@ -155,7 +150,6 @@ class MyCustomLogger implements Logger {
 		sqlLogger.error(this.transformQueryLog(query, { prefix }), this.transformParameters(parameters));
 	}
 
-	@bindThis
 	public logQuerySlow(time: number, query: string, parameters?: any[], queryRunner?: QueryRunner) {
 		const prefix = (this.props.printReplicationMode && queryRunner)
 			? `[${queryRunner.getReplicationMode()}] `
@@ -163,17 +157,14 @@ class MyCustomLogger implements Logger {
 		sqlLogger.warn(this.transformQueryLog(query, { prefix }), this.transformParameters(parameters));
 	}
 
-	@bindThis
 	public logSchemaBuild(message: string) {
 		sqlLogger.info(message);
 	}
 
-	@bindThis
 	public log(message: string) {
 		sqlLogger.info(message);
 	}
 
-	@bindThis
 	public logMigration(message: string) {
 		sqlLogger.info(message);
 	}

@@ -3,6 +3,8 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 
+/* eslint-disable @typescript-eslint/unbound-method -- vitest expect()/method capture in these declaration tests */
+
 import { describe, expect, test, vi } from 'vitest';
 import { mockDeep } from 'vitest-mock-extended';
 import { IsNull, MoreThan, Or } from 'typeorm';

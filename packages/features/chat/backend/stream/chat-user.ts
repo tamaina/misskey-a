@@ -4,8 +4,7 @@
  */
 
 import { Inject, Injectable, Scope } from '@nestjs/common';
-import { bindThis } from '@features/runtime/backend/decorators.js';
-import type { GlobalEvents } from '@features/runtime/backend/services/GlobalEventService.js';
+import type { GlobalEvents } from '@features/runtime/backend/services/GlobalEventPublishService.js';
 import type { JsonObject } from '@features/runtime/backend/formatting/json-value.js';
 import { ChatService } from '../services/ChatService.js';
 import Channel, { type ChannelRequest } from '@features/api/backend/transport/stream/channel.js';
@@ -28,7 +27,6 @@ export class ChatUserChannel extends Channel {
 		super(request);
 	}
 
-	@bindThis
 	public async init(params: JsonObject): Promise<boolean> {
 		if (typeof params.otherId !== 'string') return false;
 		if (!this.user) return false;
@@ -41,12 +39,10 @@ export class ChatUserChannel extends Channel {
 		return true;
 	}
 
-	@bindThis
-	private async onEvent(data: GlobalEvents['chatUser']['payload']) {
+	private readonly onEvent = async (data: GlobalEvents['chatUser']['payload']) => {
 		this.send(data.type, data.body);
-	}
+	};
 
-	@bindThis
 	public onMessage(type: string, body: any) {
 		switch (type) {
 			case 'read':
@@ -57,7 +53,6 @@ export class ChatUserChannel extends Channel {
 		}
 	}
 
-	@bindThis
 	public dispose() {
 		this.subscriber.off(`chatUserStream:${this.user!.id}-${this.otherId}`, this.onEvent);
 	}

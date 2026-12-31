@@ -5,7 +5,6 @@
 
 import { In } from 'typeorm';
 import type { AbuseReportNotificationRecipientRepository, MiAbuseReportNotificationRecipient } from '@features/persistence/backend/repositories/models.js';
-import { bindThis } from '@features/runtime/backend/decorators.js';
 import type { UserEntityService } from '@features/users/backend/serializers/UserEntityService.js';
 import { Packed } from '@features/index/backend/packed.schema.js';
 import type { SystemWebhookEntityService } from '@features/integrations/backend/serializers/SystemWebhookEntityService.js';
@@ -18,7 +17,6 @@ export class AbuseReportNotificationRecipientEntityService {
 	) {
 	}
 
-	@bindThis
 	public async pack(
 		src: MiAbuseReportNotificationRecipient['id'] | MiAbuseReportNotificationRecipient,
 		opts?: {
@@ -49,7 +47,6 @@ export class AbuseReportNotificationRecipientEntityService {
 		};
 	}
 
-	@bindThis
 	public async packMany(
 		src: MiAbuseReportNotificationRecipient['id'][] | MiAbuseReportNotificationRecipient[],
 	): Promise<Packed<'AbuseReportNotificationRecipient'>[]> {

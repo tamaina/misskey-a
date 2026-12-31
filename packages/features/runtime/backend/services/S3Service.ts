@@ -10,7 +10,6 @@ import { Injectable } from '@nestjs/common';
 import type { NodeHttpHandlerOptions } from '@smithy/node-http-handler';
 import type { MiMeta } from '@features/instance/backend/models/Meta.js';
 import { HttpRequestService } from './HttpRequestService.js';
-import { bindThis } from '../decorators.js';
 import type { DeleteObjectCommandInput, PutObjectCommandInput, S3Client } from '@aws-sdk/client-s3';
 
 export type S3UploadSource = Buffer | { path: string; size: number };
@@ -22,7 +21,6 @@ export class S3Service {
 	) {
 	}
 
-	@bindThis
 	private async getS3Client(meta: MiMeta): Promise<S3Client> {
 		// オブジェクトストレージを使わないプロセスでは SDK を読み込まない。
 		const { S3Client, NodeHttpHandler } = await import('@/s3-runtime.js');
@@ -54,13 +52,11 @@ export class S3Service {
 		});
 	}
 
-	@bindThis
 	public async upload(meta: MiMeta, input: Omit<PutObjectCommandInput, 'Body'>, source: S3UploadSource) {
 		const [client, { upload }] = await Promise.all([this.getS3Client(meta), import('@/s3-multipart-runtime.js')]);
 		return upload(client, input, source);
 	}
 
-	@bindThis
 	public async delete(meta: MiMeta, input: DeleteObjectCommandInput) {
 		const [client, { DeleteObjectCommand }] = await Promise.all([this.getS3Client(meta), import('@/s3-runtime.js')]);
 		return client.send(new DeleteObjectCommand(input));

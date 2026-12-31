@@ -7,7 +7,6 @@ import type { PageLikesRepository } from '@features/persistence/backend/reposito
 import type { } from '@features/relationships/backend/models/Blocking.js';
 import type { MiUser } from '@features/users/backend/models/User.js';
 import type { MiPageLike } from '../models/PageLike.js';
-import { bindThis } from '@features/runtime/backend/decorators.js';
 import type { PageEntityService } from './PageEntityService.js';
 
 export class PageLikeEntityService {
@@ -18,7 +17,6 @@ export class PageLikeEntityService {
 	) {
 	}
 
-	@bindThis
 	public async pack(
 		src: MiPageLike['id'] | MiPageLike,
 		me?: { id: MiUser['id'] } | null | undefined,
@@ -31,7 +29,6 @@ export class PageLikeEntityService {
 		};
 	}
 
-	@bindThis
 	public packMany(
 		likes: MiPageLike[],
 		me: { id: MiUser['id'] },

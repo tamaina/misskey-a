@@ -6,7 +6,6 @@
 import Xev from 'xev';
 import type { GlobalEvents } from '@features/runtime/backend/services/GlobalEventPublishService.js';
 import { Inject, Injectable, Scope } from '@nestjs/common';
-import { bindThis } from '@features/runtime/backend/decorators.js';
 import { isJsonObject } from '@features/runtime/backend/formatting/json-value.js';
 import type { JsonObject, JsonValue } from '@features/runtime/backend/formatting/json-value.js';
 import Channel, { type ChannelRequest } from '@features/api/backend/transport/stream/channel.js';
@@ -33,7 +32,6 @@ export class ServerStatsChannel extends Channel {
 		//this.onMessage = this.onMessage.bind(this);
 	}
 
-	@bindThis
 	public async init(params: JsonObject) {
 		if (this.connection.isNativeOutput) {
 			this.subscriber.on('statisticsStream:serverStats', this.onNativeStats);
@@ -42,17 +40,14 @@ export class ServerStatsChannel extends Channel {
 		}
 	}
 
-	@bindThis
-	private onNativeStats(message: GlobalEvents['statistics']['payload']) {
+	private readonly onNativeStats = (message: GlobalEvents['statistics']['payload']) => {
 		this.onStats(message.body);
-	}
+	};
 
-	@bindThis
-	private onStats(stats: JsonObject) {
+	private readonly onStats = (stats: JsonObject) => {
 		this.send('stats', stats);
-	}
+	};
 
-	@bindThis
 	public onMessage(type: string, body: JsonValue) {
 		if (this.disposed) return;
 		switch (type) {
@@ -74,7 +69,6 @@ export class ServerStatsChannel extends Channel {
 		}
 	}
 
-	@bindThis
 	public dispose() {
 		this.disposed = true;
 		for (const [listener, event] of this.pendingLogs) ev.removeListener(event, listener);

@@ -18,7 +18,6 @@ import type {
 	RegistrationResponseJSON,
 } from '@simplewebauthn/server';
 import { AttestationFormat, isoUint8Array } from '@simplewebauthn/server/helpers';
-import { bindThis } from '@features/runtime/backend/decorators.js';
 import { MiUser } from '@features/persistence/backend/repositories/models.js';
 import type { MiMeta, UserSecurityKeysRepository } from '@features/persistence/backend/repositories/models.js';
 import { IdentifiableError } from '@features/runtime/backend/errors/identifiable-error.js';
@@ -65,7 +64,6 @@ export class WebAuthnService {
 	) {
 	}
 
-	@bindThis
 	public getRelyingParty(): { origin: string; rpId: string; rpName: string; rpIcon?: string; } {
 		return {
 			origin: this.config.url,
@@ -76,12 +74,10 @@ export class WebAuthnService {
 	}
 
 	/** The callback captures credential policy before verification, never after it. */
-	@bindThis
 	public async verifyAuthenticationWithProof<Expected>(userId: string, response: AuthenticationResponseJSON | PackedJsonValue | undefined, beforeProof: (key: SigninKeyIdentity) => Promise<Expected>, requireUserVerification = true): Promise<SigninKeyProof<Expected> | null> {
 		return this.verifySigninKey(`webauthn:authenticationChallenge:${userId}`, userId, response, beforeProof, requireUserVerification);
 	}
 
-	@bindThis
 	public async verifySignInWithPasskeyWithProof<Expected>(context: string, response: AuthenticationResponseJSON | PackedJsonValue | undefined, beforeProof: (key: SigninKeyIdentity) => Promise<Expected>): Promise<SigninKeyProof<Expected> | null> {
 		return this.verifySigninKey(`webauthn:passkeyChallenge:${context}`, undefined, response, beforeProof);
 	}
@@ -124,7 +120,6 @@ export class WebAuthnService {
 		return { key: Object.freeze({ id: original.id, userId: original.userId, publicKey, deadline, userVerified: verification.authenticationInfo.userVerified === true }), expected };
 	}
 
-	@bindThis
 	public async initiateRegistration(userId: MiUser['id'], userName: string, userDisplayName?: string): Promise<v.InferOutput<typeof nativeRegistrationOptionsSchema>> {
 		const relyingParty = this.getRelyingParty();
 		const keys = await this.userSecurityKeysRepository.findBy({
@@ -153,7 +148,6 @@ export class WebAuthnService {
 		return registrationOptions;
 	}
 
-	@bindThis
 	public async verifyRegistration(userId: MiUser['id'], response: RegistrationResponseJSON | PackedJsonValue): Promise<{
 		credentialID: string;
 		credentialPublicKey: Uint8Array;
@@ -211,7 +205,6 @@ export class WebAuthnService {
 		};
 	}
 
-	@bindThis
 	public async initiateAuthentication(userId: MiUser['id'], requireUserVerification = true): Promise<v.InferOutput<typeof nativeAuthenticationOptionsSchema>> {
 		const relyingParty = this.getRelyingParty();
 		const keys = await this.userSecurityKeysRepository.findBy({
@@ -241,7 +234,6 @@ export class WebAuthnService {
 	 * Initiate Passkey Auth (Without specifying user)
 	 * @returns authenticationOptions
 	 */
-	@bindThis
 	public async initiateSignInWithPasskeyAuthentication(context: string): Promise<v.InferOutput<typeof nativeAuthenticationOptionsSchema>> {
 		const relyingParty = await this.getRelyingParty();
 
@@ -261,7 +253,6 @@ export class WebAuthnService {
 	 * @throws IdentifiableError
 	 * @returns If the challenge is successful, return the user ID. Otherwise, return null.
 	 */
-	@bindThis
 	public async verifySignInWithPasskeyAuthentication(context: string, response: AuthenticationResponseJSON | PackedJsonValue | undefined): Promise<MiUser['id'] | null> {
 		const challenge = await this.redisClient.getdel(`webauthn:passkeyChallenge:${context}`);
 
@@ -321,7 +312,6 @@ export class WebAuthnService {
 		return key.userId;
 	}
 
-	@bindThis
 	public async verifyAuthentication(userId: MiUser['id'], response: AuthenticationResponseJSON | PackedJsonValue | undefined): Promise<boolean> {
 		const challenge = await this.redisClient.getdel(`webauthn:authenticationChallenge:${userId}`);
 

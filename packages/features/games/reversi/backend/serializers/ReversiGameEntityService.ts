@@ -8,7 +8,6 @@ import type { PackedUserLite } from '@features/users/backend/user.schema.js';
 import type { PackedReversiGameDetailed, PackedReversiGameLite } from '../reversi.schema.js';
 import type { } from '@features/relationships/backend/models/Blocking.js';
 import type { MiReversiGame } from '../models/ReversiGame.js';
-import { bindThis } from '@features/runtime/backend/decorators.js';
 import type { IdService } from '@features/runtime/backend/services/IdService.js';
 import type { UserEntityService } from '@features/users/backend/serializers/UserEntityService.js';
 
@@ -30,7 +29,6 @@ export class ReversiGameEntityService {
 	) {
 	}
 
-	@bindThis
 	public async packDetail(
 		src: MiReversiGame['id'] | MiReversiGame,
 		hint?: {
@@ -74,7 +72,6 @@ export class ReversiGameEntityService {
 		});
 	}
 
-	@bindThis
 	public async packDetailMany(
 		games: MiReversiGame[],
 	) {
@@ -92,7 +89,6 @@ export class ReversiGameEntityService {
 		);
 	}
 
-	@bindThis
 	public async packLite(
 		src: MiReversiGame['id'] | MiReversiGame,
 		hint?: {
@@ -130,7 +126,6 @@ export class ReversiGameEntityService {
 		});
 	}
 
-	@bindThis
 	public async packLiteMany(
 		games: MiReversiGame[],
 	) {

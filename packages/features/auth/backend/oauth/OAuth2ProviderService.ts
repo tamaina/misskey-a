@@ -21,7 +21,6 @@ import { verifyChallenge } from 'pkce-challenge';
 import { findAll, findOne, textContent } from 'domutils';
 import { permissions as kinds } from 'misskey-js';
 import { HttpRequestService } from '@features/runtime/backend/services/HttpRequestService.js';
-import { bindThis } from '@features/runtime/backend/decorators.js';
 import { IdService } from '@features/runtime/backend/services/IdService.js';
 import { AuthenticateService } from '../transport/AuthenticateService.js';
 import { CacheService } from '@features/users/backend/services/CacheService.js';
@@ -671,7 +670,6 @@ export class OAuth2ProviderService implements OnApplicationShutdown {
 		};
 	}
 
-	@bindThis
 	public async createServer(fastify: FastifyInstance): Promise<void> {
 		registerFormBodyParser(fastify);
 
@@ -821,7 +819,6 @@ export class OAuth2ProviderService implements OnApplicationShutdown {
 		});
 	}
 
-	@bindThis
 	public async createTokenServer(fastify: FastifyInstance): Promise<void> {
 		registerFormBodyParser(fastify);
 		fastify.register(fastifyCors);
@@ -924,12 +921,10 @@ export class OAuth2ProviderService implements OnApplicationShutdown {
 		});
 	}
 
-	@bindThis
 	public dispose(): void {
 		// State expires in shared Redis; this service does not own the Redis connection.
 	}
 
-	@bindThis
 	public onApplicationShutdown(signal?: string | undefined): void {
 		this.dispose();
 	}

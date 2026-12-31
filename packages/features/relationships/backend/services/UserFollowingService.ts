@@ -22,7 +22,6 @@ import { DI } from '@/di-symbols.js';
 import type { FollowingsRepository, FollowRequestsRepository, InstancesRepository, MiMeta, UserProfilesRepository, UsersRepository } from '@features/persistence/backend/repositories/models.js';
 import { UserEntityService } from '@features/users/backend/serializers/UserEntityService.js';
 import { ApRendererService } from '@features/federation/backend/services/ApRendererService.js';
-import { bindThis } from '@features/runtime/backend/decorators.js';
 import { UserBlockingService } from './UserBlockingService.js';
 import { CacheService } from '@features/users/backend/services/CacheService.js';
 import type { Config } from '@/config.js';
@@ -94,13 +93,11 @@ export class UserFollowingService implements OnModuleInit {
 		this.userBlockingService = this.moduleRef.get('UserBlockingService');
 	}
 
-	@bindThis
 	public async deliverAccept(follower: MiRemoteUser, followee: MiPartialLocalUser, requestId?: string) {
 		const content = this.apRendererService.addContext(this.apRendererService.renderAccept(this.apRendererService.renderFollow(follower, followee, requestId), followee));
 		this.queueService.deliver(followee, content, follower.inbox, false);
 	}
 
-	@bindThis
 	public async follow(
 		_follower: ThinUser,
 		_followee: ThinUser,
@@ -247,7 +244,6 @@ export class UserFollowingService implements OnModuleInit {
 		}
 	}
 
-	@bindThis
 	private async insertFollowingDoc(
 		followee: {
 			id: MiUser['id']; host: MiUser['host']; uri: MiUser['host']; inbox: MiUser['inbox']; sharedInbox: MiUser['sharedInbox']
@@ -379,7 +375,6 @@ export class UserFollowingService implements OnModuleInit {
 		}
 	}
 
-	@bindThis
 	public async unfollow(
 		follower: {
 			id: MiUser['id']; host: MiUser['host']; uri: MiUser['host']; inbox: MiUser['inbox']; sharedInbox: MiUser['sharedInbox'];
@@ -433,7 +428,6 @@ export class UserFollowingService implements OnModuleInit {
 		}
 	}
 
-	@bindThis
 	private async decrementFollowing(
 		follower: MiUser,
 		followee: MiUser,
@@ -507,7 +501,6 @@ export class UserFollowingService implements OnModuleInit {
 		}
 	}
 
-	@bindThis
 	public async createFollowRequest(
 		follower: {
 			id: MiUser['id']; host: MiUser['host']; uri: MiUser['host']; inbox: MiUser['inbox']; sharedInbox: MiUser['sharedInbox'];
@@ -568,7 +561,6 @@ export class UserFollowingService implements OnModuleInit {
 		}
 	}
 
-	@bindThis
 	public async cancelFollowRequest(
 		followee: {
 			id: MiUser['id']; host: MiUser['host']; uri: MiUser['host']; inbox: MiUser['inbox']
@@ -603,7 +595,6 @@ export class UserFollowingService implements OnModuleInit {
 		this.userEntityService.packSelf(followee.id).then(packed => this.globalEventService.publishMainStream(followee.id, 'meUpdated', packed));
 	}
 
-	@bindThis
 	public async acceptFollowRequest(
 		followee: {
 			id: MiUser['id']; host: MiUser['host']; uri: MiUser['host']; inbox: MiUser['inbox']; sharedInbox: MiUser['sharedInbox'];
@@ -633,7 +624,6 @@ export class UserFollowingService implements OnModuleInit {
 		this.userEntityService.packSelf(followee.id).then(packed => this.globalEventService.publishMainStream(followee.id, 'meUpdated', packed));
 	}
 
-	@bindThis
 	public async acceptAllFollowRequests(
 		user: Pick<MiLocalUser, 'id' | 'host' | 'uri' | 'inbox' | 'sharedInbox'>,
 	): Promise<void> {
@@ -690,7 +680,6 @@ export class UserFollowingService implements OnModuleInit {
 	/**
 	 * API following/request/reject
 	 */
-	@bindThis
 	public async rejectFollowRequest(user: Local, follower: Both): Promise<void> {
 		if (this.userEntityService.isRemoteUser(follower)) {
 			this.deliverReject(user, follower);
@@ -706,7 +695,6 @@ export class UserFollowingService implements OnModuleInit {
 	/**
 	 * API following/reject
 	 */
-	@bindThis
 	public async rejectFollow(user: Local, follower: Both): Promise<void> {
 		if (this.userEntityService.isRemoteUser(follower)) {
 			this.deliverReject(user, follower);
@@ -722,7 +710,6 @@ export class UserFollowingService implements OnModuleInit {
 	/**
 	 * AP Reject/Follow
 	 */
-	@bindThis
 	public async remoteReject(actor: Remote, follower: Local): Promise<void> {
 		await this.removeFollowRequest(actor, follower);
 		await this.removeFollow(actor, follower);
@@ -732,7 +719,6 @@ export class UserFollowingService implements OnModuleInit {
 	/**
 	 * Remove follow request record
 	 */
-	@bindThis
 	private async removeFollowRequest(followee: Both, follower: Both): Promise<void> {
 		const request = await this.followRequestsRepository.findOneBy({
 			followeeId: followee.id,
@@ -747,7 +733,6 @@ export class UserFollowingService implements OnModuleInit {
 	/**
 	 * Remove follow record
 	 */
-	@bindThis
 	private async removeFollow(followee: Both, follower: Both): Promise<void> {
 		const following = await this.followingsRepository.findOne({
 			relations: {
@@ -770,7 +755,6 @@ export class UserFollowingService implements OnModuleInit {
 	/**
 	 * Deliver Reject to remote
 	 */
-	@bindThis
 	private async deliverReject(followee: Local, follower: Remote): Promise<void> {
 		const [request, following] = await Promise.all([
 			this.followRequestsRepository.findOneBy({
@@ -791,7 +775,6 @@ export class UserFollowingService implements OnModuleInit {
 	/**
 	 * Publish unfollow to local
 	 */
-	@bindThis
 	private async publishUnfollow(followee: Both, follower: Local): Promise<void> {
 		const packedFollowee = await this.userEntityService.pack(followee.id, follower, {
 			schema: 'UserDetailedNotMe',
@@ -801,7 +784,6 @@ export class UserFollowingService implements OnModuleInit {
 		this.webhookService.enqueueUserWebhook(follower.id, 'unfollow', { user: packedFollowee });
 	}
 
-	@bindThis
 	public getFollowees(userId: MiUser['id']) {
 		return this.followingsRepository.createQueryBuilder('following')
 			.select('following.followeeId')
@@ -810,7 +792,6 @@ export class UserFollowingService implements OnModuleInit {
 			.getMany();
 	}
 
-	@bindThis
 	public isFollowing(followerId: MiUser['id'], followeeId: MiUser['id']) {
 		return this.followingsRepository.exists({
 			where: {
@@ -821,7 +802,6 @@ export class UserFollowingService implements OnModuleInit {
 		});
 	}
 
-	@bindThis
 	public async isMutual(aUserId: MiUser['id'], bUserId: MiUser['id']) {
 		const count = await this.followingsRepository.createQueryBuilder('following')
 			.where(new Brackets(qb => {

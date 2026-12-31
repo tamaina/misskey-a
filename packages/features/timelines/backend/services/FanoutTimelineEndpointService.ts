@@ -4,7 +4,6 @@
  */
 
 import { Inject, Injectable } from '@nestjs/common';
-import { bindThis } from '@features/runtime/backend/decorators.js';
 import { NoteEntityService } from '@features/notes/backend/serializers/NoteEntityService.js';
 import { UtilityService } from '@features/federation/backend/services/UtilityService.js';
 import { isUserRelated } from '@features/relationships/backend/utility/is-user-related.js';
@@ -62,12 +61,10 @@ export class FanoutTimelineEndpointService {
 	) {
 	}
 
-	@bindThis
 	async timeline(ps: TimelineOptions): Promise<PackedNote[]> {
 		return await this.noteEntityService.packMany(await this.getMiNotes(ps), ps.me);
 	}
 
-	@bindThis
 	async getMiNotes(ps: TimelineOptions): Promise<MiNote[]> {
 		// 呼び出し元と以下の処理をシンプルにするためにdbFallbackを置き換える
 		if (!ps.useDbFallback) ps.dbFallback = () => Promise.resolve([]);

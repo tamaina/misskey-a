@@ -8,7 +8,6 @@ import { awaitAll } from '@features/runtime/backend/async/await-all.js';
 import type { Packed } from '@features/index/backend/packed.schema.js';
 import type { MiBlocking } from '../models/Blocking.js';
 import type { MiUser } from '@features/users/backend/models/User.js';
-import { bindThis } from '@features/runtime/backend/decorators.js';
 import type { IdService } from '@features/runtime/backend/services/IdService.js';
 import type { UserEntityService } from '@features/users/backend/serializers/UserEntityService.js';
 
@@ -21,7 +20,6 @@ export class BlockingEntityService {
 	) {
 	}
 
-	@bindThis
 	public async pack(
 		src: MiBlocking['id'] | MiBlocking,
 		me?: { id: MiUser['id'] } | null | undefined,
@@ -41,7 +39,6 @@ export class BlockingEntityService {
 		});
 	}
 
-	@bindThis
 	public async packMany(
 		blockings: MiBlocking[],
 		me: { id: MiUser['id'] },

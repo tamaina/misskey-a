@@ -3,7 +3,6 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 
-import { bindThis } from '../decorators.js';
 import { logManager } from './logging-runtime.js';
 import type { LogEntryInput, LogLevel, LoggerContext, LogWriteInput } from './types.js';
 import type { LogColor } from './colors.js';
@@ -30,7 +29,6 @@ export default class Logger {
 	/**
 	 * 現在のロガーを親として、下位の名前を持つLoggerを作成します。
 	 */
-	@bindThis
 	public createSubLogger(context: string, color?: LogColor): Logger {
 		const logger = new Logger(context, color);
 		logger.context = [...this.context, ...logger.context];
@@ -45,7 +43,6 @@ export default class Logger {
 	/**
 	 * 従来APIの引数を共通形式へ変換し、LogManagerへ渡します。
 	 */
-	@bindThis
 	private log(level: LogLevel, message: string, data?: unknown, important = false, legacyLevel?: 'success', error?: unknown): void {
 		logManager.write({
 			level,
@@ -61,7 +58,6 @@ export default class Logger {
 	}
 
 	/** level別メソッドの構造化入力にlevelとLoggerのcontextを付けて渡します。 */
-	@bindThis
 	private logStructured(level: LogLevel, input: LogEntryInput): void {
 		this.write({
 			...input,
@@ -70,7 +66,6 @@ export default class Logger {
 	}
 
 	/** 構造化ログをLoggerのcontext付きでLogManagerへ渡します。 */
-	@bindThis
 	public write(input: LogWriteInput): void {
 		logManager.write({
 			...input,
@@ -83,7 +78,6 @@ export default class Logger {
 	public error(error: Error, data?: LegacyData, important?: boolean): void;
 	public error(message: string, data?: LegacyData, important?: boolean): void;
 	public error(errorOrMessage: string | Error, data?: LegacyData, important?: boolean): void;
-	@bindThis
 	public error(x: LogEntryInput | string | Error, data?: LegacyData, important = false): void {
 		if (x instanceof Error) {
 			// エラー本体も第2引数へ残し、従来どおりスタックなどを確認できるようにします。
@@ -101,7 +95,6 @@ export default class Logger {
 	public warn(input: LogEntryInput): void;
 	public warn(message: string): void;
 	public warn(message: string, data?: LegacyData, important?: boolean): void;
-	@bindThis
 	public warn(inputOrMessage: LogEntryInput | string, data?: LegacyData, important = false): void {
 		if (typeof inputOrMessage === 'string') {
 			this.log('warn', inputOrMessage, data, important);
@@ -111,7 +104,6 @@ export default class Logger {
 	}
 
 	/** 処理が成功したことを、従来のDONE表示で記録します。 */
-	@bindThis
 	public succ(message: string, data?: Record<string, any> | null, important = false): void {
 		this.log('info', message, data, important, 'success');
 	}
@@ -120,7 +112,6 @@ export default class Logger {
 	public debug(input: LogEntryInput): void;
 	public debug(message: string): void;
 	public debug(message: string, data?: LegacyData, important?: boolean): void;
-	@bindThis
 	public debug(inputOrMessage: LogEntryInput | string, data?: LegacyData, important = false): void {
 		if (typeof inputOrMessage === 'string') {
 			this.log('debug', inputOrMessage, data, important);
@@ -133,7 +124,6 @@ export default class Logger {
 	public info(input: LogEntryInput): void;
 	public info(message: string): void;
 	public info(message: string, data?: LegacyData, important?: boolean): void;
-	@bindThis
 	public info(inputOrMessage: LogEntryInput | string, data?: LegacyData, important = false): void {
 		if (typeof inputOrMessage === 'string') {
 			this.log('info', inputOrMessage, data, important);
@@ -145,7 +135,6 @@ export default class Logger {
 	/** 致命的な状況を構造化ログとして記録します。 */
 	public fatal(input: LogEntryInput): void;
 	public fatal(message: string): void;
-	@bindThis
 	public fatal(inputOrMessage: LogEntryInput | string): void {
 		if (typeof inputOrMessage === 'string') {
 			this.logStructured('fatal', { message: inputOrMessage });

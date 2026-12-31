@@ -14,7 +14,6 @@ import { query } from '@features/runtime/backend/formatting/url.js';
 import { MemoryKVCache } from '@features/runtime/backend/cache/cache.js';
 import { LoggerService } from '@features/runtime/backend/services/LoggerService.js';
 import { UtilityService } from '@features/federation/backend/services/UtilityService.js';
-import { bindThis } from '@features/runtime/backend/decorators.js';
 import { ApiError } from '@features/api/backend/transport/error.js';
 import { MiMeta } from '@features/instance/backend/models/Meta.js';
 import type { FastifyRequest, FastifyReply } from 'fastify';
@@ -41,7 +40,6 @@ export class UrlPreviewService implements OnApplicationShutdown {
 		this.summalyDefaultUserAgent = `SummalyBot/${_SUMMALY_VERSION_} (${this.config.url}; +https://github.com/misskey-dev/summaly/blob/master/README.md)`;
 	}
 
-	@bindThis
 	private wrap(url?: string | null): string | null {
 		return url != null
 			? `${this.config.mediaProxy}/preview.webp?${query({
@@ -51,7 +49,6 @@ export class UrlPreviewService implements OnApplicationShutdown {
 			: null;
 	}
 
-	@bindThis
 	public async handle(
 		request: FastifyRequest<{ Querystring: { url: string; lang?: string; } }>,
 		reply: FastifyReply,
@@ -136,7 +133,6 @@ export class UrlPreviewService implements OnApplicationShutdown {
 		}
 	}
 
-	@bindThis
 	private async fetchSummary(url: string, lang?: string): Promise<SummalyResult> {
 		const { summaly } = await import('@misskey-dev/summaly');
 
@@ -154,7 +150,6 @@ export class UrlPreviewService implements OnApplicationShutdown {
 		});
 	}
 
-	@bindThis
 	private fetchSummaryFromProxy(url: string, lang?: string): Promise<SummalyResult> {
 		const proxy = this.meta.urlPreviewSummaryProxyUrl!;
 		const queryStr = query({
@@ -170,12 +165,10 @@ export class UrlPreviewService implements OnApplicationShutdown {
 		return this.httpRequestService.getJson<SummalyResult>(`${proxy}?${queryStr}`, 'application/json, */*', undefined, true);
 	}
 
-	@bindThis
 	public dispose(): void {
 		this.summaryCache.dispose();
 	}
 
-	@bindThis
 	public onApplicationShutdown(): void {
 		this.dispose();
 	}

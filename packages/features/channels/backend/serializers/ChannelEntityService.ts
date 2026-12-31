@@ -16,7 +16,6 @@ import type {
 import type { Packed } from '@features/index/backend/packed.schema.js';
 import type { MiUser } from '@features/users/backend/models/User.js';
 import type { MiChannel } from '../models/Channel.js';
-import { bindThis } from '@features/runtime/backend/decorators.js';
 import type { IdService } from '@features/runtime/backend/services/IdService.js';
 import type { DriveFileEntityService } from '@features/drive/backend/serializers/DriveFileEntityService.js';
 import type { NoteEntityService } from '@features/notes/backend/serializers/NoteEntityService.js';
@@ -41,7 +40,6 @@ export class ChannelEntityService {
 	) {
 	}
 
-	@bindThis
 	public async pack(
 		src: MiChannel['id'] | MiChannel,
 		me?: { id: MiUser['id'] } | null | undefined,
@@ -128,7 +126,6 @@ export class ChannelEntityService {
 		};
 	}
 
-	@bindThis
 	public async packMany(
 		src: MiChannel['id'][] | MiChannel[],
 		me?: { id: MiUser['id'] } | null | undefined,

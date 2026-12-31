@@ -3,6 +3,8 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 
+/* eslint-disable @typescript-eslint/unbound-method -- vitest expect()/method capture in these declaration tests */
+
 import 'reflect-metadata';
 import { createHash } from 'node:crypto';
 import { Test } from '@nestjs/testing';

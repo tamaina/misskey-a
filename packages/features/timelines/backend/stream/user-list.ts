@@ -10,7 +10,6 @@ import type { Packed } from '@features/index/backend/packed.schema.js';
 import { NoteEntityService } from '@features/notes/backend/serializers/NoteEntityService.js';
 import { NoteStreamingHidingService } from '@features/api/backend/transport/stream/NoteStreamingHidingService.js';
 import { DI } from '@/di-symbols.js';
-import { bindThis } from '@features/runtime/backend/decorators.js';
 import { isRenotePacked, isQuotePacked } from '@features/notes/backend/utility/is-renote.js';
 import type { JsonObject } from '@features/runtime/backend/formatting/json-value.js';
 import Channel, { type ChannelRequest } from '@features/api/backend/transport/stream/channel.js';
@@ -46,7 +45,6 @@ export class UserListChannel extends Channel {
 		//this.onNote = this.onNote.bind(this);
 	}
 
-	@bindThis
 	public async init(params: JsonObject): Promise<boolean> {
 		if (typeof params.listId !== 'string') return false;
 		this.listId = params.listId;
@@ -72,8 +70,7 @@ export class UserListChannel extends Channel {
 		return true;
 	}
 
-	@bindThis
-	private onListEvent(data: GlobalEvents['userList']['payload']) {
+	private readonly onListEvent = (data: GlobalEvents['userList']['payload']) => {
 		if (data.type === 'internalListDeleted') {
 			// リストが削除されたら、以降のノートを配信しない
 			this.isListDeleted = true;
@@ -92,9 +89,8 @@ export class UserListChannel extends Channel {
 		if (data.type === 'userAdded' || data.type === 'userRemoved') {
 			this.send(data);
 		}
-	}
+	};
 
-	@bindThis
 	private async updateListUsers() {
 		const fetchCount = ++this.listUsersFetchCount;
 
@@ -123,8 +119,7 @@ export class UserListChannel extends Channel {
 		this.membershipsMap = membershipsMap;
 	}
 
-	@bindThis
-	private async onNote(note: Packed<'Note'>) {
+	private readonly onNote = async (note: Packed<'Note'>) => {
 		const isMe = this.user!.id === note.userId;
 
 		// チャンネル投稿は無視する
@@ -161,9 +156,8 @@ export class UserListChannel extends Channel {
 		if (this.isListDeleted) return;
 
 		this.send('note', packed);
-	}
+	};
 
-	@bindThis
 	public dispose() {
 		// Unsubscribe events
 		this.subscriber.off(`userListStream:${this.listId}`, this.onListEvent);

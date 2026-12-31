@@ -14,7 +14,6 @@ import { escapeAttribute, escapeValue } from '@features/runtime/backend/formatti
 import type { MiUser } from '@features/users/backend/models/User.js';
 import * as Acct from '@features/federation/backend/utility/acct.js';
 import { UserEntityService } from '@features/users/backend/serializers/UserEntityService.js';
-import { bindThis } from '@features/runtime/backend/decorators.js';
 import { NodeinfoServerService } from '@features/instance/backend/http/NodeinfoServerService.js';
 import { OAuth2ProviderService } from '@features/auth/backend/oauth/OAuth2ProviderService.js';
 import type { FindOptionsWhere } from 'typeorm';
@@ -39,7 +38,6 @@ export class WellKnownServerService {
 		//this.createServer = this.createServer.bind(this);
 	}
 
-	@bindThis
 	public createServer(fastify: FastifyInstance, options: FastifyPluginOptions, done: (err?: Error) => void) {
 		const XRD = (...x: { element: string, value?: string, attributes?: Record<string, string> }[]) =>
 			`<?xml version="1.0" encoding="UTF-8"?><XRD xmlns="http://docs.oasis-open.org/ns/xri/xrd-1.0">${x.map(({ element, value, attributes }) =>

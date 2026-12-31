@@ -6,7 +6,6 @@
 import { isDeepStrictEqual } from 'node:util';
 import { type DeleteResult, type FindOperator, type UpdateResult, In, Not } from 'typeorm';
 import { type NotesRepository, MiPage, MiDriveFile, type UsersRepository, MiNote } from '@features/persistence/backend/repositories/models.js';
-import { bindThis } from '@features/runtime/backend/decorators.js';
 import type { RoleService } from '@features/roles/backend/services/RoleService.js';
 import type { IdService } from '@features/runtime/backend/services/IdService.js';
 import type { MiUser } from '@features/users/backend/models/User.js';
@@ -112,7 +111,6 @@ export class PageService {
 	) {
 	}
 
-	@bindThis
 	public async create(
 		me: MiUser,
 		body: PageBody,
@@ -153,7 +151,6 @@ export class PageService {
 		return page;
 	}
 
-	@bindThis
 	public async update(
 		me: MiUser,
 		pageId: MiPage['id'],
@@ -227,7 +224,6 @@ export class PageService {
 		});
 	}
 
-	@bindThis
 	public async delete(me: MiUser, pageId: MiPage['id']): Promise<void> {
 		await this.db.transaction(async (transaction) => {
 			const page = await transaction.findOne(MiPage, {

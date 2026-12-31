@@ -7,7 +7,6 @@ import { Inject, Injectable } from '@nestjs/common';
 import * as Redis from 'ioredis';
 import { DI } from '@/di-symbols.js';
 import type { MiNote } from '../models/Note.js';
-import { bindThis } from '@features/runtime/backend/decorators.js';
 import type { MiUser, NotesRepository } from '@features/persistence/backend/repositories/models.js';
 import type { Config } from '@/config.js';
 import { PER_NOTE_REACTION_USER_PAIR_CACHE_MAX } from '../constants.js';
@@ -34,10 +33,9 @@ export class ReactionsBufferingService implements OnApplicationShutdown {
 
 		globalEventSubscriber: GlobalEventSubscribeService,
 	) {
-		this.unsubscribe = globalEventSubscriber.subscribeInternal(this.onInternalEvent);
+		this.unsubscribe = globalEventSubscriber.subscribeInternal(event => this.onInternalEvent(event));
 	}
 
-	@bindThis
 	private async onInternalEvent({ type, body }: InternalEvent): Promise<void> {
 		switch (type) {
 			case 'metaUpdated': {
@@ -52,7 +50,6 @@ export class ReactionsBufferingService implements OnApplicationShutdown {
 		}
 	}
 
-	@bindThis
 	public async create(noteId: MiNote['id'], userId: MiUser['id'], reaction: string, currentPairs: string[]): Promise<void> {
 		const pipeline = this.redisForReactions.pipeline();
 		pipeline.hincrby(`${REDIS_DELTA_PREFIX}:${noteId}`, reaction, 1);
@@ -64,7 +61,6 @@ export class ReactionsBufferingService implements OnApplicationShutdown {
 		await pipeline.exec();
 	}
 
-	@bindThis
 	public async delete(noteId: MiNote['id'], userId: MiUser['id'], reaction: string): Promise<void> {
 		const pipeline = this.redisForReactions.pipeline();
 		pipeline.hincrby(`${REDIS_DELTA_PREFIX}:${noteId}`, reaction, -1);
@@ -73,7 +69,6 @@ export class ReactionsBufferingService implements OnApplicationShutdown {
 		await pipeline.exec();
 	}
 
-	@bindThis
 	public async get(noteId: MiNote['id']): Promise<{
 		deltas: Record<string, number>;
 		pairs: ([MiUser['id'], string])[];
@@ -99,7 +94,6 @@ export class ReactionsBufferingService implements OnApplicationShutdown {
 		};
 	}
 
-	@bindThis
 	public async getMany(noteIds: MiNote['id'][]): Promise<Map<MiNote['id'], {
 		deltas: Record<string, number>;
 		pairs: ([MiUser['id'], string])[];
@@ -139,7 +133,6 @@ export class ReactionsBufferingService implements OnApplicationShutdown {
 	}
 
 	// TODO: scanは重い可能性があるので、別途 bufferedNoteIds を直接Redis上に持っておいてもいいかもしれない
-	@bindThis
 	public async bake(): Promise<void> {
 		const bufferedNoteIds = [];
 		let cursor = '0';
@@ -191,7 +184,6 @@ export class ReactionsBufferingService implements OnApplicationShutdown {
 		}
 	}
 
-	@bindThis
 	public mergeReactions(src: MiNote['reactions'], delta: Record<string, number>): MiNote['reactions'] {
 		const reactions = { ...src };
 		for (const [name, count] of Object.entries(delta)) {
@@ -204,12 +196,10 @@ export class ReactionsBufferingService implements OnApplicationShutdown {
 		return reactions;
 	}
 
-	@bindThis
 	public dispose(): void {
 		this.unsubscribe();
 	}
 
-	@bindThis
 	public onApplicationShutdown(signal?: string | undefined): void {
 		this.dispose();
 	}

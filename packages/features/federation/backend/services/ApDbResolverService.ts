@@ -12,7 +12,6 @@ import type { MiUserPublickey } from '../models/UserPublickey.js';
 import { CacheService } from '@features/users/backend/services/CacheService.js';
 import { UtilityService } from './UtilityService.js';
 import type { MiNote } from '@features/notes/backend/models/Note.js';
-import { bindThis } from '@features/runtime/backend/decorators.js';
 import { MiLocalUser, MiRemoteUser } from '@features/users/backend/models/User.js';
 import type { Logger } from '@features/runtime/backend/logging/logger.js';
 import { getApId } from '../protocol/type.js';
@@ -66,10 +65,9 @@ export class ApDbResolverService implements OnApplicationShutdown {
 		// 存在しない鍵はキャッシュしない
 		this.publicKeyByUserIdCache = new MemoryKVCache<MiUserPublickey[]>(1000 * 60 * 60 * 12); // 12h
 		this.logger = this.apLoggerService.logger.createSubLogger('db-resolver');
-		this.unsubscribe = globalEventSubscriber.subscribeInternal(this.onInternalEvent);
+		this.unsubscribe = globalEventSubscriber.subscribeInternal(event => this.onInternalEvent(event));
 	}
 
-	@bindThis
 	public parseUri(value: string | IObject): UriParseResult {
 		const separator = '/';
 
@@ -90,7 +88,6 @@ export class ApDbResolverService implements OnApplicationShutdown {
 	/**
 	 * AP Note => Misskey Note in DB
 	 */
-	@bindThis
 	public async getNoteFromApId(value: string | IObject): Promise<MiNote | null> {
 		const parsed = this.parseUri(value);
 
@@ -110,7 +107,6 @@ export class ApDbResolverService implements OnApplicationShutdown {
 	/**
 	 * AP Person => Misskey User in DB
 	 */
-	@bindThis
 	public async getUserFromApId(value: string | IObject): Promise<MiLocalUser | MiRemoteUser | null> {
 		const parsed = this.parseUri(value);
 
@@ -129,7 +125,6 @@ export class ApDbResolverService implements OnApplicationShutdown {
 		}
 	}
 
-	@bindThis
 	private async refreshAndFindKey(userId: MiUser['id'], keyId: string): Promise<MiUserPublickey | null> {
 		this.refreshCacheByUserId(userId);
 		const keys = await this.getPublicKeyByUserId(userId);
@@ -153,7 +148,6 @@ export class ApDbResolverService implements OnApplicationShutdown {
 	 *	3. `{ user: MiRemoteUser, key: null }` if key is not found
 	 *  4. `{ user: MiRemoteUser, key: MiUserPublickey }` if both are found
 	 */
-	@bindThis
 	public async getAuthUserFromApId(uri: string, keyId?: string): Promise<{
 		user: MiRemoteUser;
 		key: MiUserPublickey | null;
@@ -298,7 +292,6 @@ export class ApDbResolverService implements OnApplicationShutdown {
 		return { user, key: null, keyDiscoveryDeferredUntil: user.lastFetchedAt.getTime() + 5 * 60 * 1000 + 1 };
 	}
 
-	@bindThis
 	public async getPublicKeyByUserId(userId: MiUser['id']): Promise<MiUserPublickey[] | null> {
 		return (await this.publicKeyByUserIdCache.fetchMaybe(
 			userId,
@@ -309,12 +302,10 @@ export class ApDbResolverService implements OnApplicationShutdown {
 		)) ?? null;
 	}
 
-	@bindThis
 	public refreshCacheByUserId(userId: MiUser['id']): void {
 		this.publicKeyByUserIdCache.delete(userId);
 	}
 
-	@bindThis
 	private async onInternalEvent({ type, body }: InternalEvent): Promise<void> {
 		switch (type) {
 			case 'remoteUserUpdated': {
@@ -326,13 +317,11 @@ export class ApDbResolverService implements OnApplicationShutdown {
 		}
 	}
 
-	@bindThis
 	public dispose(): void {
 		this.publicKeyByUserIdCache.dispose();
 		this.unsubscribe();
 	}
 
-	@bindThis
 	public onApplicationShutdown(signal?: string | undefined): void {
 		this.dispose();
 	}

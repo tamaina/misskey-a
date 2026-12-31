@@ -8,7 +8,6 @@ import type { RoleAssignmentsRepository, RolesRepository } from '@features/persi
 import { awaitAll } from '@features/runtime/backend/async/await-all.js';
 import type { MiUser } from '@features/users/backend/models/User.js';
 import type { MiRole } from '../models/Role.js';
-import { bindThis } from '@features/runtime/backend/decorators.js';
 import { DEFAULT_POLICIES } from '../services/RoleService.js';
 import type { IdService } from '@features/runtime/backend/services/IdService.js';
 import type * as v from 'valibot';
@@ -25,7 +24,6 @@ export class RoleEntityService {
 	) {
 	}
 
-	@bindThis
 	public async pack(
 		src: MiRole['id'] | MiRole,
 		me?: { id: MiUser['id'] } | null | undefined,
@@ -81,7 +79,6 @@ export class RoleEntityService {
 		});
 	}
 
-	@bindThis
 	public packMany(
 		roles: MiRole[],
 		me: { id: MiUser['id'] },

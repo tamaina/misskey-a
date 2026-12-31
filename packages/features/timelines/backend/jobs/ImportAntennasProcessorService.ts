@@ -10,7 +10,6 @@ import { GlobalEventPublishService } from '@features/runtime/backend/services/Gl
 import { Logger } from '@features/runtime/backend/logging/logger.js';
 import type { AntennasRepository } from '@features/persistence/backend/repositories/models.js';
 import { DI } from '@/di-symbols.js';
-import { bindThis } from '@features/runtime/backend/decorators.js';
 import { importedAntennaSchema } from '@features/portability/backend/antenna-artifact.schema.js';
 import { QueueLoggerService } from '@features/runtime/backend/queue/QueueLoggerService.js';
 import { DBAntennaImportJobData } from '@features/runtime/backend/queue/types.js';
@@ -31,7 +30,6 @@ export class ImportAntennasProcessorService {
 		this.logger = this.queueLoggerService.logger.createSubLogger('import-antennas');
 	}
 
-	@bindThis
 	public async process(job: Pick<Bull.Job<DBAntennaImportJobData>, 'data'>): Promise<void> {
 		const now = new Date();
 		try {

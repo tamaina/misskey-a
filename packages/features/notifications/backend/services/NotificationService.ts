@@ -19,8 +19,7 @@ import { isQuote, isRenote } from '@features/notes/backend/utility/is-renote.js'
 import { shouldHideNoteByTime } from '@features/notes/backend/utility/should-hide-note-by-time.js';
 import { checkWordMute } from '@features/relationships/backend/utility/check-word-mute.js';
 import type { MiNotification } from '../models/Notification.js';
-import { bindThis } from '@features/runtime/backend/decorators.js';
-import { GlobalEventService } from '@features/runtime/backend/services/GlobalEventService.js';
+import { GlobalEventPublishService } from '@features/runtime/backend/services/GlobalEventPublishService.js';
 import { PushNotificationService } from './PushNotificationService.js';
 import { NotificationEntityService } from '../serializers/NotificationEntityService.js';
 import { IdService } from '@features/runtime/backend/services/IdService.js';
@@ -58,7 +57,6 @@ export class NotificationService implements OnApplicationShutdown {
 	) {
 	}
 
-	@bindThis
 	public async readAllNotification(
 		userId: MiUser['id'],
 		force = false,
@@ -81,13 +79,11 @@ export class NotificationService implements OnApplicationShutdown {
 		}
 	}
 
-	@bindThis
 	private postReadAllNotifications(userId: MiUser['id']) {
 		this.globalEventService.publishMainStream(userId, 'readAllNotifications');
 		this.pushNotificationService.pushNotification(userId, 'readAllNotifications', undefined);
 	}
 
-	@bindThis
 	public createNotification<T extends MiNotification['type']>(
 		notifieeId: MiUser['id'],
 		type: T,
@@ -238,7 +234,6 @@ export class NotificationService implements OnApplicationShutdown {
 		return notification;
 	}
 
-	@bindThis
 	private async isNoteHardMuted(
 		note: MiNote,
 		notifieeId: MiUser['id'],
@@ -263,7 +258,6 @@ export class NotificationService implements OnApplicationShutdown {
 	/**
 	 * ノートの本文を閲覧できるか (NoteEntityService.pack での時間経過による非表示・フォロワー限定化も考慮する)
 	 */
-	@bindThis
 	private async isNoteContentVisibleFor(note: MiNote, userId: MiUser['id']): Promise<boolean> {
 		if (note.userId === userId) return true;
 
@@ -284,7 +278,6 @@ export class NotificationService implements OnApplicationShutdown {
 
 	// TODO: locale ファイルをクライアント用とサーバー用で分けたい
 
-	@bindThis
 	private async emailNotificationFollow(userId: MiUser['id'], follower: MiUser) {
 		/*
 		const userProfile = await UserProfiles.findOneByOrFail({ userId: userId });
@@ -297,7 +290,6 @@ export class NotificationService implements OnApplicationShutdown {
 		*/
 	}
 
-	@bindThis
 	private async emailNotificationReceiveFollowRequest(userId: MiUser['id'], follower: MiUser) {
 		/*
 		const userProfile = await UserProfiles.findOneByOrFail({ userId: userId });
@@ -310,7 +302,6 @@ export class NotificationService implements OnApplicationShutdown {
 		*/
 	}
 
-	@bindThis
 	public async flushAllNotifications(userId: MiUser['id']) {
 		await Promise.all([
 			this.redisClient.del(`notificationTimeline:${userId}`),
@@ -319,7 +310,6 @@ export class NotificationService implements OnApplicationShutdown {
 		this.globalEventService.publishMainStream(userId, 'notificationFlushed');
 	}
 
-	@bindThis
 	public dispose(): void {
 		this.#shutdownController.abort();
 	}
@@ -331,7 +321,6 @@ export class NotificationService implements OnApplicationShutdown {
 	}
 
 	/** Read an exact occurrence from the recipient's notification timeline. */
-	@bindThis
 	public async getNotification(userId: MiUser['id'], id: string): Promise<MiNotification | null> {
 		let streamId: string;
 		try { streamId = this.toXListId(id); } catch { return null; }
@@ -340,7 +329,6 @@ export class NotificationService implements OnApplicationShutdown {
 		return notification?.id === id ? notification : null;
 	}
 
-	@bindThis
 	public async getNotifications(
 		userId: MiUser['id'],
 		{
@@ -408,7 +396,6 @@ export class NotificationService implements OnApplicationShutdown {
 		return notifications;
 	}
 
-	@bindThis
 	public onApplicationShutdown(signal?: string | undefined): void {
 		this.dispose();
 	}

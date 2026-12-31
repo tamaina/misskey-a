@@ -13,7 +13,6 @@ import { GlobalEventPublishService } from '@features/runtime/backend/services/Gl
 import { ApRendererService } from '@features/federation/backend/services/ApRendererService.js';
 import { UserEntityService } from '@features/users/backend/serializers/UserEntityService.js';
 import { ApDeliverManagerService } from '@features/federation/backend/services/ApDeliverManagerService.js';
-import { bindThis } from '@features/runtime/backend/decorators.js';
 import { UserBlockingService } from '@features/relationships/backend/services/UserBlockingService.js';
 
 @Injectable()
@@ -41,7 +40,6 @@ export class PollService {
 	) {
 	}
 
-	@bindThis
 	public async vote(user: MiUser, note: MiNote, choice: number) {
 		const poll = await this.pollsRepository.findOneBy({ noteId: note.id });
 
@@ -89,7 +87,6 @@ export class PollService {
 		});
 	}
 
-	@bindThis
 	public async deliverQuestionUpdate(noteId: MiNote['id']) {
 		const note = await this.notesRepository.findOneBy({ id: noteId });
 		if (note == null) throw new Error('note not found');

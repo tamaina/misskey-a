@@ -21,7 +21,6 @@ import { MiFollowing, MiUserProfile } from '@features/persistence/backend/reposi
 import type { MiMeta } from '@features/persistence/backend/repositories/models.js';
 import { CacheService } from '@features/users/backend/services/CacheService.js';
 import { AuthenticateService } from '@features/auth/backend/transport/AuthenticateService.js';
-import { bindThis } from '@features/runtime/backend/decorators.js';
 import { NotificationService } from '@features/notifications/backend/services/NotificationService.js';
 import type { MiAccessToken } from '@features/auth/backend/models/AccessToken.js';
 import type { MiUser } from '@features/users/backend/models/User.js';
@@ -142,11 +141,10 @@ export default class Connection {
 		}
 	}
 
-	@bindThis
-	private onSessionRevoked(event: GlobalEvents['internal']['payload']) {
+	private readonly onSessionRevoked = (event: GlobalEvents['internal']['payload']) => {
 		if (event.type !== 'browserSessionRevoked' || !this.browserSession) return;
 		if (event.body.userId === this.browserSession.userId && (event.body.id === null || event.body.id === this.browserSession.id)) this.closeRevokedSession();
-	}
+	};
 
 	private listenSessionRevocation() {
 		if (!this.browserSession) return;
@@ -154,7 +152,6 @@ export default class Connection {
 		this.listeningSessionRevocation = true;
 	}
 
-	@bindThis
 	public async fetch(fresh = false) {
 		if (this.user == null) return;
 		if (this.credential != null && Date.now() - this.createdAt >= CREDENTIAL_REVALIDATION_DELAY) {
@@ -204,7 +201,6 @@ export default class Connection {
 		}
 	}
 
-	@bindThis
 	public async init() {
 		if (!await this.checkBrowserSession()) return;
 		if (this.user != null) {
@@ -212,7 +208,6 @@ export default class Connection {
 		}
 	}
 
-	@bindThis
 	public async listen(subscriber: EventEmitter, wsConnection: WebSocket.WebSocket) {
 		if (this.output || this.wsConnection || this.disposed) throw new Error('Connection already attached');
 		this.subscriber = subscriber;
@@ -230,7 +225,7 @@ export default class Connection {
 
 		// 接続が成立しないと dispose が呼ばれないため、定期取得は listen で開始する
 		if (this.user != null && !this.fetchIntervalId) {
-			this.fetchIntervalId = setInterval(this.fetch, 1000 * 10);
+			this.fetchIntervalId = setInterval(() => this.fetch(), 1000 * 10);
 		}
 
 		await this.checkBrowserSession();
@@ -251,7 +246,7 @@ export default class Connection {
 		}
 		// 9k: native pilot は listen() を通らないため、明示された場合のみ定期取得をここで開始する（短命な再生では動かさない）
 		if (routes.periodicFetch && this.user != null && !this.fetchIntervalId) {
-			this.fetchIntervalId = setInterval(this.fetch, 1000 * 10);
+			this.fetchIntervalId = setInterval(() => this.fetch(), 1000 * 10);
 		}
 	}
 
@@ -321,7 +316,6 @@ export default class Connection {
 	/**
 	 * クライアントからメッセージ受信時
 	 */
-	@bindThis
 	private async onWsConnectionMessage(data: WebSocket.RawData) {
 		if (this.wsConnection.readyState !== WebSocket.WebSocket.OPEN || !await this.checkBrowserSession()) return;
 		await this.dispatchWsConnectionMessage(data);
@@ -352,12 +346,10 @@ export default class Connection {
 		}
 	}
 
-	@bindThis
-	private onBroadcastMessage(data: GlobalEvents['broadcast']['payload']) {
+	private readonly onBroadcastMessage = (data: GlobalEvents['broadcast']['payload']) => {
 		this.sendMessageToWs(data.type, data.body);
-	}
+	};
 
-	@bindThis
 	private onReadNotification(payload: JsonValue | undefined) {
 		this.notificationService.readAllNotification(this.user!.id);
 	}
@@ -365,7 +357,6 @@ export default class Connection {
 	/**
 	 * 投稿購読要求時
 	 */
-	@bindThis
 	private onSubscribeNote(payload: JsonValue | undefined) {
 		if (!isJsonObject(payload)) return;
 		if (!payload.id || typeof payload.id !== 'string') return;
@@ -401,7 +392,6 @@ export default class Connection {
 	/**
 	 * 投稿購読解除要求時
 	 */
-	@bindThis
 	private onUnsubscribeNote(payload: JsonValue | undefined) {
 		if (!isJsonObject(payload)) return;
 		if (!payload.id || typeof payload.id !== 'string') return;
@@ -417,8 +407,7 @@ export default class Connection {
 		}
 	}
 
-	@bindThis
-	private async onNoteStreamMessage(data: GlobalEvents['note']['payload']) {
+	private readonly onNoteStreamMessage = async (data: GlobalEvents['note']['payload']) => {
 		// 自分自身ではないかつ
 		if (data.body.userId !== this.user?.id) {
 			// 公開範囲が指名で自分が含まれてない
@@ -440,12 +429,11 @@ export default class Connection {
 			type: data.type,
 			body: data.body.body,
 		});
-	}
+	};
 
 	/**
 	 * チャンネル接続要求時
 	 */
-	@bindThis
 	private async onChannelConnectRequested(payload: JsonValue | undefined) {
 		if (!isJsonObject(payload)) return;
 		const { channel, id, params, pong } = payload;
@@ -459,7 +447,6 @@ export default class Connection {
 	/**
 	 * チャンネル切断要求時
 	 */
-	@bindThis
 	private onChannelDisconnectRequested(payload: JsonValue | undefined) {
 		if (!isJsonObject(payload)) return;
 		const { id } = payload;
@@ -470,7 +457,6 @@ export default class Connection {
 	/**
 	 * クライアントにメッセージ送信
 	 */
-	@bindThis
 	public sendMessageToWs(type: string, payload: JsonObject) {
 		if (this.disposed) return;
 		if (this.token && accessTokenExpired(this.token)) { this.closeRevokedSession('Access token expired'); return; }
@@ -542,7 +528,6 @@ export default class Connection {
 	/**
 	 * チャンネルに接続
 	 */
-	@bindThis
 	public async connectChannel(id: string, params: JsonObject | undefined, channel: string, pong = false) {
 		if (!await this.checkBrowserSession() || this.output && !this.outputChannels.has(channel)) return false;
 		if (this.channels.has(id)) {
@@ -611,7 +596,6 @@ export default class Connection {
 		return await this.checkBrowserSession() ? note : null;
 	}
 
-	@bindThis
 	public getChannelConstructor(name: string): ChannelConstructor<boolean> {
 		switch (name) {
 			case 'main': return MainChannel;
@@ -643,7 +627,6 @@ export default class Connection {
 	 * チャンネルから切断
 	 * @param id チャンネルコネクションID
 	 */
-	@bindThis
 	public disconnectChannel(id: string) {
 		const channel = this.channels.get(id);
 
@@ -657,7 +640,6 @@ export default class Connection {
 	 * チャンネルへメッセージ送信要求時
 	 * @param data メッセージ
 	 */
-	@bindThis
 	private onChannelMessageRequested(data: JsonValue | undefined) {
 		if (!isJsonObject(data)) return;
 		if (typeof data.id !== 'string') return;
@@ -673,7 +655,6 @@ export default class Connection {
 	/**
 	 * ストリームが切れたとき
 	 */
-	@bindThis
 	public dispose() {
 		this.disposed = true;
 		this.cancelTokenExpiry?.(); this.cancelTokenExpiry = undefined;

@@ -8,7 +8,7 @@ import { mock } from 'vitest-mock-extended';
 import type { NoteEntityService } from '@features/notes/backend/serializers/NoteEntityService.js';
 import type { Packed } from '@features/index/backend/packed.schema.js';
 import type { MiUserListMembership, UserListMembershipsRepository, UserListsRepository } from '@features/persistence/backend/repositories/models.js';
-import type Connection from '@features/api/backend/transport/stream/Connection.js';
+import type { Connection } from '@features/api/backend/transport/stream/Connection.js';
 import type { NoteStreamingHidingService } from '@features/api/backend/transport/stream/NoteStreamingHidingService.js';
 import { UserListChannel } from '@features/timelines/backend/stream/user-list.js';
 

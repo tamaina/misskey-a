@@ -11,7 +11,6 @@ import { DI } from '@/di-symbols.js';
 import type { AntennasRepository, UsersRepository, UserListMembershipsRepository, MiUser } from '@features/persistence/backend/repositories/models.js';
 import { Logger } from '@features/runtime/backend/logging/logger.js';
 import { DriveService } from '@features/drive/backend/services/DriveService.js';
-import { bindThis } from '@features/runtime/backend/decorators.js';
 import { createTemp } from '@features/runtime/backend/io/create-temp.js';
 import { UtilityService } from '@features/federation/backend/services/UtilityService.js';
 import { NotificationService } from '@features/notifications/backend/services/NotificationService.js';
@@ -42,7 +41,6 @@ export class ExportAntennasProcessorService {
 		this.logger = this.queueLoggerService.logger.createSubLogger('export-antennas');
 	}
 
-	@bindThis
 	public async process(job: Bull.Job<DBExportAntennasData>): Promise<void> {
 		const user = await this.usersRepository.findOneBy({ id: job.data.user.id });
 		if (user == null) {

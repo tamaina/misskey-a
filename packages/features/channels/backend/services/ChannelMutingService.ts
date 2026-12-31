@@ -9,8 +9,7 @@ import { Brackets, In } from 'typeorm';
 import { DI } from '@/di-symbols.js';
 import type { ChannelMutingRepository, ChannelsRepository, MiChannel, MiChannelMuting, MiUser } from '@features/persistence/backend/repositories/models.js';
 import { IdService } from '@features/runtime/backend/services/IdService.js';
-import { GlobalEvents, GlobalEventService } from '@features/runtime/backend/services/GlobalEventService.js';
-import { bindThis } from '@features/runtime/backend/decorators.js';
+import { GlobalEvents, GlobalEventPublishService } from '@features/runtime/backend/services/GlobalEventPublishService.js';
 import { RedisKVCache } from '@features/runtime/backend/cache/cache.js';
 import { GlobalEventSubscribeService, type InternalEvent } from '@features/runtime/backend/services/GlobalEventSubscribeService.js';
 
@@ -41,7 +40,7 @@ export class ChannelMutingService {
 			fromRedisConverter: (value) => new Set(JSON.parse(value)),
 		});
 
-		this.unsubscribe = globalEventSubscriber.subscribeInternal(this.onInternalEvent);
+		this.unsubscribe = globalEventSubscriber.subscribeInternal(event => this.onInternalEvent(event));
 	}
 
 	/**
@@ -52,7 +51,6 @@ export class ChannelMutingService {
 	 * @param {(boolean|undefined)} [opts.joinUser=undefined] チャンネルオーナーのユーザ情報をJOINするかどうか(falseまたは省略時はJOINしない).
 	 * @param {(boolean|undefined)} [opts.joinBannerFile=undefined] バナー画像のドライブファイルをJOINするかどうか(falseまたは省略時はJOINしない).
 	 */
-	@bindThis
 	public async list(
 		params: {
 			requestUserId: MiUser['id'],
@@ -127,7 +125,6 @@ export class ChannelMutingService {
 	 * @param params
 	 * @param params.requestUserId
 	 */
-	@bindThis
 	public async isMuted(params: {
 		requestUserId: MiUser['id'],
 		targetChannelId: MiChannel['id'],
@@ -141,7 +138,6 @@ export class ChannelMutingService {
 	 * @param params
 	 * @param {(Date|null|undefined)} [params.expiresAt] ミュートの有効期限. nullまたは省略時は無期限.
 	 */
-	@bindThis
 	public async mute(params: {
 		requestUserId: MiUser['id'],
 		targetChannelId: MiChannel['id'],
@@ -164,7 +160,6 @@ export class ChannelMutingService {
 	 * チャンネルのミュートを解除する.
 	 * @param params
 	 */
-	@bindThis
 	public async unmute(params: {
 		requestUserId: MiUser['id'],
 		targetChannelId: MiChannel['id'],
@@ -183,7 +178,6 @@ export class ChannelMutingService {
 	/**
 	 * 期限切れのチャンネルミュート情報を削除する.
 	 */
-	@bindThis
 	public async eraseExpiredMutings(): Promise<void> {
 		const expiredMutings = await this.findExpiredMutings();
 		await this.channelMutingRepository.delete({ id: In(expiredMutings.map(x => x.id)) });
@@ -194,7 +188,6 @@ export class ChannelMutingService {
 		}
 	}
 
-	@bindThis
 	private async onInternalEvent({ type, body }: InternalEvent): Promise<void> {
 		switch (type) {
 			case 'muteChannel': {
@@ -208,13 +201,11 @@ export class ChannelMutingService {
 		}
 	}
 
-	@bindThis
 	public dispose(): void {
 		this.unsubscribe();
 		this.mutingChannelsCache.dispose();
 	}
 
-	@bindThis
 	public onApplicationShutdown(signal?: string | undefined): void {
 		this.dispose();
 	}

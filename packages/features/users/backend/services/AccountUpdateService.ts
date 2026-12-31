@@ -11,7 +11,6 @@ import { ApRendererService } from '@features/federation/backend/services/ApRende
 import { RelayService } from '@features/federation/backend/services/RelayService.js';
 import { ApDeliverManagerService } from '@features/federation/backend/services/ApDeliverManagerService.js';
 import { UserEntityService } from '../serializers/UserEntityService.js';
-import { bindThis } from '@features/runtime/backend/decorators.js';
 
 @Injectable()
 export class AccountUpdateService {
@@ -32,7 +31,6 @@ export class AccountUpdateService {
 		);
 	}
 
-	@bindThis
 	public async publishToFollowers(userId: MiUser['id'], forceMainKey = false) {
 		const user = await this.usersRepository.findOneBy({ id: userId });
 		if (user == null || user.isDeleted) return;
@@ -49,7 +47,6 @@ export class AccountUpdateService {
 		}
 	}
 
-	@bindThis
 	public async publishToFollowersAndSharedInboxAndRelays(userId: MiUser['id']) {
 		const user = await this.usersRepository.findOneBy({ id: userId });
 		if (user == null || user.isDeleted) return;

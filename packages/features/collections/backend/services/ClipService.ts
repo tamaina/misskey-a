@@ -4,7 +4,6 @@
  */
 
 import { QueryFailedError } from 'typeorm';
-import { bindThis } from '@features/runtime/backend/decorators.js';
 import { isDuplicateKeyValueError } from '@features/persistence/backend/utility/is-duplicate-key-value-error.js';
 import type { ClipsRepository, MiNote, MiClip, ClipNotesRepository, NotesRepository } from '@features/persistence/backend/repositories/models.js';
 import type { RoleService } from '@features/roles/backend/services/RoleService.js';
@@ -37,7 +36,6 @@ export class ClipService {
 	) {
 	}
 
-	@bindThis
 	private publishUpdated(clipId: MiClip['id']): void {
 		const pending = this.pendingUpdated.get(clipId);
 		if (pending == null) {
@@ -55,7 +53,6 @@ export class ClipService {
 		}
 	}
 
-	@bindThis
 	private flushUpdated(clipId: MiClip['id']): void {
 		const pending = this.pendingUpdated.get(clipId);
 		this.pendingUpdated.delete(clipId);
@@ -64,7 +61,6 @@ export class ClipService {
 		}
 	}
 
-	@bindThis
 	public async create(me: Pick<MiLocalUser, 'id'>, name: string, isPublic: boolean, description: string | null): Promise<MiClip> {
 		const currentCount = await this.clipsRepository.countBy({
 			userId: me.id,
@@ -84,7 +80,6 @@ export class ClipService {
 		return clip;
 	}
 
-	@bindThis
 	public async update(me: Pick<MiLocalUser, 'id'>, clipId: MiClip['id'], name: string | undefined, isPublic: boolean | undefined, description: string | null | undefined): Promise<void> {
 		const clip = await this.clipsRepository.findOneBy({
 			id: clipId,
@@ -104,7 +99,6 @@ export class ClipService {
 		this.publishUpdated(clip.id);
 	}
 
-	@bindThis
 	public async delete(me: Pick<MiLocalUser, 'id'>, clipId: MiClip['id']): Promise<void> {
 		const clip = await this.clipsRepository.findOneBy({
 			id: clipId,
@@ -124,7 +118,6 @@ export class ClipService {
 		this.globalEventService.publishClipStream(clip.id, 'deleted');
 	}
 
-	@bindThis
 	public async addNote(me: Pick<MiLocalUser, 'id'>, clipId: MiClip['id'], noteId: MiNote['id']): Promise<void> {
 		const clip = await this.clipsRepository.findOneBy({
 			id: clipId,
@@ -168,7 +161,6 @@ export class ClipService {
 		this.publishUpdated(clip.id);
 	}
 
-	@bindThis
 	public async removeNote(me: Pick<MiLocalUser, 'id'>, clipId: MiClip['id'], noteId: MiNote['id']): Promise<void> {
 		const clip = await this.clipsRepository.findOneBy({
 			id: clipId,

@@ -8,7 +8,6 @@ import type { PackedUserLite } from '@features/users/backend/user.schema.js';
 import type { PackedFlash } from '../flash.schema.js';
 import type { MiUser } from '@features/users/backend/models/User.js';
 import type { MiFlash } from '../models/Flash.js';
-import { bindThis } from '@features/runtime/backend/decorators.js';
 import type { IdService } from '@features/runtime/backend/services/IdService.js';
 import type { UserEntityService } from '@features/users/backend/serializers/UserEntityService.js';
 
@@ -21,7 +20,6 @@ export class FlashEntityService {
 	) {
 	}
 
-	@bindThis
 	public async pack(
 		src: MiFlash['id'] | MiFlash,
 		me?: { id: MiUser['id'] } | null | undefined,
@@ -58,7 +56,6 @@ export class FlashEntityService {
 		};
 	}
 
-	@bindThis
 	public async packMany(
 		flashes: MiFlash[],
 		me?: { id: MiUser['id'] } | null | undefined,

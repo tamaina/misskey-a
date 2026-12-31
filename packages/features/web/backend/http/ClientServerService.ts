@@ -36,7 +36,6 @@ import type {
 import type { Logger } from '@features/runtime/backend/logging/logger.js';
 import { handleRequestRedirectToOmitSearch } from '@features/runtime/backend/http/fastify-hook-handlers.js';
 import { htmlSafeJsonStringify } from '@features/markup/backend/utility/json-stringify-html-safe.js';
-import { bindThis } from '@features/runtime/backend/decorators.js';
 import { FlashEntityService } from '@features/play/backend/serializers/FlashEntityService.js';
 import { ReversiGameEntityService } from '@features/games/reversi/backend/serializers/ReversiGameEntityService.js';
 import { AnnouncementEntityService } from '@features/announcements/backend/serializers/AnnouncementEntityService.js';
@@ -142,7 +141,6 @@ export class ClientServerService {
 		this.tarball = resolve(this.config.rootDir, 'built/tarball');
 	}
 
-	@bindThis
 	private async manifestHandler(reply: FastifyReply) {
 		let manifest = {
 			// 空文字列の場合右辺を使いたいため
@@ -208,7 +206,6 @@ export class ClientServerService {
 		return (manifest);
 	}
 
-	@bindThis
 	public createServer(fastify: FastifyInstance, options: FastifyPluginOptions, done: (err?: Error) => void) {
 		const configUrl = new URL(this.config.url);
 

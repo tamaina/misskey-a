@@ -11,7 +11,6 @@ import { IdService } from '@features/runtime/backend/services/IdService.js';
 import type { MiLocalUser } from '@features/users/backend/models/User.js';
 import { GlobalEventPublishService } from '@features/runtime/backend/services/GlobalEventPublishService.js';
 import { SigninEntityService } from '@features/auth/backend/serializers/SigninEntityService.js';
-import { bindThis } from '@features/runtime/backend/decorators.js';
 import { EmailService } from '@features/email/backend/services/EmailService.js';
 import { NotificationService } from '@features/notifications/backend/services/NotificationService.js';
 import type { AuthSessionRequest, AuthSessionEffects } from '../session.effects.js';
@@ -42,7 +41,6 @@ export class SigninService {
 	) {
 	}
 
-	@bindThis
 	public async signin(request: AuthSessionRequest, reply: AuthSessionEffects, user: Pick<MiLocalUser, 'id' | 'token'>, proof: SigninAssurance): Promise<{ finished: true; id: string; i: string }> {
 		consumeSigninAssurance(proof, user.id);
 		const { token, session } = await this.userProfilesRepository.manager.transaction(async manager => {
@@ -60,7 +58,6 @@ export class SigninService {
 		return this.completeSignin(request, reply, user.id, token, session.id);
 	}
 
-	@bindThis
 	public async signinSignup(request: AuthSessionRequest, reply: AuthSessionEffects, account: Pick<MiLocalUser, 'id' | 'token'>): Promise<{ finished: true; id: string; i: string }> {
 		const { token, session } = await this.browserSessionService.issueForNewAccount(account, { ip: request.ip, userAgent: typeof request.headers['user-agent'] === 'string' ? request.headers['user-agent'] : null });
 		return this.completeSignin(request, reply, account.id, token, session.id);

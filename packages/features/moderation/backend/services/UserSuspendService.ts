@@ -9,7 +9,6 @@ import type { MiRemoteUser, MiUser } from '@features/users/backend/models/User.j
 import { GlobalEventPublishService } from '@features/runtime/backend/services/GlobalEventPublishService.js';
 import { DI } from '@/di-symbols.js';
 import { UserEntityService } from '@features/users/backend/serializers/UserEntityService.js';
-import { bindThis } from '@features/runtime/backend/decorators.js';
 import { ModerationLogService } from './ModerationLogService.js';
 import { AccountUpdateService } from '@features/users/backend/services/AccountUpdateService.js';
 import type { Logger } from '@features/runtime/backend/logging/logger.js';
@@ -38,7 +37,6 @@ export class UserSuspendService {
 		this.logger = this.apLoggerService.logger.createSubLogger('user-suspend');
 	}
 
-	@bindThis
 	public async suspend(user: MiUser, moderator: MiUser): Promise<void> {
 		await this.updateSuspendedState(user.id, true);
 
@@ -55,7 +53,6 @@ export class UserSuspendService {
 		})();
 	}
 
-	@bindThis
 	public async suspendFromRemote(user: { id: MiRemoteUser['id']; host: MiRemoteUser['host'] }): Promise<void> {
 		if (!await this.updateSuspendedState(user.id, true, 'isRemoteSuspended')) return;
 
@@ -66,7 +63,6 @@ export class UserSuspendService {
 		})();
 	}
 
-	@bindThis
 	public async unsuspend(user: MiUser, moderator: MiUser): Promise<void> {
 		await this.updateSuspendedState(user.id, false);
 
@@ -83,7 +79,6 @@ export class UserSuspendService {
 		})();
 	}
 
-	@bindThis
 	public async unsuspendFromRemote(user: { id: MiRemoteUser['id']; host: MiRemoteUser['host'] }): Promise<void> {
 		if (!await this.updateSuspendedState(user.id, false, 'isRemoteSuspended')) return;
 
@@ -94,7 +89,6 @@ export class UserSuspendService {
 		})();
 	}
 
-	@bindThis
 	private async postSuspend(user: { id: MiUser['id']; host: MiUser['host'] }, isFromRemote: boolean): Promise<void> {
 		this.globalEventService.publishInternalEvent(
 			'userChangeSuspendedState',
@@ -115,7 +109,6 @@ export class UserSuspendService {
 		}
 	}
 
-	@bindThis
 	private async postUnsuspend(user: { id: MiUser['id']; host: MiUser['host'] }, isFromRemote: boolean): Promise<void> {
 		this.globalEventService.publishInternalEvent(
 			'userChangeSuspendedState',
@@ -127,7 +120,6 @@ export class UserSuspendService {
 		}
 	}
 
-	@bindThis
 	private async updateSuspendedState(userId: MiUser['id'], value: boolean, field: 'isSuspended' | 'isRemoteSuspended' = 'isSuspended'): Promise<boolean> {
 		return await this.usersRepository.manager.transaction(async manager => {
 			const users = manager.getRepository(this.usersRepository.target);

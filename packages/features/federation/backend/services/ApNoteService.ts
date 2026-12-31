@@ -22,7 +22,6 @@ import { IdService } from '@features/runtime/backend/services/IdService.js';
 import { PollService } from '@features/notes/backend/services/PollService.js';
 import { StatusError } from '@features/runtime/backend/http/status-error.js';
 import { UtilityService } from './UtilityService.js';
-import { bindThis } from '@features/runtime/backend/decorators.js';
 import { checkHttps } from '../utility/check-https.js';
 import { IdentifiableError } from '@features/runtime/backend/errors/identifiable-error.js';
 import { getOneApId, getApId, getOneApHrefNullable, validPost, isEmoji, getApType } from '../protocol/type.js';
@@ -81,7 +80,6 @@ export class ApNoteService {
 		this.logger = this.apLoggerService.logger;
 	}
 
-	@bindThis
 	public validateNote(object: IObject, uri: string, actor?: MiRemoteUser): Error | null {
 		const expectHost = this.utilityService.extractDbHost(uri);
 		const apType = getApType(object);
@@ -119,7 +117,6 @@ export class ApNoteService {
 	 *
 	 * Misskeyに対象のNoteが登録されていればそれを返します。
 	 */
-	@bindThis
 	public async fetchNote(object: string | IObject): Promise<MiNote | null> {
 		return await this.apDbResolverService.getNoteFromApId(object);
 	}
@@ -127,7 +124,6 @@ export class ApNoteService {
 	/**
 	 * Noteを作成します。
 	 */
-	@bindThis
 	public async createNote(value: string | IObject, actor?: MiRemoteUser, resolver?: Resolver, silent = false): Promise<MiNote | null> {
 		// eslint-disable-next-line no-param-reassign
 		if (resolver == null) resolver = await this.apResolverService.createResolver();
@@ -363,7 +359,6 @@ export class ApNoteService {
 	 * Misskeyに対象のNoteが登録されていればそれを返し、そうでなければ
 	 * リモートサーバーからフェッチしてMisskeyに登録しそれを返します。
 	 */
-	@bindThis
 	public async resolveNote(value: string | IObject, options: { sentFrom?: URL, resolver?: Resolver } = {}): Promise<MiNote | null> {
 		const uri = getApId(value);
 
@@ -393,7 +388,6 @@ export class ApNoteService {
 		}
 	}
 
-	@bindThis
 	public async extractEmojis(tags: IObject | IObject[], host: string): Promise<MiEmoji[]> {
 		// eslint-disable-next-line no-param-reassign
 		host = this.utilityService.toPuny(host);

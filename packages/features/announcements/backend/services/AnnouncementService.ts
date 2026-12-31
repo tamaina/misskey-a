@@ -7,7 +7,6 @@ import type { QueueService } from '@features/runtime/backend/services/QueueServi
 import { Brackets, EntityNotFoundError, IsNull, Not } from 'typeorm';
 import type { MiUser } from '@features/users/backend/models/User.js';
 import type { AnnouncementReadsRepository, AnnouncementsRepository, MiAnnouncement, MiAnnouncementRead, UsersRepository } from '@features/persistence/backend/repositories/models.js';
-import { bindThis } from '@features/runtime/backend/decorators.js';
 import { Packed } from '@features/index/backend/packed.schema.js';
 import type { IdService } from '@features/runtime/backend/services/IdService.js';
 import type { AnnouncementEntityService } from '../serializers/AnnouncementEntityService.js';
@@ -30,20 +29,17 @@ export class AnnouncementService {
 	) {
 	}
 
-	@bindThis
 	public async restoreScheduledArchives(): Promise<void> {
 		const announcements = await this.announcementsRepository.findBy({ isActive: true, autoArchiveAt: Not(IsNull()) });
 		await Promise.all(announcements.map(announcement => this.queueService.scheduleAnnouncementArchive(announcement.id, announcement.autoArchiveAt!)));
 	}
 
-	@bindThis
 	public async getReads(userId: MiUser['id']): Promise<MiAnnouncementRead[]> {
 		return this.announcementReadsRepository.findBy({
 			userId: userId,
 		});
 	}
 
-	@bindThis
 	public async getUnreadAnnouncements(user: MiUser): Promise<MiAnnouncement[]> {
 		const now = new Date();
 		const readsQuery = this.announcementReadsRepository.createQueryBuilder('read')
@@ -72,7 +68,6 @@ export class AnnouncementService {
 		return q.getMany();
 	}
 
-	@bindThis
 	public async create(values: Partial<MiAnnouncement>, moderator?: MiUser): Promise<{ raw: MiAnnouncement; packed: Packed<'Announcement'> }> {
 		const announcement = await this.announcementsRepository.insertOne({
 			id: this.idService.gen(),
@@ -137,7 +132,6 @@ export class AnnouncementService {
 		};
 	}
 
-	@bindThis
 	public async update(announcement: MiAnnouncement, values: Partial<MiAnnouncement>, moderator?: MiUser): Promise<void> {
 		// レプリカから古い値を読まないよう、更新後の値はRETURNINGで取得する
 		const after: MiAnnouncement | undefined = await this.announcementsRepository.createQueryBuilder().update()
@@ -195,7 +189,6 @@ export class AnnouncementService {
 		}
 	}
 
-	@bindThis
 	public async archiveAnnouncement(announcementId: MiAnnouncement['id'], autoArchiveAt: Date): Promise<boolean> {
 		const now = new Date();
 
@@ -215,7 +208,6 @@ export class AnnouncementService {
 		return (result.affected ?? 0) > 0;
 	}
 
-	@bindThis
 	public async delete(announcement: MiAnnouncement, moderator?: MiUser): Promise<void> {
 		await this.announcementsRepository.delete(announcement.id);
 
@@ -242,7 +234,6 @@ export class AnnouncementService {
 		}
 	}
 
-	@bindThis
 	public async getAnnouncement(announcementId: MiAnnouncement['id'], me: MiUser | null): Promise<Packed<'Announcement'>> {
 		const announcement = await this.announcementsRepository.findOneByOrFail({ id: announcementId });
 
@@ -261,7 +252,6 @@ export class AnnouncementService {
 		}
 	}
 
-	@bindThis
 	public async read(user: MiUser, announcementId: MiAnnouncement['id']): Promise<void> {
 		try {
 			await this.announcementReadsRepository.insert({

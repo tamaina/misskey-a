@@ -14,7 +14,6 @@ import { DownloadService } from '@features/runtime/backend/services/DownloadServ
 import { UserListService } from '../services/UserListService.js';
 import { IdService } from '@features/runtime/backend/services/IdService.js';
 import { UtilityService } from '@features/federation/backend/services/UtilityService.js';
-import { bindThis } from '@features/runtime/backend/decorators.js';
 import { QueueLoggerService } from '@features/runtime/backend/queue/QueueLoggerService.js';
 import type * as Bull from 'bullmq';
 import type { DbUserImportJobData } from '@features/runtime/backend/queue/types.js';
@@ -46,7 +45,6 @@ export class ImportUserListsProcessorService {
 		this.logger = this.queueLoggerService.logger.createSubLogger('import-user-lists');
 	}
 
-	@bindThis
 	public async process(job: Bull.Job<DbUserImportJobData>): Promise<void> {
 		this.logger.info(`Importing user lists of ${job.data.user.id} ...`);
 

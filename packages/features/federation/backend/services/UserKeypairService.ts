@@ -13,9 +13,8 @@ import type { UserKeypairsRepository } from '@features/persistence/backend/repos
 import { RedisKVCache, MemoryKVCache } from '@features/runtime/backend/cache/cache.js';
 import type { MiUserKeypair } from '../models/UserKeypair.js';
 import { DI } from '@/di-symbols.js';
-import { bindThis } from '@features/runtime/backend/decorators.js';
-import { GlobalEventService } from '@features/runtime/backend/services/GlobalEventService.js';
-import { GlobalEventSubscriber, type InternalEvent } from '@features/runtime/backend/services/GlobalEventSubscriber.js';
+import { GlobalEventPublishService } from '@features/runtime/backend/services/GlobalEventPublishService.js';
+import { GlobalEventSubscribeService, type InternalEvent } from '@features/runtime/backend/services/GlobalEventSubscribeService.js';
 import { UserEntityService } from '@features/users/backend/serializers/UserEntityService.js';
 import * as slacc from 'slacc';
 import { createSlaccSigningKey } from '@misskey-dev/node-http-message-signatures/node/slacc';
@@ -48,10 +47,9 @@ export class UserKeypairService implements OnApplicationShutdown {
 		});
 		this.privateKeyObjectCache = new MemoryKVCache<CachedSigningKey>(1000 * 60 * 60 * 1, 10000);
 
-		this.unsubscribe = globalEventSubscriber.subscribeInternal(this.onInternalEvent);
+		this.unsubscribe = globalEventSubscriber.subscribeInternal(event => this.onInternalEvent(event));
 	}
 
-	@bindThis
 	public async getUserKeypair(userId: MiUser['id']): Promise<MiUserKeypair> {
 		return await this.keypairEntityCache.fetch(userId);
 	}
@@ -64,7 +62,6 @@ export class UserKeypairService implements OnApplicationShutdown {
 	 *		Otherwise, main keypair will be returned.
 	 * @returns
 	 */
-	@bindThis
 	public async getLocalUserPrivateKeyPem(
 		userIdOrHint: MiUser['id'] | MiUserKeypair,
 		preferType?: string,
@@ -94,7 +91,6 @@ export class UserKeypairService implements OnApplicationShutdown {
 	 *		Otherwise, main keypair will be returned. (ignored if userIdOrHint is PrivateKeyWithPem)
 	 * @returns
 	 */
-	@bindThis
 	public async getLocalUserPrivateKey(
 		userIdOrHint: MiUser['id'] | MiUserKeypair | PrivateKeyWithPem,
 		preferType?: string,
@@ -121,7 +117,6 @@ export class UserKeypairService implements OnApplicationShutdown {
 		return key;
 	}
 
-	@bindThis
 	public async refresh(userId: MiUser['id']): Promise<void> {
 		const uri = this.userEntityService.genLocalUserUri(userId);
 		this.privateKeyObjectCache.delete(`${uri}#main-key`);
@@ -135,7 +130,6 @@ export class UserKeypairService implements OnApplicationShutdown {
 	 * @param userId user id
 	 * @returns MiUserKeypair if keypair is created, void if keypair is already exists
 	 */
-	@bindThis
 	public async refreshAndPrepareEd25519KeyPair(userId: MiUser['id']): Promise<MiUserKeypair | void> {
 		let keypair = await this.keypairEntityCache.fetch(userId);
 		if (keypair.ed25519PublicKey != null) {
@@ -170,7 +164,6 @@ export class UserKeypairService implements OnApplicationShutdown {
 		return result;
 	}
 
-	@bindThis
 	private async onInternalEvent({ type, body }: InternalEvent): Promise<void> {
 		switch (type) {
 			case 'userKeypairUpdated': {
@@ -179,19 +172,16 @@ export class UserKeypairService implements OnApplicationShutdown {
 			}
 		}
 	}
-	@bindThis
 	public dispose(): void {
 		this.unsubscribe();
 		this.keypairEntityCache.dispose();
 		this.privateKeyObjectCache.dispose();
 	}
 
-	@bindThis
 	public onApplicationShutdown(signal?: string | undefined): void {
 		this.dispose();
 	}
 
-	@bindThis
 	public async fetcher(userId: MiUser['id']): Promise<MiUserKeypair> {
 		const keyPair = await this.userKeypairsRepository.findOneByOrFail({ userId });
 

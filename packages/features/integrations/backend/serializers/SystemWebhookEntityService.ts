@@ -5,7 +5,6 @@
 
 import { In } from 'typeorm';
 import type { MiSystemWebhook, SystemWebhooksRepository } from '@features/persistence/backend/repositories/models.js';
-import { bindThis } from '@features/runtime/backend/decorators.js';
 import { Packed } from '@features/index/backend/packed.schema.js';
 
 export class SystemWebhookEntityService {
@@ -14,7 +13,6 @@ export class SystemWebhookEntityService {
 	) {
 	}
 
-	@bindThis
 	public async pack(
 		src: MiSystemWebhook['id'] | MiSystemWebhook,
 		opts?: {
@@ -38,7 +36,6 @@ export class SystemWebhookEntityService {
 		};
 	}
 
-	@bindThis
 	public async packMany(src: MiSystemWebhook['id'][] | MiSystemWebhook[]): Promise<Packed<'SystemWebhook'>[]> {
 		if (src.length === 0) {
 			return [];

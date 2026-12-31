@@ -4,7 +4,6 @@
  */
 
 import type { ModerationLogsRepository } from '@features/persistence/backend/repositories/models.js';
-import { bindThis } from '@features/runtime/backend/decorators.js';
 import type { ModerationLogPayloads } from '@features/runtime/backend/types.js';
 import { moderationLogTypes } from '@features/runtime/backend/types.js';
 import type { IdService } from '@features/runtime/backend/services/IdService.js';
@@ -18,7 +17,6 @@ export class ModerationLogService {
 	) {
 	}
 
-	@bindThis
 	public async log<T extends typeof moderationLogTypes[number]>(moderator: { id: MiUser['id'] }, type: T, info?: ModerationLogPayloads[T]) {
 		await this.moderationLogsRepository.insert({
 			id: this.idService.gen(),

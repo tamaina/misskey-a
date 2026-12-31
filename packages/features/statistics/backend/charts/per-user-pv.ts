@@ -8,7 +8,6 @@ import { DataSource } from 'typeorm';
 import * as Redis from 'ioredis';
 import type { MiUser } from '@features/users/backend/models/User.js';
 import { DI } from '@/di-symbols.js';
-import { bindThis } from '@features/runtime/backend/decorators.js';
 import { acquireChartInsertLock } from '@features/runtime/backend/cache/distributed-lock.js';
 import Chart from './core.js';
 import { ChartLoggerService } from '@features/statistics/backend/services/ChartLoggerService.js';
@@ -40,7 +39,6 @@ export default class PerUserPvChart extends Chart<typeof schema> { // eslint-dis
 		return {};
 	}
 
-	@bindThis
 	public async commitByUser(user: { id: MiUser['id'] }, key: string): Promise<void> {
 		await this.commit({
 			'upv.user': [key],
@@ -48,7 +46,6 @@ export default class PerUserPvChart extends Chart<typeof schema> { // eslint-dis
 		}, user.id);
 	}
 
-	@bindThis
 	public async commitByVisitor(user: { id: MiUser['id'] }, key: string): Promise<void> {
 		await this.commit({
 			'upv.visitor': [key],

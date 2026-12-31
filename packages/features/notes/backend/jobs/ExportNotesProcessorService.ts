@@ -14,7 +14,6 @@ import { DriveService } from '@features/drive/backend/services/DriveService.js';
 import { createTemp } from '@features/runtime/backend/io/create-temp.js';
 import type { MiPoll } from '../models/Poll.js';
 import type { MiNote } from '../models/Note.js';
-import { bindThis } from '@features/runtime/backend/decorators.js';
 import { DriveFileEntityService } from '@features/drive/backend/serializers/DriveFileEntityService.js';
 import { Packed } from '@features/index/backend/packed.schema.js';
 import { IdService } from '@features/runtime/backend/services/IdService.js';
@@ -120,7 +119,6 @@ export class ExportNotesProcessorService {
 		this.logger = this.queueLoggerService.logger.createSubLogger('export-notes');
 	}
 
-	@bindThis
 	public async process(job: Bull.Job<DbJobDataWithUser>): Promise<void> {
 		this.logger.info(`Exporting notes of ${job.data.user.id} ...`);
 

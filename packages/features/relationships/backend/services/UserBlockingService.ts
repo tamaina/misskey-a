@@ -18,7 +18,6 @@ import { UserEntityService } from '@features/users/backend/serializers/UserEntit
 import { ApRendererService } from '@features/federation/backend/services/ApRendererService.js';
 import { LoggerService } from '@features/runtime/backend/services/LoggerService.js';
 import { UserWebhookService } from '@features/integrations/backend/services/UserWebhookService.js';
-import { bindThis } from '@features/runtime/backend/decorators.js';
 import { CacheService } from '@features/users/backend/services/CacheService.js';
 import { UserListService } from './UserListService.js';
 import { UserFollowingService } from './UserFollowingService.js';
@@ -60,7 +59,6 @@ export class UserBlockingService implements OnModuleInit {
 		this.userFollowingService = this.moduleRef.get('UserFollowingService');
 	}
 
-	@bindThis
 	public async block(blocker: MiUser, blockee: MiUser, silent = false) {
 		await Promise.all([
 			this.cancelRequest(blocker, blockee, silent),
@@ -97,7 +95,6 @@ export class UserBlockingService implements OnModuleInit {
 		}
 	}
 
-	@bindThis
 	private async cancelRequest(follower: MiUser, followee: MiUser, silent = false) {
 		const request = await this.followRequestsRepository.findOneBy({
 			followeeId: followee.id,
@@ -139,7 +136,6 @@ export class UserBlockingService implements OnModuleInit {
 		}
 	}
 
-	@bindThis
 	private async removeRoomInvitations(roomOwner: MiUser, user: MiUser) {
 		const rooms = await this.chatRoomsRepository.find({
 			select: { id: true },
@@ -156,7 +152,6 @@ export class UserBlockingService implements OnModuleInit {
 		});
 	}
 
-	@bindThis
 	public async unblock(blocker: MiUser, blockee: MiUser) {
 		const blocking = await this.blockingsRepository.findOneBy({
 			blockerId: blocker.id,
@@ -190,7 +185,6 @@ export class UserBlockingService implements OnModuleInit {
 		}
 	}
 
-	@bindThis
 	public async checkBlocked(blockerId: MiUser['id'], blockeeId: MiUser['id']): Promise<boolean> {
 		return (await this.cacheService.userBlockingCache.fetch(blockerId)).has(blockeeId);
 	}

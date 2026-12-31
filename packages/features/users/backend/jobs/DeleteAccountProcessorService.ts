@@ -15,7 +15,6 @@ import { DriveService } from '@features/drive/backend/services/DriveService.js';
 import type { MiDriveFile } from '@features/drive/backend/models/DriveFile.js';
 import type { MiNote } from '@features/notes/backend/models/Note.js';
 import { EmailService } from '@features/email/backend/services/EmailService.js';
-import { bindThis } from '@features/runtime/backend/decorators.js';
 import { SearchService } from '@features/note-search/backend/services/SearchService.js';
 import { PageService } from '@features/pages/backend/services/PageService.js';
 import { QueueLoggerService } from '@features/runtime/backend/queue/QueueLoggerService.js';
@@ -52,7 +51,6 @@ export class DeleteAccountProcessorService {
 		this.logger = this.queueLoggerService.logger.createSubLogger('delete-account');
 	}
 
-	@bindThis
 	public async process(job: Bull.Job<DbUserDeleteJobData>): Promise<string | void> {
 		this.logger.info(`Deleting account of ${job.data.user.id} ...`);
 

@@ -7,7 +7,6 @@ import { Inject, Injectable } from '@nestjs/common';
 import { IsNull, MoreThan } from 'typeorm';
 import { DI } from '@/di-symbols.js';
 import type { Logger } from '@features/runtime/backend/logging/logger.js';
-import { bindThis } from '@features/runtime/backend/decorators.js';
 import type { RetentionAggregationsRepository, UsersRepository } from '@features/persistence/backend/repositories/models.js';
 import { deepClone } from '@features/runtime/backend/data/clone.js';
 import { IdService } from '@features/runtime/backend/services/IdService.js';
@@ -32,7 +31,6 @@ export class AggregateRetentionProcessorService {
 		this.logger = this.queueLoggerService.logger.createSubLogger('aggregate-retention');
 	}
 
-	@bindThis
 	public async process(): Promise<void> {
 		this.logger.info('Aggregating retention...');
 
