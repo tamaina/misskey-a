@@ -22,15 +22,15 @@ import { DI } from '@/di-symbols.js';
 import { bindThis } from '@features/runtime/backend/decorators.js';
 import { CacheService } from '@features/users/backend/services/CacheService.js';
 import { UserEntityService } from '@features/users/backend/serializers/UserEntityService.js';
-import type { GlobalEvents } from '@features/runtime/backend/services/GlobalEventService.js';
-import { GlobalEventService } from '@features/runtime/backend/services/GlobalEventService.js';
+import type { GlobalEvents } from '@features/runtime/backend/services/GlobalEventPublishService.js';
+import { GlobalEventPublishService } from '@features/runtime/backend/services/GlobalEventPublishService.js';
 import { IdService } from '@features/runtime/backend/services/IdService.js';
 import { ModerationLogService } from '@features/moderation/backend/services/ModerationLogService.js';
 import type { Packed } from '@features/index/backend/packed.schema.js';
 import { FanoutTimelineService } from '@features/timelines/backend/services/FanoutTimelineService.js';
 import { NotificationService } from '@features/notifications/backend/services/NotificationService.js';
 import type { RoleCondFormulaValue } from '@features/roles/backend/models/Role.js';
-import { GlobalEventSubscriber, type InternalEvent } from '@features/runtime/backend/services/GlobalEventSubscriber.js';
+import { GlobalEventSubscribeService, type InternalEvent } from '@features/runtime/backend/services/GlobalEventSubscribeService.js';
 import type { DeepReadonly } from '@features/runtime/backend/types.js';
 import type { OnApplicationShutdown, OnModuleInit } from '@nestjs/common';
 
@@ -172,11 +172,11 @@ export class RoleService implements OnApplicationShutdown, OnModuleInit {
 
 		private cacheService: CacheService,
 		private userEntityService: UserEntityService,
-		private globalEventService: GlobalEventService,
+		private globalEventService: GlobalEventPublishService,
 		private idService: IdService,
 		private moderationLogService: ModerationLogService,
 		private fanoutTimelineService: FanoutTimelineService,
-		globalEventSubscriber: GlobalEventSubscriber,
+		globalEventSubscriber: GlobalEventSubscribeService,
 	) {
 		this.rolesCache = new MemorySingleCache<DeepReadonly<MiRole>[]>(1000 * 60 * 60); // 1h
 		this.roleAssignmentByUserIdCache = new MemoryKVCache<MiRoleAssignment[]>(1000 * 60 * 5); // 5m

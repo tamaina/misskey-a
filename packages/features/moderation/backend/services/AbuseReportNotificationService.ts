@@ -41,9 +41,9 @@ export class AbuseReportNotificationService implements OnApplicationShutdown {
 		private systemWebhookService: SystemWebhookService,
 		private emailService: EmailService,
 		private moderationLogService: ModerationLogService,
-		private globalEventService: GlobalEventService,
+		private globalEventService: GlobalEventPublishService,
 		private userEntityService: UserEntityService,
-		globalEventSubscriber: GlobalEventSubscriber,
+		globalEventSubscriber: GlobalEventSubscribeService,
 	) {
 		this.unsubscribe = globalEventSubscriber.subscribeInternal(this.onInternalEvent);
 	}
@@ -53,7 +53,7 @@ export class AbuseReportNotificationService implements OnApplicationShutdown {
 	 * 通知先ユーザは{@link getModeratorIds}の取得結果に依る.
 	 *
 	 * @see RoleService.getModeratorIds
-	 * @see GlobalEventService.publishAdminStream
+	 * @see GlobalEventPublishService.publishAdminStream
 	 */
 	@bindThis
 	public async notifyAdminStream(abuseReports: MiAbuseUserReport[]) {

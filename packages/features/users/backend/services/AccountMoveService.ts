@@ -14,7 +14,7 @@ import type { RelationshipJobData, ThinUser } from '@features/runtime/backend/qu
 import type { NativeMeDetailed } from '../serializers/native-user.js';
 
 import { IdService } from '@features/runtime/backend/services/IdService.js';
-import { GlobalEventService } from '@features/runtime/backend/services/GlobalEventService.js';
+import { GlobalEventPublishService } from '@features/runtime/backend/services/GlobalEventPublishService.js';
 import { QueueService } from '@features/runtime/backend/services/QueueService.js';
 import { RelayService } from '@features/federation/backend/services/RelayService.js';
 import { ApPersonService } from '@features/federation/backend/services/ApPersonService.js';
@@ -55,7 +55,7 @@ export class AccountMoveService {
 		private apPersonService: ApPersonService,
 		private apRendererService: ApRendererService,
 		private apDeliverManagerService: ApDeliverManagerService,
-		private globalEventService: GlobalEventService,
+		private globalEventService: GlobalEventPublishService,
 		private perUserFollowingChart: PerUserFollowingChart,
 		private federatedInstanceService: FederatedInstanceService,
 		private instanceChart: InstanceChart,

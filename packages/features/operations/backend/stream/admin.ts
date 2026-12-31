@@ -6,7 +6,7 @@
 import { Inject, Injectable, Scope } from '@nestjs/common';
 import { bindThis } from '@features/runtime/backend/decorators.js';
 import type { JsonObject } from '@features/runtime/backend/formatting/json-value.js';
-import type { EventTypesToEventPayload, AdminEventTypes } from '@features/runtime/backend/services/GlobalEventService.js';
+import type { EventTypesToEventPayload, AdminEventTypes } from '@features/runtime/backend/services/GlobalEventPublishService.js';
 import Channel, { type ChannelRequest } from '@features/api/backend/transport/stream/channel.js';
 import { REQUEST } from '@nestjs/core';
 

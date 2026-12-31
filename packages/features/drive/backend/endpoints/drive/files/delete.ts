@@ -7,7 +7,7 @@ import type { MiLocalUser } from '@features/users/backend/models/User.js';
 import { driveFilesDeleteErrors } from './delete.contract.js';
 import type { DriveFilesRepository } from '@features/persistence/backend/repositories/models.js';
 import { DriveService } from '../../../services/DriveService.js';
-import { GlobalEventService } from '@features/runtime/backend/services/GlobalEventService.js';
+import { GlobalEventPublishService } from '@features/runtime/backend/services/GlobalEventPublishService.js';
 import { RoleService } from '@features/roles/backend/services/RoleService.js';
 import { apiError } from '@features/api/backend/transport/orpc-error.js';
 import { driveManagementContract } from '../../../api.definition.js';

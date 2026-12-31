@@ -30,7 +30,7 @@ export class ServerStatsService implements OnApplicationShutdown {
 		@Inject(DI.meta)
 		private meta: MiMeta,
 
-		private globalEventService: GlobalEventService,
+		private globalEventService: GlobalEventPublishService,
 	) {
 	}
 

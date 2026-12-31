@@ -7,8 +7,8 @@ import { Inject, Injectable } from '@nestjs/common';
 import * as Redis from 'ioredis';
 import { In } from 'typeorm';
 import { FanoutTimelineService } from './FanoutTimelineService.js';
-import type { GlobalEvents } from '@features/runtime/backend/services/GlobalEventService.js';
-import { GlobalEventService } from '@features/runtime/backend/services/GlobalEventService.js';
+import type { GlobalEvents } from '@features/runtime/backend/services/GlobalEventPublishService.js';
+import { GlobalEventPublishService } from '@features/runtime/backend/services/GlobalEventPublishService.js';
 import { UtilityService } from '@features/federation/backend/services/UtilityService.js';
 import { bindThis } from '@features/runtime/backend/decorators.js';
 import { DI } from '@/di-symbols.js';
@@ -21,7 +21,7 @@ import type { MiNote } from '@features/notes/backend/models/Note.js';
 import type { MiUser } from '@features/users/backend/models/User.js';
 import { CacheService } from '@features/users/backend/services/CacheService.js';
 import type { OnApplicationShutdown } from '@nestjs/common';
-import { GlobalEventSubscriber, type InternalEvent } from '@features/runtime/backend/services/GlobalEventSubscriber.js';
+import { GlobalEventSubscribeService, type InternalEvent } from '@features/runtime/backend/services/GlobalEventSubscribeService.js';
 import type { DeepReadonly } from '@features/runtime/backend/types.js';
 
 type NoteUser = Pick<MiUser, 'id' | 'username' | 'host' | 'isBot'>;
@@ -71,9 +71,9 @@ export class AntennaService implements OnApplicationShutdown {
 
 		private cacheService: CacheService,
 		private utilityService: UtilityService,
-		private globalEventService: GlobalEventService,
+		private globalEventService: GlobalEventPublishService,
 		private fanoutTimelineService: FanoutTimelineService,
-		globalEventSubscriber: GlobalEventSubscriber,
+		globalEventSubscriber: GlobalEventSubscribeService,
 	) {
 		this.antennasFetched = false;
 		this.antennas = [];

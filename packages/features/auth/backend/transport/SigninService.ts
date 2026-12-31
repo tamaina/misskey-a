@@ -9,7 +9,7 @@ import { DI } from '@/di-symbols.js';
 import type { UserProfilesRepository } from '@features/persistence/backend/repositories/models.js';
 import { IdService } from '@features/runtime/backend/services/IdService.js';
 import type { MiLocalUser } from '@features/users/backend/models/User.js';
-import { GlobalEventService } from '@features/runtime/backend/services/GlobalEventService.js';
+import { GlobalEventPublishService } from '@features/runtime/backend/services/GlobalEventPublishService.js';
 import { SigninEntityService } from '@features/auth/backend/serializers/SigninEntityService.js';
 import { bindThis } from '@features/runtime/backend/decorators.js';
 import { EmailService } from '@features/email/backend/services/EmailService.js';
@@ -37,7 +37,7 @@ export class SigninService {
 		private emailService: EmailService,
 		private notificationService: NotificationService,
 		private idService: IdService,
-		private globalEventService: GlobalEventService,
+		private globalEventService: GlobalEventPublishService,
 		private browserSessionService: BrowserSessionService,
 	) {
 	}

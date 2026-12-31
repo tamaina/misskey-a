@@ -25,7 +25,7 @@ import { DownloadService } from '@features/runtime/backend/services/DownloadServ
 import { DriveService } from '@features/drive/backend/services/DriveService.js';
 import { FederatedInstanceService } from '@features/federation/backend/services/FederatedInstanceService.js';
 import { FetchInstanceMetadataService } from '@features/federation/backend/services/FetchInstanceMetadataService.js';
-import { GlobalEventService } from '@features/runtime/backend/services/GlobalEventService.js';
+import { GlobalEventPublishService } from '@features/runtime/backend/services/GlobalEventPublishService.js';
 import { HttpRequestService } from '@features/runtime/backend/services/HttpRequestService.js';
 import { IdService } from '@features/runtime/backend/services/IdService.js';
 import { SystemAccountService } from '@features/users/backend/services/SystemAccountService.js';
@@ -136,7 +136,7 @@ const canonicalServices = {
 	EmailService,
 	FederatedInstanceService,
 	FetchInstanceMetadataService,
-	GlobalEventService,
+	GlobalEventPublishService,
 	HttpRequestService,
 	IdService,
 	InternalStorageService,

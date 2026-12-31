@@ -12,7 +12,7 @@ import type { MiNote } from '../models/Note.js';
 import { IdService } from '@features/runtime/backend/services/IdService.js';
 import type { MiNoteReaction } from '../models/NoteReaction.js';
 import { isDuplicateKeyValueError } from '@features/persistence/backend/utility/is-duplicate-key-value-error.js';
-import { GlobalEventService } from '@features/runtime/backend/services/GlobalEventService.js';
+import { GlobalEventPublishService } from '@features/runtime/backend/services/GlobalEventPublishService.js';
 import { NotificationService } from '@features/notifications/backend/services/NotificationService.js';
 import { PerUserReactionsChart } from '@features/statistics/backend/charts/per-user-reactions.js';
 import { emojiRegex } from '@features/emojis/backend/utility/emoji-regex.js';
@@ -94,7 +94,7 @@ export class ReactionService {
 		private reactionsBufferingService: ReactionsBufferingService,
 		private idService: IdService,
 		private featuredService: FeaturedService,
-		private globalEventService: GlobalEventService,
+		private globalEventService: GlobalEventPublishService,
 		private apRendererService: ApRendererService,
 		private apDeliverManagerService: ApDeliverManagerService,
 		private notificationService: NotificationService,

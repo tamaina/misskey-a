@@ -16,7 +16,7 @@ import type { Packed } from '@features/index/backend/packed.schema.js';
 import type { JsonObject, JsonValue } from '@features/runtime/backend/formatting/json-value.js';
 import { ChannelMutingService } from '@features/channels/backend/services/ChannelMutingService.js';
 import { ChannelFollowingService } from '@features/channels/backend/services/ChannelFollowingService.js';
-import type { GlobalEvents, StreamEventEmitter } from '@features/runtime/backend/services/GlobalEventService.js';
+import type { GlobalEvents, StreamEventEmitter } from '@features/runtime/backend/services/GlobalEventPublishService.js';
 import { MiFollowing, MiUserProfile } from '@features/persistence/backend/repositories/models.js';
 import type { MiMeta } from '@features/persistence/backend/repositories/models.js';
 import { CacheService } from '@features/users/backend/services/CacheService.js';

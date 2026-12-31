@@ -24,7 +24,7 @@ import { DI } from '@/di-symbols.js';
 import { genAidx } from '@features/runtime/backend/id/aidx.js';
 import { CacheService } from '@features/users/backend/services/CacheService.js';
 import { IdService } from '@features/runtime/backend/services/IdService.js';
-import { GlobalEventService } from '@features/runtime/backend/services/GlobalEventService.js';
+import { GlobalEventPublishService } from '@features/runtime/backend/services/GlobalEventPublishService.js';
 import { ModerationLogService } from '@features/moderation/backend/services/ModerationLogService.js';
 import { secureRndstr } from '@features/auth/backend/utility/secure-rndstr.js';
 import type { TestingModule } from '@nestjs/testing';
@@ -36,7 +36,7 @@ describe('AnnouncementService', () => {
 	let usersRepository: UsersRepository;
 	let announcementsRepository: AnnouncementsRepository;
 	let announcementReadsRepository: AnnouncementReadsRepository;
-	let globalEventService: Mocked<GlobalEventService>;
+	let globalEventService: Mocked<GlobalEventPublishService>;
 	let moderationLogService: Mocked<ModerationLogService>;
 
 	function createUser(data: Partial<MiUser> = {}) {
@@ -73,7 +73,7 @@ describe('AnnouncementService', () => {
 			],
 		})
 			.useMocker((token) => {
-				if (token === GlobalEventService) {
+				if (token === GlobalEventPublishService) {
 					return {
 						publishMainStream: vi.fn(),
 						publishBroadcastStream: vi.fn(),
@@ -95,7 +95,7 @@ describe('AnnouncementService', () => {
 		usersRepository = app.get<UsersRepository>(DI.usersRepository);
 		announcementsRepository = app.get<AnnouncementsRepository>(DI.announcementsRepository);
 		announcementReadsRepository = app.get<AnnouncementReadsRepository>(DI.announcementReadsRepository);
-		globalEventService = app.get<GlobalEventService>(GlobalEventService) as Mocked<GlobalEventService>;
+		globalEventService = app.get<GlobalEventPublishService>(GlobalEventPublishService) as Mocked<GlobalEventPublishService>;
 		moderationLogService = app.get<ModerationLogService>(ModerationLogService) as Mocked<ModerationLogService>;
 	});
 

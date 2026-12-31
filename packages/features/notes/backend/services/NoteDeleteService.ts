@@ -15,7 +15,7 @@ import type { Config } from '@/config.js';
 import { NotesChart } from '@features/statistics/backend/charts/notes.js';
 import { PerUserNotesChart } from '@features/statistics/backend/charts/per-user-notes.js';
 import { InstanceChart } from '@features/statistics/backend/charts/instance.js';
-import { GlobalEventService } from '@features/runtime/backend/services/GlobalEventService.js';
+import { GlobalEventPublishService } from '@features/runtime/backend/services/GlobalEventPublishService.js';
 import { ApRendererService } from '@features/federation/backend/services/ApRendererService.js';
 import { ApDeliverManagerService } from '@features/federation/backend/services/ApDeliverManagerService.js';
 import { UserEntityService } from '@features/users/backend/serializers/UserEntityService.js';
@@ -43,7 +43,7 @@ export class NoteDeleteService {
 		private instancesRepository: InstancesRepository,
 
 		private userEntityService: UserEntityService,
-		private globalEventService: GlobalEventService,
+		private globalEventService: GlobalEventPublishService,
 		private relayService: RelayService,
 		private federatedInstanceService: FederatedInstanceService,
 		private apRendererService: ApRendererService,

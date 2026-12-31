@@ -11,10 +11,10 @@ import { DataSource, IsNull } from 'typeorm';
 import bcrypt from 'bcryptjs';
 import { MiSystemAccount, MiUsedUsername, MiUserKeypair, MiUserProfile, type UsersRepository, type SystemAccountsRepository } from '@features/persistence/backend/repositories/models.js';
 import type { MiMeta, UserProfilesRepository } from '@features/persistence/backend/repositories/models.js';
-import type { GlobalEvents } from '@features/runtime/backend/services/GlobalEventService.js';
+import type { GlobalEvents } from '@features/runtime/backend/services/GlobalEventPublishService.js';
 import { MemoryKVCache } from '@features/runtime/backend/cache/cache.js';
 import { MiLocalUser, MiUser } from '@features/users/backend/models/User.js';
-import { GlobalEventSubscriber, type InternalEvent } from '@features/runtime/backend/services/GlobalEventSubscriber.js';
+import { GlobalEventSubscribeService, type InternalEvent } from '@features/runtime/backend/services/GlobalEventSubscribeService.js';
 import { DI } from '@/di-symbols.js';
 import { bindThis } from '@features/runtime/backend/decorators.js';
 import { generateNativeUserToken } from '@features/auth/backend/utility/token.js';
@@ -45,7 +45,7 @@ export class SystemAccountService implements OnApplicationShutdown {
 		private userProfilesRepository: UserProfilesRepository,
 
 		private idService: IdService,
-		globalEventSubscriber: GlobalEventSubscriber,
+		globalEventSubscriber: GlobalEventSubscribeService,
 	) {
 		this.cache = new MemoryKVCache<MiLocalUser>(1000 * 60 * 10); // 10m
 

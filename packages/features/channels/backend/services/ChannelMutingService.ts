@@ -12,7 +12,7 @@ import { IdService } from '@features/runtime/backend/services/IdService.js';
 import { GlobalEvents, GlobalEventService } from '@features/runtime/backend/services/GlobalEventService.js';
 import { bindThis } from '@features/runtime/backend/decorators.js';
 import { RedisKVCache } from '@features/runtime/backend/cache/cache.js';
-import { GlobalEventSubscriber, type InternalEvent } from '@features/runtime/backend/services/GlobalEventSubscriber.js';
+import { GlobalEventSubscribeService, type InternalEvent } from '@features/runtime/backend/services/GlobalEventSubscribeService.js';
 
 @Injectable()
 export class ChannelMutingService {
@@ -27,8 +27,8 @@ export class ChannelMutingService {
 		@Inject(DI.channelMutingRepository)
 		private channelMutingRepository: ChannelMutingRepository,
 		private idService: IdService,
-		private globalEventService: GlobalEventService,
-		globalEventSubscriber: GlobalEventSubscriber,
+		private globalEventService: GlobalEventPublishService,
+		globalEventSubscriber: GlobalEventSubscribeService,
 	) {
 		this.mutingChannelsCache = new RedisKVCache<Set<string>>(this.redisClient, 'channelMutingChannels', {
 			lifetime: 1000 * 60 * 30, // 30m

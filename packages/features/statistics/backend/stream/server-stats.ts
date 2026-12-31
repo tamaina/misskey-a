@@ -4,7 +4,7 @@
  */
 
 import Xev from 'xev';
-import type { GlobalEvents } from '@features/runtime/backend/services/GlobalEventService.js';
+import type { GlobalEvents } from '@features/runtime/backend/services/GlobalEventPublishService.js';
 import { Inject, Injectable, Scope } from '@nestjs/common';
 import { bindThis } from '@features/runtime/backend/decorators.js';
 import { isJsonObject } from '@features/runtime/backend/formatting/json-value.js';

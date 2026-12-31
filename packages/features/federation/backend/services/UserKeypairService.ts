@@ -35,9 +35,9 @@ export class UserKeypairService implements OnApplicationShutdown {
 		@Inject(DI.userKeypairsRepository)
 		private userKeypairsRepository: UserKeypairsRepository,
 
-		private globalEventService: GlobalEventService,
+		private globalEventService: GlobalEventPublishService,
 		private userEntityService: UserEntityService,
-		globalEventSubscriber: GlobalEventSubscriber,
+		globalEventSubscriber: GlobalEventSubscribeService,
 	) {
 		this.keypairEntityCache = new RedisKVCache<MiUserKeypair>(this.redisClient, 'userKeypair:v3', {
 			lifetime: 1000 * 60 * 60 * 24, // 24h

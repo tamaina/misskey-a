@@ -5,7 +5,7 @@
 
 import { Inject, Injectable } from '@nestjs/common';
 import Xev from 'xev';
-import { GlobalEventService } from '@features/runtime/backend/services/GlobalEventService.js';
+import { GlobalEventPublishService } from '@features/runtime/backend/services/GlobalEventPublishService.js';
 import * as Bull from 'bullmq';
 import { QueueService } from '@features/runtime/backend/services/QueueService.js';
 import { bindThis } from '../decorators.js';
@@ -31,7 +31,7 @@ export class QueueStatsService implements OnApplicationShutdown {
 		private config: Config,
 
 		private queueService: QueueService,
-		private globalEventService: GlobalEventService,
+		private globalEventService: GlobalEventPublishService,
 	) {
 	}
 

@@ -27,7 +27,7 @@ import { QueueService } from '@features/runtime/backend/services/QueueService.js
 import type { UsersRepository, NotesRepository, FollowingsRepository, AbuseUserReportsRepository, FollowRequestsRepository, MiMeta } from '@features/persistence/backend/repositories/models.js';
 import { bindThis } from '@features/runtime/backend/decorators.js';
 import type { MiRemoteUser } from '@features/users/backend/models/User.js';
-import { GlobalEventService } from '@features/runtime/backend/services/GlobalEventService.js';
+import { GlobalEventPublishService } from '@features/runtime/backend/services/GlobalEventPublishService.js';
 import { AbuseReportService } from '@features/moderation/backend/services/AbuseReportService.js';
 import { IdentifiableError } from '@features/runtime/backend/errors/identifiable-error.js';
 import { isQuote, isRenote } from '@features/notes/backend/utility/is-renote.js';
@@ -87,7 +87,7 @@ export class ApInboxService {
 		private apPersonService: ApPersonService,
 		private apQuestionService: ApQuestionService,
 		private queueService: QueueService,
-		private globalEventService: GlobalEventService,
+		private globalEventService: GlobalEventPublishService,
 	) {
 		this.logger = this.apLoggerService.logger;
 	}

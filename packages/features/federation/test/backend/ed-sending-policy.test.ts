@@ -20,8 +20,8 @@ import { HttpRequestService } from '@features/runtime/backend/services/HttpReque
 import type { Config } from '@/config.js';
 import { MiInstance } from '@features/federation/backend/models/Instance.js';
 import type { UserKeypairsRepository } from '@features/persistence/backend/repositories/models.js';
-import type { GlobalEventService } from '@features/runtime/backend/services/GlobalEventService.js';
-import type { GlobalEventSubscriber } from '@features/runtime/backend/services/GlobalEventSubscriber.js';
+import type { GlobalEventPublishService } from '@features/runtime/backend/services/GlobalEventPublishService.js';
+import type { GlobalEventSubscribeService } from '@features/runtime/backend/services/GlobalEventSubscribeService.js';
 import type { UserEntityService } from '@features/users/backend/serializers/UserEntityService.js';
 import type { Logger } from '@features/runtime/backend/logging/logger.js';
 
@@ -43,7 +43,7 @@ function requestFixture(withEd = true) {
 	repository.findOneByOrFail.mockResolvedValue(entity);
 	const users = mock<UserEntityService>();
 	users.genLocalUserUri.mockReturnValue(actorId);
-	const keys = new UserKeypairService(mock<Redis.Redis>(), repository, mock<GlobalEventService>(), users, { subscribeInternal: () => () => {} } as unknown as GlobalEventSubscriber);
+	const keys = new UserKeypairService(mock<Redis.Redis>(), repository, mock<GlobalEventPublishService>(), users, { subscribeInternal: () => () => {} } as unknown as GlobalEventSubscribeService);
 	const send = vi.fn(async (_url: string, _options: SentRequest) => {
 		const response = new Response(JSON.stringify({ id: target, type: 'Person' }), { headers: { 'content-type': 'application/activity+json' } });
 		Object.defineProperty(response, 'url', { value: target });

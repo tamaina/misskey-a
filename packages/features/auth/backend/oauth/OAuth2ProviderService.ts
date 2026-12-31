@@ -25,7 +25,7 @@ import { bindThis } from '@features/runtime/backend/decorators.js';
 import { IdService } from '@features/runtime/backend/services/IdService.js';
 import { AuthenticateService } from '../transport/AuthenticateService.js';
 import { CacheService } from '@features/users/backend/services/CacheService.js';
-import { GlobalEventService } from '@features/runtime/backend/services/GlobalEventService.js';
+import { GlobalEventPublishService } from '@features/runtime/backend/services/GlobalEventPublishService.js';
 import { RoleService } from '@features/roles/backend/services/RoleService.js';
 import { LoggerService } from '@features/runtime/backend/services/LoggerService.js';
 import { Logger } from '@features/runtime/backend/logging/logger.js';
@@ -518,7 +518,7 @@ export class OAuth2ProviderService implements OnApplicationShutdown {
 		private readonly authenticateService: AuthenticateService,
 		@Inject(SudoService) private readonly local: CredentialIssuanceAuthorization,
 		private rateLimiterService: RateLimiterService,
-		private globalEventService: GlobalEventService,
+		private globalEventService: GlobalEventPublishService,
 	) {
 		this.#state = new OAuthStateStore(redis);
 		this.#logger = loggerService.getLogger('oauth');

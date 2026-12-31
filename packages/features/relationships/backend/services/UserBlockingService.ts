@@ -10,7 +10,7 @@ import { IdService } from '@features/runtime/backend/services/IdService.js';
 import type { MiUser } from '@features/users/backend/models/User.js';
 import type { MiBlocking } from '../models/Blocking.js';
 import { QueueService } from '@features/runtime/backend/services/QueueService.js';
-import { GlobalEventService } from '@features/runtime/backend/services/GlobalEventService.js';
+import { GlobalEventPublishService } from '@features/runtime/backend/services/GlobalEventPublishService.js';
 import { DI } from '@/di-symbols.js';
 import type { FollowRequestsRepository, BlockingsRepository, ChatRoomsRepository, ChatRoomInvitationsRepository } from '@features/persistence/backend/repositories/models.js';
 import { Logger } from '@features/runtime/backend/logging/logger.js';
@@ -48,7 +48,7 @@ export class UserBlockingService implements OnModuleInit {
 		private userListService: UserListService,
 		private idService: IdService,
 		private queueService: QueueService,
-		private globalEventService: GlobalEventService,
+		private globalEventService: GlobalEventPublishService,
 		private webhookService: UserWebhookService,
 		private apRendererService: ApRendererService,
 		private loggerService: LoggerService,

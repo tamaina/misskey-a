@@ -43,7 +43,7 @@ import { AbuseReportNotificationRecipientEntityService } from '@features/moderat
 import { ModerationLogEntityService } from '@features/moderation/backend/serializers/ModerationLogEntityService.js';
 import { UserSuspendService } from '@features/moderation/backend/services/UserSuspendService.js';
 import { toPackedUserDetailed } from '@features/users/backend/user.schema.js';
-import { GlobalEventService } from '@features/runtime/backend/services/GlobalEventService.js';
+import { GlobalEventPublishService } from '@features/runtime/backend/services/GlobalEventPublishService.js';
 import { AccountUpdateService } from '@features/users/backend/services/AccountUpdateService.js';
 import { UserEntityService } from '@features/users/backend/serializers/UserEntityService.js';
 import { Injectable } from '@nestjs/common';
@@ -146,7 +146,7 @@ export class ModerationApiProvider {
 		const recipientEntityService = moduleRef.get(AbuseReportNotificationRecipientEntityService, { strict: false });
 		const logEntityService = moduleRef.get(ModerationLogEntityService, { strict: false });
 		const userEntityService = moduleRef.get(UserEntityService, { strict: false });
-		const globalEventService = moduleRef.get(GlobalEventService, { strict: false });
+		const globalEventService = moduleRef.get(GlobalEventPublishService, { strict: false });
 		const accountUpdateService = moduleRef.get(AccountUpdateService, { strict: false });
 		this.router = createModerationRouter<MiLocalUser>({
 			usersRepository: users,

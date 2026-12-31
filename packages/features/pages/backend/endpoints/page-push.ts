@@ -10,13 +10,13 @@ import { requirePrincipal } from '../../../api/backend/transport/middleware.js';
 import { pagePushContract, pagePushErrors } from './page-push.contract.js';
 import type { PagesRepository } from '@features/persistence/backend/repositories/models.js';
 import type { UserEntityService } from '@features/users/backend/serializers/UserEntityService.js';
-import type { GlobalEventService } from '@features/runtime/backend/services/GlobalEventService.js';
+import type { GlobalEventPublishService } from '@features/runtime/backend/services/GlobalEventPublishService.js';
 import { apiError } from '@features/api/backend/transport/orpc-error.js';
 import type { MiLocalUser } from '@features/users/backend/models/User.js';
 export interface PagePushDependencies {
 	pagesRepository: Pick<PagesRepository, 'findOneBy'>;
 	userEntityService: Pick<UserEntityService, 'pack'>;
-	globalEventService: Pick<GlobalEventService, 'publishMainStream'>;
+	globalEventService: Pick<GlobalEventPublishService, 'publishMainStream'>;
 }
 export function createPagePushProcedure(deps: PagePushDependencies) {
 	return createApiProcedure<MiLocalUser>()(pagePushContract)

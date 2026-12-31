@@ -7,13 +7,13 @@ import { Inject, Injectable, OnApplicationShutdown } from '@nestjs/common';
 import * as Redis from 'ioredis';
 import type { AvatarDecorationsRepository, MiAvatarDecoration, MiUser } from '@features/persistence/backend/repositories/models.js';
 import { IdService } from '@features/runtime/backend/services/IdService.js';
-import { GlobalEventService } from '@features/runtime/backend/services/GlobalEventService.js';
+import { GlobalEventPublishService } from '@features/runtime/backend/services/GlobalEventPublishService.js';
 import { DI } from '@/di-symbols.js';
 import { bindThis } from '@features/runtime/backend/decorators.js';
 import { MemorySingleCache } from '@features/runtime/backend/cache/cache.js';
-import type { GlobalEvents } from '@features/runtime/backend/services/GlobalEventService.js';
+import type { GlobalEvents } from '@features/runtime/backend/services/GlobalEventPublishService.js';
 import { ModerationLogService } from '@features/moderation/backend/services/ModerationLogService.js';
-import { GlobalEventSubscriber, type InternalEvent } from '@features/runtime/backend/services/GlobalEventSubscriber.js';
+import { GlobalEventSubscribeService, type InternalEvent } from '@features/runtime/backend/services/GlobalEventSubscribeService.js';
 
 @Injectable()
 export class AvatarDecorationService implements OnApplicationShutdown {
@@ -26,8 +26,8 @@ export class AvatarDecorationService implements OnApplicationShutdown {
 
 		private idService: IdService,
 		private moderationLogService: ModerationLogService,
-		private globalEventService: GlobalEventService,
-		globalEventSubscriber: GlobalEventSubscriber,
+		private globalEventService: GlobalEventPublishService,
+		globalEventSubscriber: GlobalEventSubscribeService,
 	) {
 		this.cache = new MemorySingleCache<MiAvatarDecoration[]>(1000 * 60 * 30); // 30s
 

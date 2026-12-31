@@ -30,7 +30,7 @@ export class DeleteAccountService {
 		private userEntityService: UserEntityService,
 		private apRendererService: ApRendererService,
 		private queueService: QueueService,
-		private globalEventService: GlobalEventService,
+		private globalEventService: GlobalEventPublishService,
 		private moderationLogService: ModerationLogService,
 		private systemAccountService: SystemAccountService,
 	) {

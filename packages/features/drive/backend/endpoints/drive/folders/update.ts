@@ -8,7 +8,7 @@ import { toPackedDriveFolder } from '@features/notes/backend/drive.schema.js';
 import { driveFoldersUpdateErrors } from './update.contract.js';
 import type { DriveFoldersRepository } from '@features/persistence/backend/repositories/models.js';
 import { DriveFolderEntityService } from '../../../serializers/DriveFolderEntityService.js';
-import { GlobalEventService } from '@features/runtime/backend/services/GlobalEventService.js';
+import { GlobalEventPublishService } from '@features/runtime/backend/services/GlobalEventPublishService.js';
 import { apiError } from '@features/api/backend/transport/orpc-error.js';
 import { driveManagementContract } from '../../../api.definition.js';
 import { createApiProcedure } from '@features/api/backend/transport/api-procedure.js';
@@ -17,7 +17,7 @@ import { requirePrincipal } from '@features/api/backend/transport/middleware.js'
 export interface DriveFoldersUpdateDependencies {
 	driveFoldersRepository: DriveFoldersRepository;
 	driveFolderEntityService: Pick<DriveFolderEntityService, 'pack'>;
-	globalEventService: Pick<GlobalEventService, 'publishDriveStream'>;
+	globalEventService: Pick<GlobalEventPublishService, 'publishDriveStream'>;
 }
 export function createDriveFoldersUpdateProcedure(deps: DriveFoldersUpdateDependencies) {
 	return createApiProcedure<MiLocalUser>()(driveManagementContract['drive/folders/update']).use(requirePrincipal<MiLocalUser>())

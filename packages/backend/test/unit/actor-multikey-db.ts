@@ -17,8 +17,8 @@ import { MiUserPublickey } from '@features/federation/backend/models/UserPublick
 import { MiUserKeypair } from '@features/federation/backend/models/UserKeypair.js';
 import type { NotesRepository, UsersRepository, UserPublickeysRepository, UserKeypairsRepository } from '@features/persistence/backend/repositories/models.js';
 import { UserKeypairService } from '@features/federation/backend/services/UserKeypairService.js';
-import type { GlobalEventService } from '@features/runtime/backend/services/GlobalEventService.js';
-import type { GlobalEventSubscriber, InternalEvent } from '@features/runtime/backend/services/GlobalEventSubscriber.js';
+import type { GlobalEventPublishService } from '@features/runtime/backend/services/GlobalEventPublishService.js';
+import type { GlobalEventSubscribeService, InternalEvent } from '@features/runtime/backend/services/GlobalEventSubscribeService.js';
 import type { UserEntityService } from '@features/users/backend/serializers/UserEntityService.js';
 import { ApPersonService } from '@features/federation/backend/services/ApPersonService.js';
 import { ApDbResolverService } from '@features/federation/backend/services/ApDbResolverService.js';
@@ -48,7 +48,7 @@ describe('actor Multikey database and verification path', () => {
 	const subscriber = {
 		subscribeInternal: (listener: (event: InternalEvent) => unknown) => { internalListeners.add(listener); return () => { internalListeners.delete(listener); }; },
 		subscribe: async () => () => {},
-	} as unknown as GlobalEventSubscriber;
+	} as unknown as GlobalEventSubscribeService;
 	const cacheWrites = vi.fn();
 	const publisher = vi.fn((type: string, body: unknown) => emitInternal(type, body));
 	let resolver: ApDbResolverService;
@@ -236,7 +236,7 @@ describe('actor Multikey database and verification path', () => {
 		redis.get.mockImplementation(async key => key.includes('userKeypair:v3') ? null : JSON.stringify(old));
 		const entities = mock<UserEntityService>();
 		entities.genLocalUserUri.mockReturnValue(actorId);
-		const service = new UserKeypairService(redis, repository as UserKeypairsRepository, mock<GlobalEventService>(), entities, subscriber);
+		const service = new UserKeypairService(redis, repository as UserKeypairsRepository, mock<GlobalEventPublishService>(), entities, subscriber);
 		try {
 			const loaded = await service.getUserKeypair(old.userId);
 			const saved = await repository.findOneByOrFail({ userId: old.userId });
@@ -272,12 +272,12 @@ describe('actor Multikey database and verification path', () => {
 		expect(await verifies(ed)).toBe(true);
 	});
 
-	async function withKeypairServices(run: (first: UserKeypairService, second: UserKeypairService, redis: Redis.Redis, events: ReturnType<typeof mock<GlobalEventService>>) => Promise<void>) {
+	async function withKeypairServices(run: (first: UserKeypairService, second: UserKeypairService, redis: Redis.Redis, events: ReturnType<typeof mock<GlobalEventPublishService>>) => Promise<void>) {
 		const redis = new Redis.Redis({ ...config.redis, lazyConnect: true });
 		await redis.connect();
 		const entities = mock<UserEntityService>();
 		entities.genLocalUserUri.mockReturnValue(actorId);
-		const events = mock<GlobalEventService>();
+		const events = mock<GlobalEventPublishService>();
 		const repository: UserKeypairsRepository = createRepositorySet(db).userKeypairsRepository;
 		const first = new UserKeypairService(redis, repository, events, entities, subscriber);
 		const second = new UserKeypairService(redis, repository, events, entities, subscriber);

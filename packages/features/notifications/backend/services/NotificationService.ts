@@ -49,7 +49,7 @@ export class NotificationService implements OnApplicationShutdown {
 
 		private notificationEntityService: NotificationEntityService,
 		private idService: IdService,
-		private globalEventService: GlobalEventService,
+		private globalEventService: GlobalEventPublishService,
 		private pushNotificationService: PushNotificationService,
 		private cacheService: CacheService,
 		private userListService: UserListService,

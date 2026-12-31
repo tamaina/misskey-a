@@ -6,7 +6,7 @@
 import { Inject, Injectable } from '@nestjs/common';
 import type { FollowingsRepository, FollowRequestsRepository, UsersRepository } from '@features/persistence/backend/repositories/models.js';
 import type { MiRemoteUser, MiUser } from '@features/users/backend/models/User.js';
-import { GlobalEventService } from '@features/runtime/backend/services/GlobalEventService.js';
+import { GlobalEventPublishService } from '@features/runtime/backend/services/GlobalEventPublishService.js';
 import { DI } from '@/di-symbols.js';
 import { UserEntityService } from '@features/users/backend/serializers/UserEntityService.js';
 import { bindThis } from '@features/runtime/backend/decorators.js';
@@ -30,7 +30,7 @@ export class UserSuspendService {
 		private followRequestsRepository: FollowRequestsRepository,
 
 		private userEntityService: UserEntityService,
-		private globalEventService: GlobalEventService,
+		private globalEventService: GlobalEventPublishService,
 		private accountUpdateService: AccountUpdateService,
 		private moderationLogService: ModerationLogService,
 		private apLoggerService: ApLoggerService,

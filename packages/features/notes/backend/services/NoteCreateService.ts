@@ -33,7 +33,7 @@ import { NotesChart } from '@features/statistics/backend/charts/notes.js';
 import { PerUserNotesChart } from '@features/statistics/backend/charts/per-user-notes.js';
 import { InstanceChart } from '@features/statistics/backend/charts/instance.js';
 import { ActiveUsersChart } from '@features/statistics/backend/charts/active-users.js';
-import { GlobalEventService } from '@features/runtime/backend/services/GlobalEventService.js';
+import { GlobalEventPublishService } from '@features/runtime/backend/services/GlobalEventPublishService.js';
 import { NotificationService } from '@features/notifications/backend/services/NotificationService.js';
 import { UserWebhookService } from '@features/integrations/backend/services/UserWebhookService.js';
 import { HashtagService } from '@features/discovery/backend/services/HashtagService.js';
@@ -251,7 +251,7 @@ export class NoteCreateService implements OnApplicationShutdown {
 		private userEntityService: UserEntityService,
 		private noteEntityService: NoteEntityService,
 		private idService: IdService,
-		private globalEventService: GlobalEventService,
+		private globalEventService: GlobalEventPublishService,
 		private queueService: QueueService,
 		private fanoutTimelineService: FanoutTimelineService,
 		private notificationService: NotificationService,

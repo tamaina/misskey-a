@@ -11,7 +11,7 @@ import { MiUser } from '@features/users/backend/models/User.js';
 import { MiWebhook, UsersRepository, WebhooksRepository } from '@features/persistence/backend/repositories/models.js';
 import { IdService } from '@features/runtime/backend/services/IdService.js';
 import { GlobalModule } from '@features/boot/backend/assembly/GlobalModule.js';
-import { GlobalEventService } from '@features/runtime/backend/services/GlobalEventService.js';
+import { GlobalEventPublishService } from '@features/runtime/backend/services/GlobalEventPublishService.js';
 import { DI } from '@/di-symbols.js';
 import { QueueService } from '@features/runtime/backend/services/QueueService.js';
 import { LoggerService } from '@features/runtime/backend/services/LoggerService.js';
@@ -69,7 +69,7 @@ describe('UserWebhookService', () => {
 					UserWebhookService,
 					IdService,
 					LoggerService,
-					GlobalEventService,
+					GlobalEventPublishService,
 					{
 						provide: QueueService, useFactory: () => ({ userWebhookDeliver: vi.fn() }),
 					},

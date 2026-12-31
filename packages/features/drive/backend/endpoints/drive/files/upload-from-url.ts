@@ -4,7 +4,7 @@
  */
 
 import type { MiLocalUser } from '@features/users/backend/models/User.js';
-import { GlobalEventService } from '@features/runtime/backend/services/GlobalEventService.js';
+import { GlobalEventPublishService } from '@features/runtime/backend/services/GlobalEventPublishService.js';
 import { DriveFileEntityService } from '../../../serializers/DriveFileEntityService.js';
 import { DriveService } from '../../../services/DriveService.js';
 import { driveManagementContract } from '../../../api.definition.js';
@@ -14,7 +14,7 @@ import { requirePrincipal } from '@features/api/backend/transport/middleware.js'
 export interface DriveFilesUploadFromUrlDependencies {
 	driveFileEntityService: Pick<DriveFileEntityService, 'pack'>;
 	driveService: Pick<DriveService, 'uploadFromUrl'>;
-	globalEventService: Pick<GlobalEventService, 'publishMainStream'>;
+	globalEventService: Pick<GlobalEventPublishService, 'publishMainStream'>;
 }
 export function createDriveFilesUploadFromUrlProcedure(deps: DriveFilesUploadFromUrlDependencies) {
 	return createApiProcedure<MiLocalUser>()(driveManagementContract['drive/files/upload-from-url']).use(requirePrincipal<MiLocalUser>())

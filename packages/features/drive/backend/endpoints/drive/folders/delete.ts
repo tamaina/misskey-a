@@ -6,7 +6,7 @@
 import type { MiLocalUser } from '@features/users/backend/models/User.js';
 import { driveFoldersDeleteErrors } from './delete.contract.js';
 import type { DriveFoldersRepository, DriveFilesRepository } from '@features/persistence/backend/repositories/models.js';
-import { GlobalEventService } from '@features/runtime/backend/services/GlobalEventService.js';
+import { GlobalEventPublishService } from '@features/runtime/backend/services/GlobalEventPublishService.js';
 import { apiError } from '@features/api/backend/transport/orpc-error.js';
 import { driveManagementContract } from '../../../api.definition.js';
 import { createApiProcedure } from '@features/api/backend/transport/api-procedure.js';
@@ -15,7 +15,7 @@ import { requirePrincipal } from '@features/api/backend/transport/middleware.js'
 export interface DriveFoldersDeleteDependencies {
 	driveFilesRepository: DriveFilesRepository;
 	driveFoldersRepository: DriveFoldersRepository;
-	globalEventService: Pick<GlobalEventService, 'publishDriveStream'>;
+	globalEventService: Pick<GlobalEventPublishService, 'publishDriveStream'>;
 }
 export function createDriveFoldersDeleteProcedure(deps: DriveFoldersDeleteDependencies) {
 	return createApiProcedure<MiLocalUser>()(driveManagementContract['drive/folders/delete']).use(requirePrincipal<MiLocalUser>())

@@ -37,7 +37,7 @@ import { PageLikeEntityService } from './serializers/PageLikeEntityService.js';
 import { PageService } from './services/PageService.js';
 import { QueryService } from '@features/notes/backend/services/QueryService.js';
 import type { PageLikesRepository, PagesRepository, DriveFilesRepository, UsersRepository } from '@features/persistence/backend/repositories/models.js';
-import { GlobalEventService } from '@features/runtime/backend/services/GlobalEventService.js';
+import { GlobalEventPublishService } from '@features/runtime/backend/services/GlobalEventPublishService.js';
 import { IdService } from '@features/runtime/backend/services/IdService.js';
 import { UserEntityService } from '@features/users/backend/serializers/UserEntityService.js';
 
@@ -85,7 +85,7 @@ export class PagesApiProvider {
 			pagesRepository: this.moduleRef.get<PagesRepository>(DI.pagesRepository, { strict: false }),
 			pageEntityService: this.moduleRef.get(PageEntityService, { strict: false }),
 			userEntityService: this.moduleRef.get(UserEntityService, { strict: false }),
-			globalEventService: this.moduleRef.get(GlobalEventService, { strict: false }),
+			globalEventService: this.moduleRef.get(GlobalEventPublishService, { strict: false }),
 			driveFilesRepository: this.moduleRef.get<DriveFilesRepository>(DI.driveFilesRepository, { strict: false }),
 			pageService: this.moduleRef.get(PageService, { strict: false }),
 			idService: this.moduleRef.get(IdService, { strict: false }),

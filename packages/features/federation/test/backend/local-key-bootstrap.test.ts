@@ -22,8 +22,8 @@ import { extractActorPublicKeys } from '../../backend/protocol/misc/actor-public
 import type { IActor } from '../../backend/protocol/type.js';
 import type { InboxJobData } from '@features/runtime/backend/queue/types.js';
 import type { UserKeypairsRepository } from '@features/persistence/backend/repositories/models.js';
-import type { GlobalEventService } from '@features/runtime/backend/services/GlobalEventService.js';
-import type { GlobalEventSubscriber } from '@features/runtime/backend/services/GlobalEventSubscriber.js';
+import type { GlobalEventPublishService } from '@features/runtime/backend/services/GlobalEventPublishService.js';
+import type { GlobalEventSubscribeService } from '@features/runtime/backend/services/GlobalEventSubscribeService.js';
 import type { UserEntityService } from '@features/users/backend/serializers/UserEntityService.js';
 
 vi.mock('@misskey-dev/node-http-message-signatures', async importOriginal => {
@@ -94,7 +94,7 @@ async function assertFirstActorAndEdDelivery(keypair: MiUserKeypair) {
 	repository.findOneByOrFail.mockResolvedValue(keypair);
 	const users = mock<UserEntityService>();
 	users.genLocalUserUri.mockReturnValue(uri);
-	const keys = new UserKeypairService(mock<Redis.Redis>(), repository, mock<GlobalEventService>(), users, { subscribeInternal: () => () => {} } as unknown as GlobalEventSubscriber);
+	const keys = new UserKeypairService(mock<Redis.Redis>(), repository, mock<GlobalEventPublishService>(), users, { subscribeInternal: () => () => {} } as unknown as GlobalEventSubscribeService);
 	const remote = mock<MiRemoteUser>({ id: 'remote-alice', uri, host: 'sender.example', isDeleted: false, lastFetchedAt: new Date() });
 	const renew = vi.fn();
 	const logger = { isLevelEnabled: vi.fn(() => false), debug: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn() };

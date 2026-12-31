@@ -6,7 +6,7 @@
 import { generateKeyPairSync, sign, verify } from 'node:crypto';
 import { afterEach, describe, expect, test, vi } from 'vitest';
 import { mock } from 'vitest-mock-extended';
-import type { GlobalEventSubscriber } from '@features/runtime/backend/services/GlobalEventSubscriber.js';
+import type { GlobalEventSubscribeService } from '@features/runtime/backend/services/GlobalEventSubscribeService.js';
 import type { Config } from '@/config.js';
 import type { MiRemoteUser, MiUser } from '@features/users/backend/models/User.js';
 import { MiUserPublickey } from '@features/federation/backend/models/UserPublickey.js';
@@ -50,7 +50,7 @@ function fixture(ownerChanges: Partial<MiUser> = {}, cachedDeleted = true) {
 	logger.createSubLogger.mockReturnValue(logger);
 	const logging = mock<ApLoggerService>();
 	logging.logger = logger;
-	const resolver = new ApDbResolverService({} as Config, users, mock<NotesRepository>(), keys, cache, person, logging, utility, { subscribeInternal: () => () => {} } as unknown as GlobalEventSubscriber);
+	const resolver = new ApDbResolverService({} as Config, users, mock<NotesRepository>(), keys, cache, person, logging, utility, { subscribeInternal: () => () => {} } as unknown as GlobalEventSubscribeService);
 	resolvers.push(resolver);
 	return { resolver, owner, cachedActor, users, keys, person, cache };
 }

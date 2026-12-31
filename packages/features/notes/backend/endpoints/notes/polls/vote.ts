@@ -7,7 +7,7 @@ import { IdService } from '@features/runtime/backend/services/IdService.js';
 import { GetterService } from '@features/api/backend/transport/GetterService.js';
 import { QueueService } from '@features/runtime/backend/services/QueueService.js';
 import { ApRendererService } from '@features/federation/backend/services/ApRendererService.js';
-import { GlobalEventService } from '@features/runtime/backend/services/GlobalEventService.js';
+import { GlobalEventPublishService } from '@features/runtime/backend/services/GlobalEventPublishService.js';
 import { UserBlockingService } from '@features/relationships/backend/services/UserBlockingService.js';
 import { NoteEntityService } from '../../../serializers/NoteEntityService.js';
 import { PollService } from '../../../services/PollService.js';
@@ -27,7 +27,7 @@ export interface NotesPollsVoteDependencies {
 	queueService: Pick<QueueService, 'deliver'>;
 	pollService: Pick<PollService, 'deliverQuestionUpdate'>;
 	apRendererService: Pick<ApRendererService, 'addContext' | 'renderVote'>;
-	globalEventService: Pick<GlobalEventService, 'publishNoteStream'>;
+	globalEventService: Pick<GlobalEventPublishService, 'publishNoteStream'>;
 	userBlockingService: Pick<UserBlockingService, 'checkBlocked'>;
 	noteEntityService: Pick<NoteEntityService, 'isVisibleForMe'>;
 }

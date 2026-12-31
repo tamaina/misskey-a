@@ -11,7 +11,7 @@ import type { MiLocalUser, MiPartialLocalUser, MiPartialRemoteUser, MiRemoteUser
 import { IdentifiableError } from '@features/runtime/backend/errors/identifiable-error.js';
 import { QueueService } from '@features/runtime/backend/services/QueueService.js';
 import { PerUserFollowingChart } from '@features/statistics/backend/charts/per-user-following.js';
-import { GlobalEventService } from '@features/runtime/backend/services/GlobalEventService.js';
+import { GlobalEventPublishService } from '@features/runtime/backend/services/GlobalEventPublishService.js';
 import { IdService } from '@features/runtime/backend/services/IdService.js';
 import { isDuplicateKeyValueError } from '@features/persistence/backend/utility/is-duplicate-key-value-error.js';
 import { InstanceChart } from '@features/statistics/backend/charts/instance.js';
@@ -79,7 +79,7 @@ export class UserFollowingService implements OnModuleInit {
 		private userEntityService: UserEntityService,
 		private idService: IdService,
 		private queueService: QueueService,
-		private globalEventService: GlobalEventService,
+		private globalEventService: GlobalEventPublishService,
 		private notificationService: NotificationService,
 		private federatedInstanceService: FederatedInstanceService,
 		private webhookService: UserWebhookService,

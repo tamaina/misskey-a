@@ -15,7 +15,7 @@ import type { MiLocalUser } from '@features/users/backend/models/User.js';
 import { RedisKVCache } from '@features/runtime/backend/cache/cache.js';
 import { IdentifiableError } from '@features/runtime/backend/errors/identifiable-error.js';
 import { isDuplicateKeyValueError } from '@features/persistence/backend/utility/is-duplicate-key-value-error.js';
-import { GlobalEventSubscriber, type InternalEvent } from '@features/runtime/backend/services/GlobalEventSubscriber.js';
+import { GlobalEventSubscribeService, type InternalEvent } from '@features/runtime/backend/services/GlobalEventSubscribeService.js';
 
 @Injectable()
 export class ChannelFollowingService implements OnModuleInit {
@@ -30,8 +30,8 @@ export class ChannelFollowingService implements OnModuleInit {
 		@Inject(DI.channelFollowingsRepository)
 		private channelFollowingsRepository: ChannelFollowingsRepository,
 		private idService: IdService,
-		private globalEventService: GlobalEventService,
-		globalEventSubscriber: GlobalEventSubscriber,
+		private globalEventService: GlobalEventPublishService,
+		globalEventSubscriber: GlobalEventSubscribeService,
 	) {
 		this.userFollowingChannelsCache = new RedisKVCache<Set<string>>(this.redisClient, 'userFollowingChannels', {
 			lifetime: 1000 * 60 * 30, // 30m

@@ -14,7 +14,7 @@ import { canSaveProfileFields, normalizeProfileFields } from '../../../shared/pr
 import { extractHashtags } from '@features/discovery/backend/utility/extract-hashtags.js';
 import * as Acct from '@features/federation/backend/utility/acct.js';
 import { normalizeTag } from '@features/discovery/backend/utility/normalize-tag.js';
-import { type GlobalEventService } from '@features/runtime/backend/services/GlobalEventService.js';
+import { type GlobalEventPublishService } from '@features/runtime/backend/services/GlobalEventPublishService.js';
 import { type UserFollowingService } from '@features/relationships/backend/services/UserFollowingService.js';
 import { type UtilityService } from '@features/federation/backend/services/UtilityService.js';
 import { type HashtagService } from '@features/discovery/backend/services/HashtagService.js';
@@ -84,7 +84,7 @@ export interface IUpdateDependencies {
 	pagesRepository: PagesRepository;
 	userEntityService: UserEntityService;
 	driveFileEntityService: DriveFileEntityService;
-	globalEventService: GlobalEventService;
+	globalEventService: GlobalEventPublishService;
 	userFollowingService: UserFollowingService;
 	accountUpdateService: AccountUpdateService;
 	remoteUserResolveService: RemoteUserResolveService;

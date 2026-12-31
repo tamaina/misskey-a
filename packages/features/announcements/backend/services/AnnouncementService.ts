@@ -11,7 +11,7 @@ import { bindThis } from '@features/runtime/backend/decorators.js';
 import { Packed } from '@features/index/backend/packed.schema.js';
 import type { IdService } from '@features/runtime/backend/services/IdService.js';
 import type { AnnouncementEntityService } from '../serializers/AnnouncementEntityService.js';
-import type { GlobalEventService } from '@features/runtime/backend/services/GlobalEventService.js';
+import type { GlobalEventPublishService } from '@features/runtime/backend/services/GlobalEventPublishService.js';
 import type { ModerationLogService } from '@features/moderation/backend/services/ModerationLogService.js';
 
 export class AnnouncementService {
@@ -23,7 +23,7 @@ export class AnnouncementService {
 		private usersRepository: UsersRepository,
 
 		private idService: Pick<IdService, 'gen'>,
-		private globalEventService: Pick<GlobalEventService, 'publishBroadcastStream' | 'publishMainStream'>,
+		private globalEventService: Pick<GlobalEventPublishService, 'publishBroadcastStream' | 'publishMainStream'>,
 		private moderationLogService: Pick<ModerationLogService, 'log'>,
 		private announcementEntityService: Pick<AnnouncementEntityService, 'pack'>,
 		private queueService: Pick<QueueService, 'scheduleAnnouncementArchive' | 'clearAnnouncementArchive'>,

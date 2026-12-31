@@ -17,7 +17,7 @@ import { LoggerService } from '@features/runtime/backend/services/LoggerService.
 import { Packed } from '@features/index/backend/packed.schema.js';
 import { AbuseReportResolveType } from '@features/moderation/backend/models/AbuseUserReport.js';
 import { ModeratorInactivityRemainingTime } from '@features/moderation/backend/jobs/CheckModeratorsActivityProcessorService.js';
-import { GlobalEventSubscriber, type InternalEvent } from '@features/runtime/backend/services/GlobalEventSubscriber.js';
+import { GlobalEventSubscribeService, type InternalEvent } from '@features/runtime/backend/services/GlobalEventSubscribeService.js';
 import { MiSystemWebhook, type SystemWebhookEventType } from '@features/integrations/backend/models/SystemWebhook.js';
 import Logger from '@features/runtime/backend/logging/logger.js';
 import type { DeepReadonly } from '@features/runtime/backend/types.js';
@@ -62,8 +62,8 @@ export class SystemWebhookService implements OnApplicationShutdown {
 		private idService: IdService,
 		private queueService: QueueService,
 		private moderationLogService: ModerationLogService,
-		private globalEventService: GlobalEventService,
-		globalEventSubscriber: GlobalEventSubscriber,
+		private globalEventService: GlobalEventPublishService,
+		globalEventSubscriber: GlobalEventSubscribeService,
 	) {
 		this.unsubscribe = globalEventSubscriber.subscribeInternal(this.onInternalEvent);
 	}

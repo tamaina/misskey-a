@@ -26,7 +26,7 @@ import type { MiNote } from '@features/notes/backend/models/Note.js';
 import type { IdService } from '@features/runtime/backend/services/IdService.js';
 import type { MfmService } from '@features/markup/backend/services/MfmService.js';
 import { toArray, toSingle } from '@features/runtime/backend/data/array.js';
-import type { GlobalEventService } from '@features/runtime/backend/services/GlobalEventService.js';
+import type { GlobalEventPublishService } from '@features/runtime/backend/services/GlobalEventPublishService.js';
 import type { FederatedInstanceService } from './FederatedInstanceService.js';
 import type { FetchInstanceMetadataService } from './FetchInstanceMetadataService.js';
 import { MiUserProfile } from '@features/users/backend/models/UserProfile.js';
@@ -75,7 +75,7 @@ export class ApPersonService implements OnModuleInit {
 	private userEntityService: UserEntityService;
 	private driveFileEntityService: DriveFileEntityService;
 	private idService: IdService;
-	private globalEventService: GlobalEventService;
+	private globalEventService: GlobalEventPublishService;
 	private federatedInstanceService: FederatedInstanceService;
 	private fetchInstanceMetadataService: FetchInstanceMetadataService;
 	private cacheService: CacheService;
@@ -129,7 +129,7 @@ export class ApPersonService implements OnModuleInit {
 		this.userEntityService = this.moduleRef.get('UserEntityService');
 		this.driveFileEntityService = this.moduleRef.get('DriveFileEntityService');
 		this.idService = this.moduleRef.get('IdService');
-		this.globalEventService = this.moduleRef.get('GlobalEventService');
+		this.globalEventService = this.moduleRef.get('GlobalEventPublishService');
 		this.federatedInstanceService = this.moduleRef.get('FederatedInstanceService');
 		this.fetchInstanceMetadataService = this.moduleRef.get('FetchInstanceMetadataService');
 		this.cacheService = this.moduleRef.get('CacheService');

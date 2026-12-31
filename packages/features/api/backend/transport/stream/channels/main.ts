@@ -8,7 +8,7 @@ import { isInstanceMuted, isUserFromMutedInstance } from '@features/relationship
 import { NoteEntityService } from '@features/notes/backend/serializers/NoteEntityService.js';
 import { bindThis } from '@features/runtime/backend/decorators.js';
 import type { JsonObject } from '@features/runtime/backend/formatting/json-value.js';
-import type { MainEventTypes, EventTypesToEventPayload } from '@features/runtime/backend/services/GlobalEventService.js';
+import type { MainEventTypes, EventTypesToEventPayload } from '@features/runtime/backend/services/GlobalEventPublishService.js';
 import Channel, { type ChannelRequest } from '../channel.js';
 import { REQUEST } from '@nestjs/core';
 

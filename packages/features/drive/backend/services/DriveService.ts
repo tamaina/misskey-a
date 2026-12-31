@@ -15,7 +15,7 @@ import { isDuplicateKeyValueError } from '@features/persistence/backend/utility/
 import { FILE_TYPE_BROWSERSAFE } from '@features/drive/backend/file-types.js';
 import { IdentifiableError } from '@features/runtime/backend/errors/identifiable-error.js';
 import { contentDisposition } from '@features/drive/backend/utility/content-disposition.js';
-import { GlobalEventService } from '@features/runtime/backend/services/GlobalEventService.js';
+import { GlobalEventPublishService } from '@features/runtime/backend/services/GlobalEventPublishService.js';
 import { VideoProcessingService } from '@features/drive/backend/services/VideoProcessingService.js';
 import { ImageProcessingService } from '@features/drive/backend/services/ImageProcessingService.js';
 import { QueueService } from '@features/runtime/backend/services/QueueService.js';
@@ -122,7 +122,7 @@ export class DriveService {
 		private s3Service: S3Service,
 		private imageProcessingService: ImageProcessingService,
 		private videoProcessingService: VideoProcessingService,
-		private globalEventService: GlobalEventService,
+		private globalEventService: GlobalEventPublishService,
 		private queueService: QueueService,
 		private roleService: RoleService,
 		private moderationLogService: ModerationLogService,

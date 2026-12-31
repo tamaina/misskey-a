@@ -10,7 +10,7 @@ import { driveFoldersCreateErrors } from './create.contract.js';
 import type { DriveFoldersRepository } from '@features/persistence/backend/repositories/models.js';
 import { IdService } from '@features/runtime/backend/services/IdService.js';
 import { DriveFolderEntityService } from '../../../serializers/DriveFolderEntityService.js';
-import { GlobalEventService } from '@features/runtime/backend/services/GlobalEventService.js';
+import { GlobalEventPublishService } from '@features/runtime/backend/services/GlobalEventPublishService.js';
 import { apiError } from '@features/api/backend/transport/orpc-error.js';
 import { driveManagementContract } from '../../../api.definition.js';
 import { createApiProcedure } from '@features/api/backend/transport/api-procedure.js';
@@ -20,7 +20,7 @@ export interface DriveFoldersCreateDependencies {
 	driveFoldersRepository: DriveFoldersRepository;
 	driveFolderEntityService: Pick<DriveFolderEntityService, 'pack'>;
 	idService: Pick<IdService, 'gen'>;
-	globalEventService: Pick<GlobalEventService, 'publishDriveStream'>;
+	globalEventService: Pick<GlobalEventPublishService, 'publishDriveStream'>;
 }
 export function createDriveFoldersCreateProcedure(deps: DriveFoldersCreateDependencies) {
 	return createApiProcedure<MiLocalUser>()(driveManagementContract['drive/folders/create']).use(requirePrincipal<MiLocalUser>())

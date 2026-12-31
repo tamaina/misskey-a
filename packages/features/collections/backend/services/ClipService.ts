@@ -10,7 +10,7 @@ import type { ClipsRepository, MiNote, MiClip, ClipNotesRepository, NotesReposit
 import type { RoleService } from '@features/roles/backend/services/RoleService.js';
 import type { IdService } from '@features/runtime/backend/services/IdService.js';
 import type { MiLocalUser } from '@features/users/backend/models/User.js';
-import type { GlobalEventService } from '@features/runtime/backend/services/GlobalEventService.js';
+import type { GlobalEventPublishService } from '@features/runtime/backend/services/GlobalEventPublishService.js';
 
 export class ClipService {
 	public static NoSuchNoteError = class extends Error {};
@@ -33,7 +33,7 @@ export class ClipService {
 
 		private roleService: Pick<RoleService, 'getUserPolicies'>,
 		private idService: Pick<IdService, 'gen'>,
-		private globalEventService: Pick<GlobalEventService, 'publishClipStream'>,
+		private globalEventService: Pick<GlobalEventPublishService, 'publishClipStream'>,
 	) {
 	}
 

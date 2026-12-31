@@ -13,7 +13,7 @@ import { GlobalEventService } from '@features/runtime/backend/services/GlobalEve
 import type { GlobalEvents } from '@features/runtime/backend/services/GlobalEventService.js';
 import { bindThis } from '@features/runtime/backend/decorators.js';
 import { FeaturedService } from '@features/discovery/backend/services/FeaturedService.js';
-import { GlobalEventSubscriber, type InternalEvent } from '@features/runtime/backend/services/GlobalEventSubscriber.js';
+import { GlobalEventSubscribeService, type InternalEvent } from '@features/runtime/backend/services/GlobalEventSubscribeService.js';
 import type { DeepReadonly } from '@features/runtime/backend/types.js';
 
 @Injectable()
@@ -27,8 +27,8 @@ export class MetaService implements OnApplicationShutdown {
 		private db: DataSource,
 
 		private featuredService: FeaturedService,
-		private globalEventService: GlobalEventService,
-		globalEventSubscriber: GlobalEventSubscriber,
+		private globalEventService: GlobalEventPublishService,
+		globalEventSubscriber: GlobalEventSubscribeService,
 	) {
 		if (process.env.NODE_ENV !== 'test') {
 			this.intervalId = setInterval(() => {

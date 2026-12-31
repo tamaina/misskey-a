@@ -11,7 +11,7 @@ import { DI } from '@/di-symbols.js';
 import type { Config } from '@/config.js';
 import { QueueService } from '@features/runtime/backend/services/QueueService.js';
 import { IdService } from '@features/runtime/backend/services/IdService.js';
-import { GlobalEventService } from '@features/runtime/backend/services/GlobalEventService.js';
+import { GlobalEventPublishService } from '@features/runtime/backend/services/GlobalEventPublishService.js';
 import { UserEntityService } from '@features/users/backend/serializers/UserEntityService.js';
 import { ChatEntityService } from '../serializers/ChatEntityService.js';
 import { ApRendererService } from '@features/federation/backend/services/ApRendererService.js';
@@ -83,7 +83,7 @@ export class ChatService {
 		private userEntityService: UserEntityService,
 		private chatEntityService: ChatEntityService,
 		private idService: IdService,
-		private globalEventService: GlobalEventService,
+		private globalEventService: GlobalEventPublishService,
 		private apRendererService: ApRendererService,
 		private queueService: QueueService,
 		private pushNotificationService: PushNotificationService,
