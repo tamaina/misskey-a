@@ -8,6 +8,8 @@ import { markRaw } from 'vue';
 import { $i } from '@features/auth/frontend/i.js';
 import { wsOrigin } from '@features/boot/frontend/shared/config.js';
 import { globalEvents } from '@features/runtime/frontend/events.js';
+import { prefer } from '@features/preferences/frontend/preferences.js';
+import { store } from '@features/preferences/frontend/store.js';
 
 // heart beat interval in ms
 const HEART_BEAT_INTERVAL = 1000 * 60;
@@ -35,6 +37,7 @@ export function useStream(): Misskey.IStream {
 	stream.on('_reconnected_', () => {
 		if (!isDisconnected) return;
 		isDisconnected = false;
+		if (!store.s.realtimeMode || prefer.s.serverDisconnectedBehavior !== 'softReload') return;
 		softReloadGeneration++;
 		globalEvents.emit('softReload', { reason: 'streamReconnected', generation: softReloadGeneration });
 	});

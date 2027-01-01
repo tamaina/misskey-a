@@ -9,54 +9,55 @@ SPDX-License-Identifier: AGPL-3.0-only
 
 	<MkError v-else-if="paginator.error.value" @retry="paginator.init()"/>
 
-	<div v-else-if="paginator.items.value.length === 0" key="_empty_">
-		<slot name="empty"><MkResult type="empty" :text="$locale.sfc.noNotes"/></slot>
-	</div>
-
-	<div v-else ref="rootEl">
+	<template v-else>
 		<div v-if="refreshError || paginator.hasNewerOverflow.value" :class="$style.warning">
 			<span><i class="ti ti-alert-triangle"></i> {{ paginator.hasNewerOverflow.value ? $locale.sfc.tooManyNewItems : $locale.sfc.refreshFailed }}</span>
 			<button class="_button" :class="$style.warningButton" @click="onRefreshAction">{{ paginator.hasNewerOverflow.value ? $locale.sfc.reloadTimeline : $locale.sfc.retry }}</button>
 		</div>
-		<div v-if="paginator.queuedAheadItemsCount.value > 0" :class="$style.new">
-			<div :class="$style.newBg1"></div>
-			<div :class="$style.newBg2"></div>
-			<button class="_button" :class="$style.newButton" @click="releaseQueue()"><i class="ti ti-circle-arrow-up"></i> {{ $locale.sfc.newNote }}</button>
+		<div v-if="paginator.items.value.length === 0" key="_empty_">
+			<slot name="empty"><MkResult type="empty" :text="$locale.sfc.noNotes"/></slot>
 		</div>
-		<component
-			:is="prefer.s.animation ? TransitionGroup : 'div'"
-			:class="$style.notes"
-			:enterActiveClass="$style.transition_x_enterActive"
-			:leaveActiveClass="$style.transition_x_leaveActive"
-			:enterFromClass="$style.transition_x_enterFrom"
-			:leaveToClass="$style.transition_x_leaveTo"
-			:moveClass="isBulkRemoving ? undefined : $style.transition_x_move"
-			:css="prefer.s.animation ? !isBulkRemoving : undefined"
-			tag="div"
-		>
-			<template v-for="(note, i) in paginator.items.value" :key="note.id">
-				<div v-if="i > 0 && isSeparatorNeeded(paginator.items.value[i -1].createdAt, note.createdAt)" :data-scroll-anchor="note.id">
-					<div :class="$style.date">
-						<span><i class="ti ti-chevron-up"></i> {{ getSeparatorInfo(paginator.items.value[i -1].createdAt, note.createdAt)?.prevText }}</span>
-						<span style="height: 1em; width: 1px; background: var(--MI_THEME-divider);"></span>
-						<span>{{ getSeparatorInfo(paginator.items.value[i -1].createdAt, note.createdAt)?.nextText }} <i class="ti ti-chevron-down"></i></span>
+		<div v-else ref="rootEl">
+			<div v-if="paginator.queuedAheadItemsCount.value > 0" :class="$style.new">
+				<div :class="$style.newBg1"></div>
+				<div :class="$style.newBg2"></div>
+				<button class="_button" :class="$style.newButton" @click="releaseQueue()"><i class="ti ti-circle-arrow-up"></i> {{ $locale.sfc.newNote }}</button>
+			</div>
+			<component
+				:is="prefer.s.animation ? TransitionGroup : 'div'"
+				:class="$style.notes"
+				:enterActiveClass="$style.transition_x_enterActive"
+				:leaveActiveClass="$style.transition_x_leaveActive"
+				:enterFromClass="$style.transition_x_enterFrom"
+				:leaveToClass="$style.transition_x_leaveTo"
+				:moveClass="isBulkRemoving ? undefined : $style.transition_x_move"
+				:css="prefer.s.animation ? !isBulkRemoving : undefined"
+				tag="div"
+			>
+				<template v-for="(note, i) in paginator.items.value" :key="note.id">
+					<div v-if="i > 0 && isSeparatorNeeded(paginator.items.value[i -1].createdAt, note.createdAt)" :data-scroll-anchor="note.id">
+						<div :class="$style.date">
+							<span><i class="ti ti-chevron-up"></i> {{ getSeparatorInfo(paginator.items.value[i -1].createdAt, note.createdAt)?.prevText }}</span>
+							<span style="height: 1em; width: 1px; background: var(--MI_THEME-divider);"></span>
+							<span>{{ getSeparatorInfo(paginator.items.value[i -1].createdAt, note.createdAt)?.nextText }} <i class="ti ti-chevron-down"></i></span>
+						</div>
+						<MkNote :class="$style.note" :note="note" :withHardMute="true"/>
 					</div>
-					<MkNote :class="$style.note" :note="note" :withHardMute="true"/>
-				</div>
-				<div v-else-if="note._shouldInsertAd_" :data-scroll-anchor="note.id">
-					<MkNote :class="$style.note" :note="note" :withHardMute="true"/>
-					<div :class="$style.ad">
-						<MkAd :preferForms="['horizontal', 'horizontal-big']"/>
+					<div v-else-if="note._shouldInsertAd_" :data-scroll-anchor="note.id">
+						<MkNote :class="$style.note" :note="note" :withHardMute="true"/>
+						<div :class="$style.ad">
+							<MkAd :preferForms="['horizontal', 'horizontal-big']"/>
+						</div>
 					</div>
-				</div>
-				<MkNote v-else :class="$style.note" :note="note" :withHardMute="true" :data-scroll-anchor="note.id"/>
-			</template>
-		</component>
-		<button v-show="paginator.canFetchOlder.value" key="_more_" v-appear="prefer.s.enableInfiniteScroll ? paginator.fetchOlder : null" :disabled="paginator.fetchingOlder.value" class="_button" :class="$style.more" @click="paginator.fetchOlder">
-			<div v-if="!paginator.fetchingOlder.value">{{ $locale.sfc.loadMore }}</div>
-			<MkLoading v-else :inline="true"/>
-		</button>
-	</div>
+					<MkNote v-else :class="$style.note" :note="note" :withHardMute="true" :data-scroll-anchor="note.id"/>
+				</template>
+			</component>
+			<button v-show="paginator.canFetchOlder.value" key="_more_" v-appear="prefer.s.enableInfiniteScroll ? paginator.fetchOlder : null" :disabled="paginator.fetchingOlder.value" class="_button" :class="$style.more" @click="paginator.fetchOlder">
+				<div v-if="!paginator.fetchingOlder.value">{{ $locale.sfc.loadMore }}</div>
+				<MkLoading v-else :inline="true"/>
+			</button>
+		</div>
+	</template>
 </component>
 </template>
 

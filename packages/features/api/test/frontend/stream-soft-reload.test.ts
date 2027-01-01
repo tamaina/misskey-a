@@ -6,6 +6,10 @@
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 
 const fake = vi.hoisted(() => ({ streams: [] as any[] }));
+const settings = vi.hoisted(() => ({
+	serverDisconnectedBehavior: 'softReload' as 'softReload' | 'quiet' | 'reload' | 'dialog',
+	realtimeMode: true,
+}));
 
 vi.mock('misskey-js', async () => {
 	const { EventEmitter } = await import('eventemitter3');
@@ -23,10 +27,18 @@ vi.mock('misskey-js', async () => {
 });
 vi.mock('@features/auth/frontend/i.js', () => ({ $i: null }));
 vi.mock('@features/boot/frontend/shared/config.js', () => ({ wsOrigin: 'wss://example.test' }));
+vi.mock('@features/preferences/frontend/preferences.js', () => ({
+	prefer: { get s() { return { serverDisconnectedBehavior: settings.serverDisconnectedBehavior }; } },
+}));
+vi.mock('@features/preferences/frontend/store.js', () => ({
+	store: { get s() { return { realtimeMode: settings.realtimeMode }; } },
+}));
 
 beforeEach(() => {
 	vi.useFakeTimers();
 	fake.streams.length = 0;
+	settings.serverDisconnectedBehavior = 'softReload';
+	settings.realtimeMode = true;
 });
 
 afterEach(() => {
@@ -67,4 +79,40 @@ test('softReload is emitted once per disconnect after reconnection', async () =>
 	requestSoftReload();
 	expect(events).toHaveLength(3);
 	expect(events[2]).toEqual({ reason: 'manual', generation: 3 });
+});
+
+test('reconnect softReload is emitted only when softReload and realtime mode are enabled', async () => {
+	vi.resetModules();
+	const { globalEvents } = await import('@features/runtime/frontend/events.js');
+	const { useStream, requestSoftReload } = await import('@features/api/frontend/stream.js');
+	const events: { reason: string; generation: number }[] = [];
+	globalEvents.on('softReload', event => events.push(event));
+
+	useStream();
+	const stream = fake.streams[0];
+
+	for (const behavior of ['quiet', 'reload', 'dialog'] as const) {
+		settings.serverDisconnectedBehavior = behavior;
+		stream.emit('_disconnected_');
+		stream.emit('_reconnected_');
+	}
+	expect(events).toHaveLength(0);
+
+	settings.serverDisconnectedBehavior = 'softReload';
+	settings.realtimeMode = false;
+	stream.emit('_disconnected_');
+	stream.emit('_reconnected_');
+	expect(events).toHaveLength(0);
+
+	// 手動のソフトリロードは設定に関係なく発行する
+	requestSoftReload();
+	expect(events).toEqual([{ reason: 'manual', generation: 1 }]);
+
+	settings.realtimeMode = true;
+	stream.emit('_disconnected_');
+	stream.emit('_reconnected_');
+	expect(events).toEqual([
+		{ reason: 'manual', generation: 1 },
+		{ reason: 'streamReconnected', generation: 2 },
+	]);
 });

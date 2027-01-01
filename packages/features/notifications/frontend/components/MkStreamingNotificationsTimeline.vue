@@ -9,45 +9,46 @@ SPDX-License-Identifier: AGPL-3.0-only
 
 	<MkError v-else-if="paginator.error.value" @retry="paginator.init()"/>
 
-	<div v-else-if="paginator.items.value.length === 0" key="_empty_">
-		<slot name="empty"><MkResult type="empty" :text="$locale.sfc.noNotifications"/></slot>
-	</div>
-
-	<div v-else ref="rootEl">
+	<template v-else>
 		<div v-if="refreshError || paginator.hasNewerOverflow.value" :class="$style.warning">
 			<span><i class="ti ti-alert-triangle"></i> {{ paginator.hasNewerOverflow.value ? $locale.sfc.tooManyNewItems : $locale.sfc.refreshFailed }}</span>
 			<button class="_button" :class="$style.warningButton" @click="onRefreshAction">{{ paginator.hasNewerOverflow.value ? $locale.sfc.reloadNotifications : $locale.sfc.retry }}</button>
 		</div>
-		<div v-if="paginator.queuedAheadItemsCount.value > 0 || pendingGroupedRefresh" :class="$style.new">
-			<div :class="$style.newBg1"></div>
-			<div :class="$style.newBg2"></div>
-			<button class="_button" :class="$style.newButton" @click="releaseQueue()"><i class="ti ti-circle-arrow-up"></i> {{ $locale.sfc.newNotification }}</button>
+		<div v-if="paginator.items.value.length === 0" key="_empty_">
+			<slot name="empty"><MkResult type="empty" :text="$locale.sfc.noNotifications"/></slot>
 		</div>
-		<component
-			:is="prefer.s.animation ? TransitionGroup : 'div'" :class="[$style.notifications]"
-			:enterActiveClass="$style.transition_x_enterActive"
-			:leaveActiveClass="$style.transition_x_leaveActive"
-			:enterFromClass="$style.transition_x_enterFrom"
-			:leaveToClass="$style.transition_x_leaveTo"
-			:moveClass="isBulkRemoving ? undefined : $style.transition_x_move"
-			:css="prefer.s.animation ? !isBulkRemoving : undefined"
-			tag="div"
-		>
-			<div v-for="(notification, i) in paginator.items.value" :key="notification.id" :data-scroll-anchor="notification.id" :class="$style.item">
-				<div v-if="i > 0 && isSeparatorNeeded(paginator.items.value[i -1].createdAt, notification.createdAt)" :class="$style.date">
-					<span><i class="ti ti-chevron-up"></i> {{ getSeparatorInfo(paginator.items.value[i -1].createdAt, notification.createdAt)?.prevText }}</span>
-					<span style="height: 1em; width: 1px; background: var(--MI_THEME-divider);"></span>
-					<span>{{ getSeparatorInfo(paginator.items.value[i -1].createdAt, notification.createdAt)?.nextText }} <i class="ti ti-chevron-down"></i></span>
-				</div>
-				<MkNote v-if="['reply', 'quote', 'mention'].includes(notification.type) && 'note' in notification" :class="$style.content" :note="notification.note" :withHardMute="true"/>
-				<XNotification v-else :class="$style.content" :notification="notification" :withTime="true" :full="true"/>
+		<div v-else ref="rootEl">
+			<div v-if="paginator.queuedAheadItemsCount.value > 0 || pendingGroupedRefresh" :class="$style.new">
+				<div :class="$style.newBg1"></div>
+				<div :class="$style.newBg2"></div>
+				<button class="_button" :class="$style.newButton" @click="releaseQueue()"><i class="ti ti-circle-arrow-up"></i> {{ $locale.sfc.newNotification }}</button>
 			</div>
-		</component>
-		<button v-show="paginator.canFetchOlder.value" key="_more_" v-appear="prefer.s.enableInfiniteScroll ? paginator.fetchOlder : null" :disabled="paginator.fetchingOlder.value" class="_button" :class="$style.more" @click="paginator.fetchOlder">
-			<div v-if="!paginator.fetchingOlder.value">{{ $locale.sfc.loadMore }}</div>
-			<MkLoading v-else/>
-		</button>
-	</div>
+			<component
+				:is="prefer.s.animation ? TransitionGroup : 'div'" :class="[$style.notifications]"
+				:enterActiveClass="$style.transition_x_enterActive"
+				:leaveActiveClass="$style.transition_x_leaveActive"
+				:enterFromClass="$style.transition_x_enterFrom"
+				:leaveToClass="$style.transition_x_leaveTo"
+				:moveClass="isBulkRemoving ? undefined : $style.transition_x_move"
+				:css="prefer.s.animation ? !isBulkRemoving : undefined"
+				tag="div"
+			>
+				<div v-for="(notification, i) in paginator.items.value" :key="notification.id" :data-scroll-anchor="notification.id" :class="$style.item">
+					<div v-if="i > 0 && isSeparatorNeeded(paginator.items.value[i -1].createdAt, notification.createdAt)" :class="$style.date">
+						<span><i class="ti ti-chevron-up"></i> {{ getSeparatorInfo(paginator.items.value[i -1].createdAt, notification.createdAt)?.prevText }}</span>
+						<span style="height: 1em; width: 1px; background: var(--MI_THEME-divider);"></span>
+						<span>{{ getSeparatorInfo(paginator.items.value[i -1].createdAt, notification.createdAt)?.nextText }} <i class="ti ti-chevron-down"></i></span>
+					</div>
+					<MkNote v-if="['reply', 'quote', 'mention'].includes(notification.type) && 'note' in notification" :class="$style.content" :note="notification.note" :withHardMute="true"/>
+					<XNotification v-else :class="$style.content" :notification="notification" :withTime="true" :full="true"/>
+				</div>
+			</component>
+			<button v-show="paginator.canFetchOlder.value" key="_more_" v-appear="prefer.s.enableInfiniteScroll ? paginator.fetchOlder : null" :disabled="paginator.fetchingOlder.value" class="_button" :class="$style.more" @click="paginator.fetchOlder">
+				<div v-if="!paginator.fetchingOlder.value">{{ $locale.sfc.loadMore }}</div>
+				<MkLoading v-else/>
+			</button>
+		</div>
+	</template>
 </component>
 </template>
 
@@ -67,6 +68,7 @@ import { Paginator } from '@features/ui/frontend/utility/paginator.js';
 import { useBulkRemovalDetector } from '@features/ui/frontend/composables/use-bulk-removal-detector.js';
 import { useStreamingQueue } from '@features/ui/frontend/composables/use-streaming-queue.js';
 import { useNewerFetch } from '@features/ui/frontend/composables/use-newer-fetch.js';
+import { hasNotificationGroupChanged, isDuplicateNotificationInGroup, isSameNotificationGroup } from '@features/notifications/frontend/utility/notification-group.js';
 
 const props = defineProps<{
 	excludeTypes?: typeof notificationTypes[number][] | null;
@@ -88,25 +90,11 @@ const paginator = prefer.s.useGroupedNotifications ? markRaw(new Paginator('i/no
 
 const isBulkRemoving = useBulkRemovalDetector(paginator.items);
 let onQueueFlushedHandler: (() => void) | null = null;
-const { canShowImmediately, flushQueue, releaseQueue } = useStreamingQueue(rootEl, paginator, {
+const { canShowImmediately, isVisible, flushQueue, releaseQueue } = useStreamingQueue(rootEl, paginator, {
 	onFlush: () => {
 		onQueueFlushedHandler?.();
 	},
 });
-
-function getNotificationGroupKey(notification: Misskey.entities.Notification): string | null {
-	const type = notification.type as string;
-	if ((type === 'reaction' || type === 'reaction:grouped') && 'noteId' in notification) return `reaction:${notification.noteId}`;
-	if ((type === 'renote' || type === 'renote:grouped') && 'noteId' in notification) return `renote:${notification.noteId}`;
-	return null;
-}
-
-function isSameNotificationGroup(a: Misskey.entities.Notification, b: Misskey.entities.Notification): boolean {
-	if (a.id === b.id) return true;
-	const aKey = getNotificationGroupKey(a);
-	const bKey = getNotificationGroupKey(b);
-	return aKey != null && aKey === bKey;
-}
 
 const stream = store.s.realtimeMode ? useStream() : null;
 const {
@@ -126,6 +114,8 @@ const {
 	...(prefer.s.useGroupedNotifications ? {
 		groupedRefresh: {
 			isSameGroup: isSameNotificationGroup,
+			hasChanged: hasNotificationGroupChanged,
+			isDuplicate: isDuplicateNotificationInGroup,
 		},
 	} : {}),
 });
@@ -150,10 +140,8 @@ if (!store.s.realtimeMode) {
 
 function onNotification(notification: Misskey.entities.Notification) {
 	const isMuted = props.excludeTypes ? props.excludeTypes.includes(notification.type as typeof notificationTypes[number]) : false;
-	if (isMuted || window.document.visibilityState === 'visible') {
-		if (store.s.realtimeMode) {
-			useStream().send('readNotification');
-		}
+	if (store.s.realtimeMode && isVisible() && (isMuted || canShowImmediately())) {
+		useStream().send('readNotification');
 	}
 
 	if (!isMuted) {

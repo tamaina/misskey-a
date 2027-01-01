@@ -59,6 +59,8 @@ function onDisconnected() {
 }
 
 function onReconnected() {
+	// quiet の警告は従来どおりユーザーが閉じるまで残す
+	if (prefer.s.serverDisconnectedBehavior !== 'softReload') return;
 	hasDisconnected.value = false;
 	longDisconnected.value = false;
 	clearWarningTimer();
