@@ -14,6 +14,10 @@ SPDX-License-Identifier: AGPL-3.0-only
 	</div>
 
 	<div v-else ref="rootEl">
+		<div v-if="refreshError || paginator.hasNewerOverflow.value" :class="$style.warning">
+			<span><i class="ti ti-alert-triangle"></i> {{ paginator.hasNewerOverflow.value ? $locale.sfc.tooManyNewItems : $locale.sfc.refreshFailed }}</span>
+			<button class="_button" :class="$style.warningButton" @click="onRefreshAction">{{ paginator.hasNewerOverflow.value ? $locale.sfc.reloadTimeline : $locale.sfc.retry }}</button>
+		</div>
 		<div v-if="paginator.queuedAheadItemsCount.value > 0" :class="$style.new">
 			<div :class="$style.newBg1"></div>
 			<div :class="$style.newBg2"></div>
@@ -78,6 +82,7 @@ import { isSeparatorNeeded, getSeparatorInfo } from '@features/timelines/fronten
 import { Paginator } from '@features/ui/frontend/utility/paginator.js';
 import { useBulkRemovalDetector } from '@features/ui/frontend/composables/use-bulk-removal-detector.js';
 import { useStreamingQueue } from '@features/ui/frontend/composables/use-streaming-queue.js';
+import { useNewerFetch } from '@features/ui/frontend/composables/use-newer-fetch.js';
 
 const props = withDefaults(defineProps<{
 	src: BasicTimelineType | 'mentions' | 'directs' | 'list' | 'antenna' | 'channel' | 'role';
@@ -187,18 +192,32 @@ if (props.src === 'antenna') {
 
 const isBulkRemoving = useBulkRemovalDetector(paginator.items);
 
+const rootEl = useTemplateRef('rootEl');
+const { canShowImmediately, flushQueue, releaseQueue } = useStreamingQueue(rootEl, paginator);
+const stream = store.s.realtimeMode ? useStream() : null;
+const {
+	fetchNewer,
+	handleStreamItem,
+	retry: retryFetch,
+	reset: resetUpdater,
+	refreshError,
+} = useNewerFetch({
+	paginator,
+	canShowImmediately,
+	flushQueue,
+	stream,
+});
+
 onMounted(() => {
 	paginator.init();
 
 	if (paginator.computedParams) {
 		watch(paginator.computedParams, () => {
+			resetUpdater();
 			paginator.reload();
 		}, { immediate: false, deep: true });
 	}
 });
-
-const rootEl = useTemplateRef('rootEl');
-const { canShowImmediately, flushQueue, releaseQueue } = useStreamingQueue(rootEl, paginator);
 
 let adInsertionCounter = 0;
 
@@ -209,23 +228,14 @@ const POLLING_INTERVAL =
 	prefer.s.pollingInterval === 3 ? MIN_POLLING_INTERVAL :
 	MIN_POLLING_INTERVAL;
 
-async function fetchNewer() {
-	flushQueue();
-	await paginator.fetchNewer({
-		toQueue: !canShowImmediately(),
-	});
-	// 取得中に表示してよい状態に変わっていた場合のため
-	flushQueue();
-}
-
 if (!store.s.realtimeMode) {
 	// TODO: 先頭のノートの作成日時が1日以上前であれば流速が遅いTLと見做してインターバルを通常より延ばす
-	useInterval(fetchNewer, POLLING_INTERVAL, {
+	useInterval(() => { void fetchNewer('poll'); }, POLLING_INTERVAL, {
 		immediate: false,
 		afterMounted: true,
 	});
 
-	useGlobalEvent('notePosted', fetchNewer);
+	useGlobalEvent('notePosted', () => { void fetchNewer('notePosted'); });
 }
 
 useGlobalEvent('noteDeleted', (noteId) => {
@@ -245,12 +255,7 @@ function prepend(note: Misskey.entities.Note & MisskeyEntity) {
 		note._shouldInsertAd_ = true;
 	}
 
-	if (canShowImmediately()) {
-		flushQueue();
-		paginator.prepend(note);
-	} else {
-		paginator.enqueue(note);
-	}
+	handleStreamItem(note);
 
 	if (props.sound) {
 		if (props.customSound) {
@@ -260,8 +265,6 @@ function prepend(note: Misskey.entities.Note & MisskeyEntity) {
 		}
 	}
 }
-
-const stream = store.s.realtimeMode ? useStream() : null;
 
 const connections = {
 	antenna: null as Misskey.IChannelConnection<Misskey.Channels['antenna']> | null,
@@ -372,11 +375,22 @@ onUnmounted(() => {
 function reloadTimeline() {
 	return new Promise<void>((res) => {
 		adInsertionCounter = 0;
+		resetUpdater();
 
 		paginator.reload().then(() => {
 			res();
 		});
 	});
+}
+
+function onRefreshAction() {
+	if (paginator.hasNewerOverflow.value) {
+		adInsertionCounter = 0;
+		resetUpdater();
+		releaseQueue();
+	} else {
+		void retryFetch();
+	}
 }
 
 defineExpose({
@@ -502,6 +516,25 @@ defineExpose({
 	}
 }
 
+.warning {
+	position: sticky;
+	top: var(--MI-stickyTop, 0px);
+	z-index: 1001;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	gap: 8px;
+	padding: 6px 10px;
+	background: var(--MI_THEME-infoBg);
+	font-size: 85%;
+}
+
+.warningButton {
+	padding: 2px 8px;
+	color: var(--MI_THEME-accent);
+	font-size: 85%;
+}
+
 .date {
 	display: flex;
 	font-size: 85%;
@@ -577,7 +610,11 @@ defineExpose({
 {
   "noNotes": "No notes",
   "newNote": "New Note",
-  "loadMore": "Load more"
+  "loadMore": "Load more",
+  "refreshFailed": "Failed to fetch new notes",
+  "retry": "Retry",
+  "tooManyNewItems": "There are too many new notes",
+  "reloadTimeline": "Reload"
 }
 </locale>
 
@@ -617,7 +654,11 @@ defineExpose({
 {
   "noNotes": "ノートはありません",
   "newNote": "新しいノート",
-  "loadMore": "もっと見る"
+  "loadMore": "もっと見る",
+  "refreshFailed": "新着の取得に失敗しました",
+  "retry": "再試行",
+  "tooManyNewItems": "新着が多すぎます",
+  "reloadTimeline": "再読み込み"
 }
 </locale>
 

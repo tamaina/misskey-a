@@ -12,6 +12,32 @@ const MAX_ITEMS = 30;
 const MAX_QUEUE_ITEMS = 100;
 const FIRST_FETCH_LIMIT = 15;
 const SECOND_FETCH_LIMIT = 30;
+const MAX_NEWER_FETCH_ITEMS = MAX_QUEUE_ITEMS;
+const MAX_NEWER_FETCH_PAGES = 5;
+
+export type FetchNewerOptions<T> = {
+	toQueue?: boolean | (() => boolean);
+	sinceId?: string | null;
+	requestParams?: Record<string, unknown>;
+	/** 取得中にストリーミングで届いた要素。API の結果とマージする */
+	extraItems?: T[];
+	/** 取得結果を反映してよいかを返す。false の場合は古い結果として破棄する */
+	isValid?: () => boolean;
+	/** sinceId を使わずに最新ページを取得する (グループ化通知など) */
+	latestPage?: boolean;
+	/** false の場合は取得結果を反映せずに返す */
+	apply?: boolean;
+};
+
+export type FetchNewerResult<T> =
+	| { status: 'success'; items: T[]; overflow: boolean; }
+	| { status: 'error'; }
+	| { status: 'skipped'; };
+
+function compareNewestFirst(a: MisskeyEntity, b: MisskeyEntity): number {
+	if (a.id === b.id) return 0;
+	return a.id > b.id ? -1 : 1;
+}
 
 export type MisskeyEntity = {
 	id: string;
@@ -45,6 +71,7 @@ export interface IPaginator<T = unknown, _T = T & MisskeyEntity> {
 	 */
 	items: Ref<_T[]> | ShallowRef<_T[]>;
 	queuedAheadItemsCount: Ref<number>;
+	hasNewerOverflow: Ref<boolean>;
 	fetching: Ref<boolean>;
 	fetchingOlder: Ref<boolean>;
 	fetchingNewer: Ref<boolean>;
@@ -64,7 +91,9 @@ export interface IPaginator<T = unknown, _T = T & MisskeyEntity> {
 	init(): Promise<void>;
 	reload(): Promise<void>;
 	fetchOlder(): Promise<void>;
-	fetchNewer(options?: { toQueue?: boolean }): Promise<void>;
+	fetchNewer(options?: FetchNewerOptions<_T>): Promise<FetchNewerResult<_T>>;
+	getNewestId(): string | null | undefined;
+	applyLatestItems(newItems: _T[], isSameGroup?: (a: _T, b: _T) => boolean): void;
 	trim(trigger?: boolean): void;
 	unshiftItems(newItems: (_T)[]): void;
 	pushItems(oldItems: (_T)[]): void;
@@ -87,6 +116,7 @@ export class Paginator<
 	public items: SRef extends true ? ShallowRef<T[]> : Ref<T[]>;
 
 	public queuedAheadItemsCount = ref(0);
+	public hasNewerOverflow = ref(false);
 	public fetching = ref(true);
 	public fetchingOlder = ref(false);
 	public fetchingNewer = ref(false);
@@ -115,6 +145,8 @@ export class Paginator<
 	private aheadQueue: T[] = [];
 	private useShallowRef: SRef;
 	private generation = 0;
+	private removedItemIds = new Set<string>();
+	private fetchNewerPromise: Promise<FetchNewerResult<T>> | null = null;
 
 	// 配列内の要素をどのような順序で並べるか
 	// newest: 新しいものが先頭 (default)
@@ -185,12 +217,14 @@ export class Paginator<
 		this.updateItem = this.updateItem.bind(this);
 	}
 
-	private getNewestId(): string | null | undefined {
+	public getNewestId(): string | null | undefined {
 		// 様々な要因により並び順は保証されないのでソートが必要
-		if (this.aheadQueue.length > 0) {
-			return this.aheadQueue.map(x => x.id).sort().at(-1);
-		}
-		return this.items.value.map(x => x.id).sort().at(-1);
+		const ids = [
+			...this.aheadQueue.map(x => x.id),
+			...this.items.value.map(x => x.id),
+		];
+		if (ids.length === 0) return undefined;
+		return ids.sort().at(-1);
 	}
 
 	private getOldestId(): string | null | undefined {
@@ -203,6 +237,9 @@ export class Paginator<
 		this.items.value = [];
 		this.aheadQueue = [];
 		this.queuedAheadItemsCount.value = 0;
+		this.hasNewerOverflow.value = false;
+		this.removedItemIds.clear();
+		this.fetchNewerPromise = null;
 		this.fetching.value = true;
 		this.fetchingOlder.value = false;
 		this.fetchingNewer.value = false;
@@ -325,53 +362,129 @@ export class Paginator<
 		}
 	}
 
-	public async fetchNewer(options: {
-		toQueue?: boolean;
-	} = {}): Promise<void> {
+	public async fetchNewer(options: FetchNewerOptions<T> = {}): Promise<FetchNewerResult<T>> {
+		if (this.fetchNewerPromise != null) return this.fetchNewerPromise;
+		const promise = this.doFetchNewer(options);
+		this.fetchNewerPromise = promise;
+		try {
+			return await promise;
+		} finally {
+			if (this.fetchNewerPromise === promise) this.fetchNewerPromise = null;
+		}
+	}
+
+	private async doFetchNewer(options: FetchNewerOptions<T>): Promise<FetchNewerResult<T>> {
 		const generation = this.generation;
 		this.fetchingNewer.value = true;
 
-		const data: E['req'] = {
+		const isValid = () => generation === this.generation && (options.isValid?.() ?? true);
+		const finishSkipped = (): FetchNewerResult<T> => {
+			if (generation === this.generation) this.fetchingNewer.value = false;
+			return { status: 'skipped' };
+		};
+		const requestBase = {
 			...(typeof this.params === 'function' ? this.params() : this.params),
 			...(this.computedParams ? this.computedParams.value : {}),
 			...(this.searchQuery.value != null && this.searchQuery.value.trim() !== '' ? { [this.searchParamName]: this.searchQuery.value } : {}),
-			limit: SECOND_FETCH_LIMIT,
-			...(this.offsetMode ? {
-				offset: this.items.value.length,
-			} : {
-				sinceId: this.getNewestId(),
-			}),
+			...(options.requestParams ?? {}),
 		};
 
-		const apiRes = (await misskeyApi<T[], Endpoint>(this.endpoint, data).catch(_ => {
-			return null;
-		}));
-		if (generation !== this.generation) return;
-
-		this.fetchingNewer.value = false;
-
-		if (apiRes == null || apiRes.length === 0) {
-			this.canFetchNewer.value = false;
-			// 余計なre-renderを防止するためここで終了
-			return;
+		if (options.latestPage) {
+			const data = {
+				...requestBase,
+				limit: this.limit,
+				allowPartial: true,
+			} as E['req'];
+			const apiRes = await misskeyApi<T[], Endpoint>(this.endpoint, data).catch(() => null);
+			if (!isValid()) return finishSkipped();
+			this.fetchingNewer.value = false;
+			if (apiRes == null) return { status: 'error' };
+			const items = [...apiRes].sort(compareNewestFirst);
+			if (options.apply !== false) this.applyLatestItems(items);
+			return { status: 'success', items, overflow: false };
 		}
 
-		if (options.toQueue) {
-			this.aheadQueue.unshift(...apiRes.toReversed());
-			if (this.aheadQueue.length > MAX_QUEUE_ITEMS) {
-				this.aheadQueue = this.aheadQueue.slice(0, MAX_QUEUE_ITEMS);
+		const baseSinceId = options.sinceId !== undefined ? options.sinceId : this.getNewestId();
+		const ascending = !this.offsetMode && baseSinceId != null;
+		let cursor: string | null | undefined = baseSinceId;
+		const fetchedAscending: T[] = [];
+		let overflow = false;
+		let error = false;
+		let lastPageLength = 0;
+		let pages = 0;
+
+		while (true) {
+			const data: E['req'] = {
+				...requestBase,
+				limit: SECOND_FETCH_LIMIT,
+				...(this.offsetMode ? {
+					offset: this.items.value.length,
+				} : ascending ? {
+					sinceId: cursor ?? undefined,
+				} : {}),
+			} as E['req'];
+			const apiRes = await misskeyApi<T[], Endpoint>(this.endpoint, data).catch(() => null);
+			if (!isValid()) return finishSkipped();
+			if (apiRes == null) {
+				error = true;
+				break;
 			}
-			this.queuedAheadItemsCount.value = this.aheadQueue.length;
-		} else {
-			if (this.order.value === 'oldest') {
-				this.pushItems(apiRes);
+			pages++;
+			lastPageLength = apiRes.length;
+			if (apiRes.length === 0) break;
+			if (!ascending) {
+				// sinceIdなしの場合は新しい順で返る
+				fetchedAscending.push(...apiRes.toReversed());
+				break;
+			}
+			fetchedAscending.push(...apiRes);
+			const newestInPage = apiRes[apiRes.length - 1]!.id;
+			if (newestInPage === cursor) break;
+			cursor = newestInPage;
+			if (fetchedAscending.length > MAX_NEWER_FETCH_ITEMS) {
+				overflow = true;
+				break;
+			}
+			if (this.offsetMode || apiRes.length < SECOND_FETCH_LIMIT) break;
+			if (pages >= MAX_NEWER_FETCH_PAGES) {
+				overflow = true;
+				break;
+			}
+		}
+
+		if (generation !== this.generation) return { status: 'skipped' };
+		this.fetchingNewer.value = false;
+
+		if (error) return { status: 'error' };
+		if (fetchedAscending.length > MAX_NEWER_FETCH_ITEMS) overflow = true;
+
+		const fetchedNewestFirst = fetchedAscending.toReversed();
+		const newItems = [
+			...fetchedNewestFirst,
+			...(options.extraItems ?? []),
+		].filter(x => !this.removedItemIds.has(x.id));
+
+		const toQueue = typeof options.toQueue === 'function' ? options.toQueue() : options.toQueue ?? false;
+		let queueOverflow = false;
+		if (options.apply !== false) {
+			if (overflow) {
+				// 取得上限を超えたため API の結果は反映しない。ストリーミングで届いた分だけ反映する
+				const extraItems = (options.extraItems ?? []).filter(x => !this.removedItemIds.has(x.id));
+				queueOverflow = this.mergeNewerItems(extraItems, toQueue);
 			} else {
-				this.unshiftItems(apiRes.toReversed(), false);
+				queueOverflow = this.mergeNewerItems(newItems, toQueue);
 			}
+		}
+		if (overflow || queueOverflow) this.hasNewerOverflow.value = true;
+
+		if (newItems.length === 0) {
+			if (!overflow && !queueOverflow) this.canFetchNewer.value = false;
+			// 余計なre-renderを防止するためここで終了
+			return { status: 'success', items: [], overflow: overflow || queueOverflow };
 		}
 
 		if (this.canFetchDetection === 'limit') {
-			if (apiRes.length < FIRST_FETCH_LIMIT) {
+			if (lastPageLength < FIRST_FETCH_LIMIT) {
 				this.canFetchNewer.value = false;
 			} else {
 				this.canFetchNewer.value = true;
@@ -379,6 +492,53 @@ export class Paginator<
 		}
 		// canFetchDetectionが'safe'の場合・apiRes.length === 0 の場合は apiRes.length === 0 の場合に canFetchNewer.value = false になるが、
 		// 余計な re-render を防ぐために上部で処理している。そのため、ここでは何もしない
+		return { status: 'success', items: newItems, overflow: overflow || queueOverflow };
+	}
+
+	private mergeNewerItems(newItems: T[], toQueue: boolean): boolean {
+		const unique = new Map<string, T>();
+		for (const item of newItems) {
+			if (!unique.has(item.id)) unique.set(item.id, item);
+		}
+
+		const existingIds = new Set<string>();
+		for (const item of this.items.value) existingIds.add(item.id);
+		for (const item of this.aheadQueue) existingIds.add(item.id);
+
+		const toAdd = [...unique.values()].filter(x => !existingIds.has(x.id) && !this.removedItemIds.has(x.id));
+		if (toAdd.length === 0) return false;
+
+		let overflow = false;
+		if (toQueue) {
+			const merged = [...this.aheadQueue, ...toAdd];
+			merged.sort(compareNewestFirst);
+			if (merged.length > MAX_QUEUE_ITEMS) {
+				merged.splice(MAX_QUEUE_ITEMS);
+				overflow = true;
+			}
+			this.aheadQueue = merged;
+			this.queuedAheadItemsCount.value = this.aheadQueue.length;
+		} else {
+			const merged = [...toAdd, ...this.items.value];
+			merged.sort((a, b) => this.order.value === 'oldest' ? -compareNewestFirst(a, b) : compareNewestFirst(a, b));
+			this.items.value = merged;
+			if (this.useShallowRef) triggerRef(this.items);
+		}
+		return overflow;
+	}
+
+	public applyLatestItems(newItems: T[], isSameGroup?: (a: T, b: T) => boolean): void {
+		const incoming = newItems.filter(x => !this.removedItemIds.has(x.id));
+		if (incoming.length === 0) return;
+		const incomingIds = new Set(incoming.map(x => x.id));
+		const isMatched = (item: T) => incomingIds.has(item.id) || (isSameGroup != null && incoming.some(n => isSameGroup(n, item)));
+		const existing = this.items.value.filter(x => !isMatched(x) && !this.removedItemIds.has(x.id));
+		this.aheadQueue = this.aheadQueue.filter(x => !isMatched(x) && !this.removedItemIds.has(x.id));
+		this.queuedAheadItemsCount.value = this.aheadQueue.length;
+		const merged = [...incoming, ...existing];
+		merged.sort((a, b) => this.order.value === 'oldest' ? -compareNewestFirst(a, b) : compareNewestFirst(a, b));
+		this.items.value = merged;
+		if (this.useShallowRef) triggerRef(this.items);
 	}
 
 	public trim(trigger = true): void {
@@ -389,7 +549,14 @@ export class Paginator<
 
 	public unshiftItems(newItems: T[], trim = true): void {
 		if (newItems.length === 0) return; // これやらないと余計なre-renderが走る
-		this.items.value.unshift(...newItems.filter(x => !this.items.value.some(y => y.id === x.id))); // ストリーミングやポーリングのタイミングによっては重複することがあるため
+		const existingIds = new Set([...this.items.value.map(x => x.id), ...this.aheadQueue.map(x => x.id)]);
+		const filtered = newItems.filter(x => {
+			if (existingIds.has(x.id) || this.removedItemIds.has(x.id)) return false;
+			existingIds.add(x.id);
+			return true;
+		});
+		if (filtered.length === 0) return;
+		this.items.value.unshift(...filtered); // ストリーミングやポーリングのタイミングによっては重複することがあるため
 		if (trim) this.trim(true);
 		if (this.useShallowRef) triggerRef(this.items);
 	}
@@ -401,28 +568,42 @@ export class Paginator<
 	}
 
 	public prepend(item: T): void {
-		if (this.items.value.some(x => x.id === item.id)) return;
+		if (this.removedItemIds.has(item.id)) return;
+		if (this.items.value.some(x => x.id === item.id) || this.aheadQueue.some(x => x.id === item.id)) return;
 		this.items.value.unshift(item);
 		this.trim(false);
 		if (this.useShallowRef) triggerRef(this.items);
 	}
 
 	public enqueue(item: T): void {
+		if (this.removedItemIds.has(item.id)) return;
+		if (this.items.value.some(x => x.id === item.id) || this.aheadQueue.some(x => x.id === item.id)) return;
 		this.aheadQueue.unshift(item);
 		if (this.aheadQueue.length > MAX_QUEUE_ITEMS) {
 			this.aheadQueue.pop();
+			this.hasNewerOverflow.value = true;
 		}
 		this.queuedAheadItemsCount.value = this.aheadQueue.length;
 	}
 
 	public releaseQueue(): void {
+		if (this.hasNewerOverflow.value) {
+			// 上限を超えた場合は新しい要素を部分的に反映せず、最新の一覧を取得し直す
+			this.hasNewerOverflow.value = false;
+			this.aheadQueue = [];
+			this.queuedAheadItemsCount.value = 0;
+			void this.reload();
+			return;
+		}
 		if (this.aheadQueue.length === 0) return; // これやらないと余計なre-renderが走る
-		this.unshiftItems(this.aheadQueue);
+		const queue = this.aheadQueue;
 		this.aheadQueue = [];
 		this.queuedAheadItemsCount.value = 0;
+		this.mergeNewerItems(queue, false);
 	}
 
 	public removeItem(id: string): void {
+		this.removedItemIds.add(id);
 		this.aheadQueue = this.aheadQueue.filter(x => x.id !== id);
 		this.queuedAheadItemsCount.value = this.aheadQueue.length;
 

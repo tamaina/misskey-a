@@ -205,7 +205,7 @@ export const PREF_DEF = definePreferences({
 		default: [] as StatusbarStore[],
 	},
 	serverDisconnectedBehavior: {
-		default: 'quiet' as 'quiet' | 'reload' | 'dialog',
+		default: 'softReload' as 'softReload' | 'quiet' | 'reload' | 'dialog',
 	},
 	nsfw: {
 		default: 'respect' as 'respect' | 'force' | 'ignore',

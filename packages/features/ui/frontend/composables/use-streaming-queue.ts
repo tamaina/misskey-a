@@ -20,7 +20,9 @@ const SCROLL_RESTORATION_DELAY = 150;
  * - ブラウザのタブなどが非表示になっている
  * - KeepAliveによって非表示になっている
  */
-export function useStreamingQueue(rootEl: Readonly<Ref<HTMLElement | null>>, paginator: IPaginator) {
+export function useStreamingQueue(rootEl: Readonly<Ref<HTMLElement | null>>, paginator: IPaginator, options?: {
+	onFlush?: () => void;
+}) {
 	const visibility = useDocumentVisibility();
 	let scrollContainer: HTMLElement | null = null;
 	let isDeactivated = false;
@@ -43,13 +45,16 @@ export function useStreamingQueue(rootEl: Readonly<Ref<HTMLElement | null>>, pag
 
 	/** 新着をすぐに表示してよい状態であれば、キューを反映する */
 	function flushQueue() {
-		if (canShowImmediately()) paginator.releaseQueue();
+		if (!canShowImmediately()) return;
+		paginator.releaseQueue();
+		options?.onFlush?.();
 	}
 
 	/** 先頭に移動してキューを反映する */
 	function releaseQueue() {
 		paginator.releaseQueue();
 		if (rootEl.value != null) scrollToTop(rootEl.value);
+		options?.onFlush?.();
 	}
 
 	function onScroll() {

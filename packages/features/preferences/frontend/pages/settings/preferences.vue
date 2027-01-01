@@ -829,6 +829,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 								<MkSelect
 									v-model="serverDisconnectedBehavior"
 									:items="[
+										{ label: $locale.sfc.serverDisconnectedBehaviorSoftReload, value: 'softReload' },
 										{ label: $locale.sfc.serverDisconnectedBehaviorReload, value: 'reload' },
 										{ label: $locale.sfc.serverDisconnectedBehaviorDialog, value: 'dialog' },
 										{ label: $locale.sfc.serverDisconnectedBehaviorQuiet, value: 'quiet' },
@@ -1798,6 +1799,7 @@ definePage(() => ({
 	"serverDisconnectedBehaviorReload": "Automatically reload",
 	"serverDisconnectedBehaviorDialog": "Show warning dialog",
 	"serverDisconnectedBehaviorQuiet": "Show unobtrusive warning",
+	"serverDisconnectedBehaviorSoftReload": "Fetch new content on reconnect",
 	"whenServerDisconnected": "When losing connection to the server",
 	"numberOfPageCache": "Number of cached pages",
 	"numberOfPageCacheDescription": "Increasing this number will improve convenience for but cause more load as more memory usage on the user's device.",
@@ -2916,6 +2918,7 @@ definePage(() => ({
 	"serverDisconnectedBehaviorReload": "自動でリロード",
 	"serverDisconnectedBehaviorDialog": "ダイアログで警告",
 	"serverDisconnectedBehaviorQuiet": "控えめに警告",
+	"serverDisconnectedBehaviorSoftReload": "再接続時に新着を取得",
 	"whenServerDisconnected": "サーバーとの接続が失われたとき",
 	"numberOfPageCache": "ページキャッシュ数",
 	"numberOfPageCacheDescription": "多くすると利便性が向上しますが、負荷とメモリ使用量が増えます。",
