@@ -26,7 +26,8 @@ SPDX-License-Identifier: AGPL-3.0-only
 			:leaveActiveClass="$style.transition_x_leaveActive"
 			:enterFromClass="$style.transition_x_enterFrom"
 			:leaveToClass="$style.transition_x_leaveTo"
-			:moveClass="$style.transition_x_move"
+			:moveClass="isBulkRemoving ? undefined : $style.transition_x_move"
+			:css="prefer.s.animation ? !isBulkRemoving : undefined"
 			tag="div"
 		>
 			<template v-for="(note, i) in paginator.items.value" :key="note.id">
@@ -59,8 +60,6 @@ SPDX-License-Identifier: AGPL-3.0-only
 import { computed, watch, onUnmounted, provide, useTemplateRef, TransitionGroup, onMounted, shallowRef, ref, markRaw } from 'vue';
 import * as Misskey from 'misskey-js';
 import { useInterval } from '@features/ui/frontend/shared/use-interval.js';
-import { useDocumentVisibility } from '@features/ui/frontend/shared/use-document-visibility.js';
-import { getScrollContainer, scrollToTop } from '@features/ui/frontend/shared/scroll.js';
 import type { BasicTimelineType } from '@features/timelines/frontend/timelines.js';
 import type { SoundStore } from '@features/preferences/frontend/state/def.js';
 import type { IPaginator, MisskeyEntity } from '@features/ui/frontend/utility/paginator.js';
@@ -77,6 +76,8 @@ import { DI } from '@features/ui/frontend/di.js';
 import { globalEvents, useGlobalEvent } from '@features/runtime/frontend/events.js';
 import { isSeparatorNeeded, getSeparatorInfo } from '@features/timelines/frontend/utility/timeline-date-separate.js';
 import { Paginator } from '@features/ui/frontend/utility/paginator.js';
+import { useBulkRemovalDetector } from '@features/ui/frontend/composables/use-bulk-removal-detector.js';
+import { useStreamingQueue } from '@features/ui/frontend/composables/use-streaming-queue.js';
 
 const props = withDefaults(defineProps<{
 	src: BasicTimelineType | 'mentions' | 'directs' | 'list' | 'antenna' | 'channel' | 'role';
@@ -184,6 +185,8 @@ if (props.src === 'antenna') {
 	throw new Error('Unrecognized timeline type: ' + props.src);
 }
 
+const isBulkRemoving = useBulkRemovalDetector(paginator.items);
+
 onMounted(() => {
 	paginator.init();
 
@@ -194,50 +197,8 @@ onMounted(() => {
 	}
 });
 
-function isTop() {
-	if (scrollContainer == null) return true;
-	if (rootEl.value == null) return true;
-	const scrollTop = scrollContainer.scrollTop;
-	const tlTop = rootEl.value.offsetTop - scrollContainer.offsetTop;
-	return scrollTop <= tlTop;
-}
-
-let scrollContainer: HTMLElement | null = null;
-
-function onScrollContainerScroll() {
-	if (isTop()) {
-		paginator.releaseQueue();
-	}
-}
-
 const rootEl = useTemplateRef('rootEl');
-watch(rootEl, (el) => {
-	if (el && scrollContainer == null) {
-		scrollContainer = getScrollContainer(el);
-		if (scrollContainer == null) return;
-		scrollContainer.addEventListener('scroll', onScrollContainerScroll, { passive: true }); // ほんとはscrollendにしたいけどiosが非対応
-	}
-}, { immediate: true });
-
-onUnmounted(() => {
-	if (scrollContainer) {
-		scrollContainer.removeEventListener('scroll', onScrollContainerScroll);
-	}
-});
-
-const visibility = useDocumentVisibility();
-let isPausingUpdate = false;
-
-watch(visibility, () => {
-	if (visibility.value === 'hidden') {
-		isPausingUpdate = true;
-	} else { // 'visible'
-		isPausingUpdate = false;
-		if (isTop()) {
-			releaseQueue();
-		}
-	}
-});
+const { canShowImmediately, flushQueue, releaseQueue } = useStreamingQueue(rootEl, paginator);
 
 let adInsertionCounter = 0;
 
@@ -248,22 +209,23 @@ const POLLING_INTERVAL =
 	prefer.s.pollingInterval === 3 ? MIN_POLLING_INTERVAL :
 	MIN_POLLING_INTERVAL;
 
+async function fetchNewer() {
+	flushQueue();
+	await paginator.fetchNewer({
+		toQueue: !canShowImmediately(),
+	});
+	// 取得中に表示してよい状態に変わっていた場合のため
+	flushQueue();
+}
+
 if (!store.s.realtimeMode) {
 	// TODO: 先頭のノートの作成日時が1日以上前であれば流速が遅いTLと見做してインターバルを通常より延ばす
-	useInterval(async () => {
-		paginator.fetchNewer({
-			toQueue: !isTop() || isPausingUpdate,
-		});
-	}, POLLING_INTERVAL, {
+	useInterval(fetchNewer, POLLING_INTERVAL, {
 		immediate: false,
 		afterMounted: true,
 	});
 
-	useGlobalEvent('notePosted', (note) => {
-		paginator.fetchNewer({
-			toQueue: !isTop() || isPausingUpdate,
-		});
-	});
+	useGlobalEvent('notePosted', fetchNewer);
 }
 
 useGlobalEvent('noteDeleted', (noteId) => {
@@ -276,11 +238,6 @@ useGlobalEvent('noteRemovedFromAntenna', (antennaId, noteId) => {
 	}
 });
 
-function releaseQueue() {
-	paginator.releaseQueue();
-	scrollToTop(rootEl.value!);
-}
-
 function prepend(note: Misskey.entities.Note & MisskeyEntity) {
 	adInsertionCounter++;
 
@@ -288,7 +245,8 @@ function prepend(note: Misskey.entities.Note & MisskeyEntity) {
 		note._shouldInsertAd_ = true;
 	}
 
-	if (isTop() && !isPausingUpdate) {
+	if (canShowImmediately()) {
+		flushQueue();
 		paginator.prepend(note);
 	} else {
 		paginator.enqueue(note);

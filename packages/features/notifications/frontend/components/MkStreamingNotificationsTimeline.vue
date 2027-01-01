@@ -20,7 +20,8 @@ SPDX-License-Identifier: AGPL-3.0-only
 			:leaveActiveClass="$style.transition_x_leaveActive"
 			:enterFromClass="$style.transition_x_enterFrom"
 			:leaveToClass="$style.transition_x_leaveTo"
-			:moveClass="$style.transition_x_move"
+			:moveClass="isBulkRemoving ? undefined : $style.transition_x_move"
+			:css="prefer.s.animation ? !isBulkRemoving : undefined"
 			tag="div"
 		>
 			<div v-for="(notification, i) in paginator.items.value" :key="notification.id" :data-scroll-anchor="notification.id" :class="$style.item">
@@ -46,8 +47,6 @@ import { onUnmounted, onMounted, computed, useTemplateRef, TransitionGroup, mark
 import * as Misskey from 'misskey-js';
 import { notificationTypes } from 'misskey-js';
 import { useInterval } from '@features/ui/frontend/shared/use-interval.js';
-import { useDocumentVisibility } from '@features/ui/frontend/shared/use-document-visibility.js';
-import { getScrollContainer, scrollToTop } from '@features/ui/frontend/shared/scroll.js';
 import XNotification from '@features/notifications/frontend/components/MkNotification.vue';
 import MkNote from '@features/notes/frontend/components/MkNote.vue';
 import { useStream } from '@features/api/frontend/stream.js';
@@ -56,6 +55,8 @@ import { prefer } from '@features/preferences/frontend/preferences.js';
 import { store } from '@features/preferences/frontend/store.js';
 import { isSeparatorNeeded, getSeparatorInfo } from '@features/timelines/frontend/utility/timeline-date-separate.js';
 import { Paginator } from '@features/ui/frontend/utility/paginator.js';
+import { useBulkRemovalDetector } from '@features/ui/frontend/composables/use-bulk-removal-detector.js';
+import { useStreamingQueue } from '@features/ui/frontend/composables/use-streaming-queue.js';
 
 const props = defineProps<{
 	excludeTypes?: typeof notificationTypes[number][] | null;
@@ -75,6 +76,9 @@ const paginator = prefer.s.useGroupedNotifications ? markRaw(new Paginator('i/no
 	})),
 }));
 
+const isBulkRemoving = useBulkRemovalDetector(paginator.items);
+const { canShowImmediately, flushQueue } = useStreamingQueue(rootEl, paginator);
+
 const MIN_POLLING_INTERVAL = 1000 * 10;
 const POLLING_INTERVAL =
 	prefer.s.pollingInterval === 1 ? MIN_POLLING_INTERVAL * 1.5 * 1.5 :
@@ -93,49 +97,6 @@ if (!store.s.realtimeMode) {
 	});
 }
 
-function isTop() {
-	if (scrollContainer == null) return true;
-	if (rootEl.value == null) return true;
-	const scrollTop = scrollContainer.scrollTop;
-	const tlTop = rootEl.value.offsetTop - scrollContainer.offsetTop;
-	return scrollTop <= tlTop;
-}
-
-function releaseQueue() {
-	paginator.releaseQueue();
-	scrollToTop(rootEl.value!);
-}
-
-let scrollContainer: HTMLElement | null = null;
-
-function onScrollContainerScroll() {
-	if (isTop()) {
-		paginator.releaseQueue();
-	}
-}
-
-watch(rootEl, (el) => {
-	if (el && scrollContainer == null) {
-		scrollContainer = getScrollContainer(el);
-		if (scrollContainer == null) return;
-		scrollContainer.addEventListener('scroll', onScrollContainerScroll, { passive: true }); // ほんとはscrollendにしたいけどiosが非対応
-	}
-}, { immediate: true });
-
-const visibility = useDocumentVisibility();
-let isPausingUpdate = false;
-
-watch(visibility, () => {
-	if (visibility.value === 'hidden') {
-		isPausingUpdate = true;
-	} else { // 'visible'
-		isPausingUpdate = false;
-		if (isTop()) {
-			releaseQueue();
-		}
-	}
-});
-
 function onNotification(notification: Misskey.entities.Notification) {
 	const isMuted = props.excludeTypes ? props.excludeTypes.includes(notification.type as typeof notificationTypes[number]) : false;
 	if (isMuted || window.document.visibilityState === 'visible') {
@@ -145,7 +106,8 @@ function onNotification(notification: Misskey.entities.Notification) {
 	}
 
 	if (!isMuted) {
-		if (isTop() && !isPausingUpdate) {
+		if (canShowImmediately()) {
+			flushQueue();
 			paginator.prepend(notification);
 		} else {
 			paginator.enqueue(notification);
@@ -177,9 +139,6 @@ onMounted(() => {
 
 onUnmounted(() => {
 	if (connection) connection.dispose();
-	if (scrollContainer != null) {
-		scrollContainer.removeEventListener('scroll', onScrollContainerScroll);
-	}
 });
 
 defineExpose({

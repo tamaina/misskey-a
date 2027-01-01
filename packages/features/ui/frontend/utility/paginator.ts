@@ -423,7 +423,8 @@ export class Paginator<
 	}
 
 	public removeItem(id: string): void {
-		// TODO: queueからも消す
+		this.aheadQueue = this.aheadQueue.filter(x => x.id !== id);
+		this.queuedAheadItemsCount.value = this.aheadQueue.length;
 
 		const index = this.items.value.findIndex(x => x.id === id);
 		if (index !== -1) {
@@ -433,7 +434,11 @@ export class Paginator<
 	}
 
 	public updateItem(id: string, updater: (item: T) => T): void {
-		// TODO: queueのも更新
+		// queue内の項目も更新する
+		const queueIndex = this.aheadQueue.findIndex(x => x.id === id);
+		if (queueIndex !== -1) {
+			this.aheadQueue[queueIndex] = updater(this.aheadQueue[queueIndex]!);
+		}
 
 		const index = this.items.value.findIndex(x => x.id === id);
 		if (index !== -1) {
