@@ -40,6 +40,47 @@ describe('Streaming', () => {
 		server.close();
 	});
 
+	test('_reconnected_ is emitted after channel reconnect requests', async () => {
+		const server = new WS('wss://misskey.test/streaming');
+		const stream = new Stream('https://misskey.test', { token: 'TOKEN' });
+		const sent: string[] = [];
+		const originalSend = stream.send.bind(stream);
+		stream.send = ((typeOrPayload: any, payload?: any) => {
+			sent.push(typeof typeOrPayload === 'string' ? typeOrPayload : 'object');
+			return (originalSend as any)(typeOrPayload, payload);
+		}) as typeof stream.send;
+
+		let sendsAtConnected = -1;
+		let sendsAtReconnected = -1;
+		let reconnectedCount = 0;
+		stream.on('_connected_', () => { sendsAtConnected = sent.length; });
+		stream.on('_reconnected_', () => {
+			sendsAtReconnected = sent.length;
+			reconnectedCount++;
+		});
+
+		const chat = stream.useChannel('chat', { other: 'aaa' });
+		expect(chat).toBeDefined();
+		const ws = await server.connected;
+		expect(new URLSearchParams(new URL(ws.url).search).get('i')).toEqual('TOKEN');
+		await server.nextMessage;
+		expect(reconnectedCount).toBe(0);
+
+		sent.length = 0;
+		sendsAtConnected = -1;
+		const nextConnection = new Promise(resolve => server.on('connection', resolve));
+		stream.reconnect({ token: 'TOKEN' });
+		await nextConnection;
+		await server.nextMessage;
+
+		expect(reconnectedCount).toBe(1);
+		expect(sendsAtConnected).toBe(0);
+		expect(sendsAtReconnected).toBeGreaterThan(0);
+
+		stream.close();
+		server.close();
+	});
+
 	test('useChannel with parameters', async () => {
 		const server = new WS('wss://misskey.test/streaming');
 		const stream = new Stream('https://misskey.test', { token: 'TOKEN' });

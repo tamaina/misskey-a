@@ -4,7 +4,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 -->
 
 <template>
-<div v-if="hasDisconnected && prefer.s.serverDisconnectedBehavior === 'quiet'" :class="$style.root" class="_panel _shadow" @click="resetDisconnected">
+<div v-if="showWarning" :class="$style.root" class="_panel _shadow" @click="resetDisconnected">
 	<div><i class="ti ti-alert-triangle"></i> {{ $locale.sfc.disconnectedFromServer }}</div>
 	<div :class="$style.command" class="_buttons">
 		<MkButton small primary @click="reload">{{ globalLocale.env.reload }}</MkButton>
@@ -15,7 +15,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 
 <script lang="ts" setup>
 import { useLocale } from 'virtual:vite-vue-internationalization';
-import { onUnmounted, ref } from 'vue';
+import { computed, onUnmounted, ref } from 'vue';
 import { useStream } from '@features/api/frontend/stream.js';
 import MkButton from '@features/ui/frontend/components/MkButton.vue';
 import * as os from '@features/ui/frontend/os.js';
@@ -27,14 +27,49 @@ const globalLocale = useLocale<Locale>(import.meta.url);
 
 const zIndex = os.claimZIndex('high');
 
+// softReload では短時間の切断で警告を出さず、長時間再接続できない場合のみ表示する
+const LONG_DISCONNECT_WARNING_DELAY = 1000 * 15;
+
 const hasDisconnected = ref(false);
+const longDisconnected = ref(false);
+let warningTimer: number | null = null;
+
+const showWarning = computed(() => {
+	if (!hasDisconnected.value) return false;
+	if (prefer.s.serverDisconnectedBehavior === 'quiet') return true;
+	if (prefer.s.serverDisconnectedBehavior === 'softReload') return longDisconnected.value;
+	return false;
+});
+
+function clearWarningTimer() {
+	if (warningTimer != null) {
+		window.clearTimeout(warningTimer);
+		warningTimer = null;
+	}
+}
 
 function onDisconnected() {
 	hasDisconnected.value = true;
+	if (prefer.s.serverDisconnectedBehavior === 'softReload' && warningTimer == null) {
+		warningTimer = window.setTimeout(() => {
+			warningTimer = null;
+			if (hasDisconnected.value) longDisconnected.value = true;
+		}, LONG_DISCONNECT_WARNING_DELAY);
+	}
+}
+
+function onReconnected() {
+	// quiet の警告は従来どおりユーザーが閉じるまで残す
+	if (prefer.s.serverDisconnectedBehavior !== 'softReload') return;
+	hasDisconnected.value = false;
+	longDisconnected.value = false;
+	clearWarningTimer();
 }
 
 function resetDisconnected() {
 	hasDisconnected.value = false;
+	longDisconnected.value = false;
+	clearWarningTimer();
 }
 
 function reload() {
@@ -42,10 +77,14 @@ function reload() {
 }
 
 if (store.s.realtimeMode) {
-	useStream().on('_disconnected_', onDisconnected);
+	const stream = useStream();
+	stream.on('_disconnected_', onDisconnected);
+	stream.on('_reconnected_', onReconnected);
 
 	onUnmounted(() => {
-		useStream().off('_disconnected_', onDisconnected);
+		stream.off('_disconnected_', onDisconnected);
+		stream.off('_reconnected_', onReconnected);
+		clearWarningTimer();
 	});
 }
 </script>

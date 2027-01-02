@@ -8266,6 +8266,7 @@ export class Stream extends EventEmitter<StreamEvents> implements IStream {
 export type StreamEvents = {
     _connected_: void;
     _disconnected_: void;
+    _reconnected_: void;
 } & BroadcastEvents;
 
 // Warning: (ae-forgotten-export) The symbol "UsersShowResponse" needs to be exported by the entry point index.d.ts
@@ -8515,7 +8516,7 @@ type VerifyEmailRequest = ContractRequest<'verify-email'>;
 
 // Warnings were encountered during analysis:
 //
-// src/streaming.ts:63:3 - (ae-forgotten-export) The symbol "ReconnectingWebSocket" needs to be exported by the entry point index.d.ts
+// src/streaming.ts:64:3 - (ae-forgotten-export) The symbol "ReconnectingWebSocket" needs to be exported by the entry point index.d.ts
 // src/streaming.types.ts:236:4 - (ae-forgotten-export) The symbol "ReversiUpdateKey" needs to be exported by the entry point index.d.ts
 // src/streaming.types.ts:251:4 - (ae-forgotten-export) The symbol "ReversiUpdateSettings" needs to be exported by the entry point index.d.ts
 
