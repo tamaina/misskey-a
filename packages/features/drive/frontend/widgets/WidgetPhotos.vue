@@ -64,11 +64,35 @@ const connection = useStream().useChannel('main');
 const images = ref<Misskey.entities.DriveFile[]>([]);
 const fetching = ref(true);
 
-function onDriveFileCreated(file: Misskey.entities.DriveFile) {
-	if (/^image\/.+$/.test(file.type)) {
-		images.value.unshift(file);
-		if (images.value.length > 9) images.value.pop();
+let fetchGeneration = 0;
+let imagesFetching = false;
+let bufferedFiles: Misskey.entities.DriveFile[] = [];
+
+function compareDriveFilesNewestFirst(a: Misskey.entities.DriveFile, b: Misskey.entities.DriveFile): number {
+	if (a.id === b.id) return 0;
+	return a.id > b.id ? -1 : 1;
+}
+
+function mergeImages(base: Misskey.entities.DriveFile[], incoming: Misskey.entities.DriveFile[]): Misskey.entities.DriveFile[] {
+	const byId = new Map<string, Misskey.entities.DriveFile>();
+	for (const file of base) {
+		if (!byId.has(file.id)) byId.set(file.id, file);
 	}
+	for (const file of incoming) {
+		if (!byId.has(file.id)) byId.set(file.id, file);
+	}
+	return [...byId.values()].sort(compareDriveFilesNewestFirst).slice(0, 9);
+}
+
+function onDriveFileCreated(file: Misskey.entities.DriveFile) {
+	if (!/^image\/.+$/.test(file.type)) return;
+
+	if (imagesFetching) {
+		if (!bufferedFiles.some(x => x.id === file.id)) bufferedFiles.push(file);
+		return;
+	}
+
+	images.value = mergeImages([file], images.value);
 }
 
 const thumbnail = (image: Misskey.entities.DriveFile): string => {
@@ -78,12 +102,26 @@ const thumbnail = (image: Misskey.entities.DriveFile): string => {
 };
 
 async function fetchImages() {
-	const res = await misskeyApi('drive/stream', {
-		type: 'image/*',
-		limit: 9,
-	});
-	images.value = res;
-	fetching.value = false;
+	const generation = ++fetchGeneration;
+	imagesFetching = true;
+	try {
+		const res = await misskeyApi('drive/stream', {
+			type: 'image/*',
+			limit: 9,
+		});
+		if (generation !== fetchGeneration) return;
+		images.value = mergeImages(res, bufferedFiles);
+	} catch (err) {
+		console.error(err);
+		if (generation !== fetchGeneration) return;
+		images.value = mergeImages(images.value, bufferedFiles);
+	} finally {
+		if (generation === fetchGeneration) {
+			imagesFetching = false;
+			bufferedFiles = [];
+			fetching.value = false;
+		}
+	}
 }
 
 fetchImages();

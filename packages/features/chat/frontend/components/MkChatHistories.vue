@@ -28,7 +28,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 		</div>
 	</MkA>
 </div>
-<MkResult v-if="!initializing && history.length == 0" type="empty" :text="$locale.sfc.noHistory"/>
+<MkResult v-if="!initializing && history.length == 0" :type="error ? 'error' : 'empty'" :text="error ? undefined : $locale.sfc.noHistory"/>
 <MkLoading v-if="initializing"/>
 </template>
 
@@ -51,28 +51,36 @@ const history = ref<{
 
 const initializing = ref(true);
 const fetching = ref(false);
+const error = ref(false);
 
 async function fetchHistory() {
 	if (fetching.value) return;
 
 	fetching.value = true;
 
-	const [userMessages, roomMessages] = await Promise.all([
-		misskeyApi('chat/history', { room: false }),
-		misskeyApi('chat/history', { room: true }),
-	]);
+	try {
+		const [userMessages, roomMessages] = await Promise.all([
+			misskeyApi('chat/history', { room: false }),
+			misskeyApi('chat/history', { room: true }),
+		]);
 
-	history.value = [...userMessages, ...roomMessages]
-		.toSorted((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())
-		.map(m => ({
-			id: m.id,
-			message: m,
-			other: (!('room' in m) || m.room == null) ? (m.fromUserId === $i.id ? m.toUser : m.fromUser) : null,
-			isMe: m.fromUserId === $i.id,
-		}));
-
-	fetching.value = false;
-	initializing.value = false;
+		history.value = [...userMessages, ...roomMessages]
+			.toSorted((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())
+			.map(m => ({
+				id: m.id,
+				message: m,
+				other: (!('room' in m) || m.room == null) ? (m.fromUserId === $i.id ? m.toUser : m.fromUser) : null,
+				isMe: m.fromUserId === $i.id,
+			}));
+		error.value = false;
+	} catch (err) {
+		// 再取得に失敗した場合は既存の履歴を保持する
+		console.error(err);
+		error.value = true;
+	} finally {
+		fetching.value = false;
+		initializing.value = false;
+	}
 }
 
 let isActivated = true;

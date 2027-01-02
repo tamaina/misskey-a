@@ -5,8 +5,8 @@ SPDX-License-Identifier: AGPL-3.0-only
 
 <template>
 <div v-if="game == null || (!game.isEnded && connection == null)"><MkLoading/></div>
-<GameSetting v-else-if="!game.isStarted" v-model:shareWhenStart="shareWhenStart" :game="game" :connection="connection!"/>
-<GameBoard v-else :game="game" :connection="connection"/>
+<GameSetting v-else-if="!game.isStarted" :key="`setting-${gameVersion}`" v-model:shareWhenStart="shareWhenStart" :game="game" :connection="connection!"/>
+<GameBoard v-else :key="`board-${gameVersion}`" :game="game" :connection="connection"/>
 </template>
 
 <script lang="ts" setup>
@@ -33,6 +33,7 @@ const props = defineProps<{
 const game = shallowRef<Misskey.entities.ReversiGameDetailed | null>(null);
 const connection = shallowRef<Misskey.IChannelConnection<Misskey.Channels['reversiGame']> | null>(null);
 const shareWhenStart = ref(false);
+const gameVersion = ref(0);
 
 watch(() => props.gameId, () => {
 	fetchGame();
@@ -109,7 +110,13 @@ useGlobalEvent('softReload', async () => {
 		const _game = await misskeyApi('reversi/show-game', {
 			gameId: props.gameId,
 		});
-		game.value = _game;
+		if (!game.value.isStarted && _game.isStarted) {
+			// 開始前から対局中に遷移した場合は shareWhenStart を処理するため start を経由する
+			start(_game);
+		} else {
+			game.value = _game;
+			gameVersion.value++;
+		}
 	} catch {
 		// 再接続後の取得失敗は無視する（次のsoftReloadや操作で再取得される）
 	}

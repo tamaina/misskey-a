@@ -92,9 +92,8 @@ function disconnectChannel() {
 
 // ストリーミング再接続時に取りこぼした更新を取りに行く
 useGlobalEvent('softReload', () => {
-	if (props.column.clipId != null) {
-		scheduleReload();
-	}
+	if (disposed || notFound.value || props.column.clipId == null) return;
+	scheduleReload();
 });
 
 function connectChannel() {
