@@ -259,6 +259,11 @@ watch([selectedFolders, isRootSelected], () => {
 });
 
 const fetching = ref(true);
+const refreshing = ref(false);
+const isScrolling = ref(false);
+let scrollTimer: number | null = null;
+let softReloadPending = false;
+let driveGeneration = 0;
 
 const sortModeSelect = ref<NonNullable<Misskey.entities.DriveFilesRequest['sort']>>('+createdAt');
 
@@ -278,6 +283,28 @@ const foldersPaginator = markRaw(new Paginator('drive/folders', {
 		folderId: folder.value ? folder.value.id : null,
 	}),
 }));
+
+const softReloadBlocked = computed(() => {
+	return fetching.value
+		|| refreshing.value
+		|| isScrolling.value
+		|| isRootSelected.value
+		|| selectedFiles.value.length > 0
+		|| selectedFolders.value.length > 0
+		|| filesPaginator.fetching.value
+		|| filesPaginator.fetchingOlder.value
+		|| filesPaginator.fetchingNewer.value
+		|| foldersPaginator.fetching.value
+		|| foldersPaginator.fetchingOlder.value
+		|| foldersPaginator.fetchingNewer.value;
+});
+
+watch(softReloadBlocked, (blocked) => {
+	if (!blocked && softReloadPending) {
+		softReloadPending = false;
+		void refreshDrive();
+	}
+});
 
 const canFetchFiles = computed(() => !fetching.value && (filesPaginator.order.value === 'oldest' ? filesPaginator.canFetchNewer.value : filesPaginator.canFetchOlder.value));
 
@@ -301,12 +328,62 @@ watch(sortModeSelect, () => {
 });
 
 async function initialize() {
+	driveGeneration++;
 	fetching.value = true;
-	await foldersPaginator.reload();
-	filesPaginator.initialDirection = sortModeSelect.value === '-createdAt' ? 'newer' : 'older';
-	filesPaginator.order.value = sortModeSelect.value === '-createdAt' ? 'oldest' : 'newest';
-	await filesPaginator.reload();
-	fetching.value = false;
+	try {
+		await foldersPaginator.reload();
+		filesPaginator.initialDirection = sortModeSelect.value === '-createdAt' ? 'newer' : 'older';
+		filesPaginator.order.value = sortModeSelect.value === '-createdAt' ? 'oldest' : 'newest';
+		await filesPaginator.reload();
+	} finally {
+		fetching.value = false;
+	}
+}
+
+async function refreshDrive() {
+	if (fetching.value || refreshing.value) {
+		softReloadPending = true;
+		return;
+	}
+
+	const generation = driveGeneration;
+	refreshing.value = true;
+	try {
+		// 読み込み済みの一覧は保持し、最新ページ分だけを重複排除してマージする
+		if (foldersPaginator.items.value.length === 0) {
+			await foldersPaginator.reload();
+		} else {
+			const result = await foldersPaginator.fetchNewer({
+				latestPage: true,
+				catchUp: true,
+				apply: false,
+				isValid: () => generation === driveGeneration,
+			});
+			if (generation !== driveGeneration) return;
+			if (result.status === 'success' && !result.overflow) {
+				foldersPaginator.applyLatestItems(result.items);
+			}
+		}
+
+		if (generation !== driveGeneration) return;
+
+		if (filesPaginator.items.value.length === 0) {
+			await filesPaginator.reload();
+		} else {
+			const result = await filesPaginator.fetchNewer({
+				latestPage: true,
+				catchUp: true,
+				apply: false,
+				isValid: () => generation === driveGeneration,
+			});
+			if (generation !== driveGeneration) return;
+			if (result.status === 'success' && !result.overflow) {
+				filesPaginator.applyLatestItems(result.items);
+			}
+		}
+	} finally {
+		refreshing.value = false;
+	}
 }
 
 function onStreamDriveFileCreated(file: Misskey.entities.DriveFile) {
@@ -846,7 +923,27 @@ useGlobalEvent('driveFoldersDeleted', (folders) => {
 
 let connection: Misskey.IChannelConnection<Misskey.Channels['drive']> | null = null;
 
+function onWindowScroll() {
+	isScrolling.value = true;
+	if (scrollTimer != null) window.clearTimeout(scrollTimer);
+	scrollTimer = window.setTimeout(() => {
+		scrollTimer = null;
+		isScrolling.value = false;
+	}, 150);
+}
+
+// ストリーミング再接続時に取りこぼした更新を取りに行く
+useGlobalEvent('softReload', () => {
+	if (softReloadBlocked.value) {
+		softReloadPending = true;
+		return;
+	}
+	void refreshDrive();
+});
+
 onMounted(() => {
+	window.addEventListener('scroll', onWindowScroll, { capture: true, passive: true });
+
 	if (store.s.realtimeMode) {
 		connection = useStream().useChannel('drive');
 		connection.on('fileCreated', onStreamDriveFileCreated);
@@ -863,6 +960,11 @@ onActivated(() => {
 });
 
 onBeforeUnmount(() => {
+	window.removeEventListener('scroll', onWindowScroll, { capture: true });
+	if (scrollTimer != null) {
+		window.clearTimeout(scrollTimer);
+		scrollTimer = null;
+	}
 	if (connection != null) {
 		connection.dispose();
 	}
