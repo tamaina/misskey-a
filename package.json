@@ -1,6 +1,6 @@
 {
 	"name": "misskey",
-	"version": "9000.1.1",
+	"version": "9000.2.0-beta.0",
 	"codename": "nasubi",
 	"repository": {
 		"type": "git",

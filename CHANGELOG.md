@@ -1,4 +1,4 @@
-## Unreleased
+## 9000.2.0
 
 ### General
 - 本家 Misskey develop（`93814277f8`）に追従しました。 (#431)
