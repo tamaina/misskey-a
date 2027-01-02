@@ -22,6 +22,7 @@ type AnyOf<T extends Record<PropertyKey, unknown>> = T[keyof T];
 export type StreamEvents = {
 	_connected_: void;
 	_disconnected_: void;
+	_reconnected_: void;
 } & BroadcastEvents;
 
 export interface IStream extends EventEmitter<StreamEvents> {
@@ -171,6 +172,7 @@ export default class Stream extends EventEmitter<StreamEvents> implements IStrea
 		if (isReconnect) {
 			for (const p of this.sharedConnectionPools) p.connect();
 			for (const c of this.nonSharedConnections) c.connect();
+			this.emit('_reconnected_');
 		}
 	}
 

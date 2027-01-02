@@ -9,49 +9,55 @@ SPDX-License-Identifier: AGPL-3.0-only
 
 	<MkError v-else-if="paginator.error.value" @retry="paginator.init()"/>
 
-	<div v-else-if="paginator.items.value.length === 0" key="_empty_">
-		<slot name="empty"><MkResult type="empty" :text="$locale.sfc.noNotes"/></slot>
-	</div>
-
-	<div v-else ref="rootEl">
-		<div v-if="paginator.queuedAheadItemsCount.value > 0" :class="$style.new">
-			<div :class="$style.newBg1"></div>
-			<div :class="$style.newBg2"></div>
-			<button class="_button" :class="$style.newButton" @click="releaseQueue()"><i class="ti ti-circle-arrow-up"></i> {{ $locale.sfc.newNote }}</button>
+	<template v-else>
+		<div v-if="refreshError || paginator.hasNewerOverflow.value" :class="$style.warning">
+			<span><i class="ti ti-alert-triangle"></i> {{ paginator.hasNewerOverflow.value ? $locale.sfc.tooManyNewItems : $locale.sfc.refreshFailed }}</span>
+			<button class="_button" :class="$style.warningButton" @click="onRefreshAction">{{ paginator.hasNewerOverflow.value ? $locale.sfc.reloadTimeline : $locale.sfc.retry }}</button>
 		</div>
-		<component
-			:is="prefer.s.animation ? TransitionGroup : 'div'"
-			:class="$style.notes"
-			:enterActiveClass="$style.transition_x_enterActive"
-			:leaveActiveClass="$style.transition_x_leaveActive"
-			:enterFromClass="$style.transition_x_enterFrom"
-			:leaveToClass="$style.transition_x_leaveTo"
-			:moveClass="$style.transition_x_move"
-			tag="div"
-		>
-			<template v-for="(note, i) in paginator.items.value" :key="note.id">
-				<div v-if="i > 0 && isSeparatorNeeded(paginator.items.value[i -1].createdAt, note.createdAt)" :data-scroll-anchor="note.id">
-					<div :class="$style.date">
-						<span><i class="ti ti-chevron-up"></i> {{ getSeparatorInfo(paginator.items.value[i -1].createdAt, note.createdAt)?.prevText }}</span>
-						<span style="height: 1em; width: 1px; background: var(--MI_THEME-divider);"></span>
-						<span>{{ getSeparatorInfo(paginator.items.value[i -1].createdAt, note.createdAt)?.nextText }} <i class="ti ti-chevron-down"></i></span>
+		<div v-if="paginator.items.value.length === 0" key="_empty_">
+			<slot name="empty"><MkResult type="empty" :text="$locale.sfc.noNotes"/></slot>
+		</div>
+		<div v-else ref="rootEl">
+			<div v-if="paginator.queuedAheadItemsCount.value > 0" :class="$style.new">
+				<div :class="$style.newBg1"></div>
+				<div :class="$style.newBg2"></div>
+				<button class="_button" :class="$style.newButton" @click="releaseQueue()"><i class="ti ti-circle-arrow-up"></i> {{ $locale.sfc.newNote }}</button>
+			</div>
+			<component
+				:is="prefer.s.animation ? TransitionGroup : 'div'"
+				:class="$style.notes"
+				:enterActiveClass="$style.transition_x_enterActive"
+				:leaveActiveClass="$style.transition_x_leaveActive"
+				:enterFromClass="$style.transition_x_enterFrom"
+				:leaveToClass="$style.transition_x_leaveTo"
+				:moveClass="isBulkRemoving ? undefined : $style.transition_x_move"
+				:css="prefer.s.animation ? !isBulkRemoving : undefined"
+				tag="div"
+			>
+				<template v-for="(note, i) in paginator.items.value" :key="note.id">
+					<div v-if="i > 0 && isSeparatorNeeded(paginator.items.value[i -1].createdAt, note.createdAt)" :data-scroll-anchor="note.id">
+						<div :class="$style.date">
+							<span><i class="ti ti-chevron-up"></i> {{ getSeparatorInfo(paginator.items.value[i -1].createdAt, note.createdAt)?.prevText }}</span>
+							<span style="height: 1em; width: 1px; background: var(--MI_THEME-divider);"></span>
+							<span>{{ getSeparatorInfo(paginator.items.value[i -1].createdAt, note.createdAt)?.nextText }} <i class="ti ti-chevron-down"></i></span>
+						</div>
+						<MkNote :class="$style.note" :note="note" :withHardMute="true"/>
 					</div>
-					<MkNote :class="$style.note" :note="note" :withHardMute="true"/>
-				</div>
-				<div v-else-if="note._shouldInsertAd_" :data-scroll-anchor="note.id">
-					<MkNote :class="$style.note" :note="note" :withHardMute="true"/>
-					<div :class="$style.ad">
-						<MkAd :preferForms="['horizontal', 'horizontal-big']"/>
+					<div v-else-if="note._shouldInsertAd_" :data-scroll-anchor="note.id">
+						<MkNote :class="$style.note" :note="note" :withHardMute="true"/>
+						<div :class="$style.ad">
+							<MkAd :preferForms="['horizontal', 'horizontal-big']"/>
+						</div>
 					</div>
-				</div>
-				<MkNote v-else :class="$style.note" :note="note" :withHardMute="true" :data-scroll-anchor="note.id"/>
-			</template>
-		</component>
-		<button v-show="paginator.canFetchOlder.value" key="_more_" v-appear="prefer.s.enableInfiniteScroll ? paginator.fetchOlder : null" :disabled="paginator.fetchingOlder.value" class="_button" :class="$style.more" @click="paginator.fetchOlder">
-			<div v-if="!paginator.fetchingOlder.value">{{ $locale.sfc.loadMore }}</div>
-			<MkLoading v-else :inline="true"/>
-		</button>
-	</div>
+					<MkNote v-else :class="$style.note" :note="note" :withHardMute="true" :data-scroll-anchor="note.id"/>
+				</template>
+			</component>
+			<button v-show="paginator.canFetchOlder.value" key="_more_" v-appear="prefer.s.enableInfiniteScroll ? paginator.fetchOlder : null" :disabled="paginator.fetchingOlder.value" class="_button" :class="$style.more" @click="paginator.fetchOlder">
+				<div v-if="!paginator.fetchingOlder.value">{{ $locale.sfc.loadMore }}</div>
+				<MkLoading v-else :inline="true"/>
+			</button>
+		</div>
+	</template>
 </component>
 </template>
 
@@ -59,8 +65,6 @@ SPDX-License-Identifier: AGPL-3.0-only
 import { computed, watch, onUnmounted, provide, useTemplateRef, TransitionGroup, onMounted, shallowRef, ref, markRaw } from 'vue';
 import * as Misskey from 'misskey-js';
 import { useInterval } from '@features/ui/frontend/shared/use-interval.js';
-import { useDocumentVisibility } from '@features/ui/frontend/shared/use-document-visibility.js';
-import { getScrollContainer, scrollToTop } from '@features/ui/frontend/shared/scroll.js';
 import type { BasicTimelineType } from '@features/timelines/frontend/timelines.js';
 import type { SoundStore } from '@features/preferences/frontend/state/def.js';
 import type { IPaginator, MisskeyEntity } from '@features/ui/frontend/utility/paginator.js';
@@ -77,6 +81,9 @@ import { DI } from '@features/ui/frontend/di.js';
 import { globalEvents, useGlobalEvent } from '@features/runtime/frontend/events.js';
 import { isSeparatorNeeded, getSeparatorInfo } from '@features/timelines/frontend/utility/timeline-date-separate.js';
 import { Paginator } from '@features/ui/frontend/utility/paginator.js';
+import { useBulkRemovalDetector } from '@features/ui/frontend/composables/use-bulk-removal-detector.js';
+import { useStreamingQueue } from '@features/ui/frontend/composables/use-streaming-queue.js';
+import { useNewerFetch } from '@features/ui/frontend/composables/use-newer-fetch.js';
 
 const props = withDefaults(defineProps<{
 	src: BasicTimelineType | 'mentions' | 'directs' | 'list' | 'antenna' | 'channel' | 'role';
@@ -184,58 +191,32 @@ if (props.src === 'antenna') {
 	throw new Error('Unrecognized timeline type: ' + props.src);
 }
 
+const isBulkRemoving = useBulkRemovalDetector(paginator.items);
+
+const rootEl = useTemplateRef('rootEl');
+const { canShowImmediately, flushQueue, releaseQueue } = useStreamingQueue(rootEl, paginator);
+const stream = store.s.realtimeMode ? useStream() : null;
+const {
+	fetchNewer,
+	handleStreamItem,
+	retry: retryFetch,
+	reset: resetUpdater,
+	refreshError,
+} = useNewerFetch({
+	paginator,
+	canShowImmediately,
+	flushQueue,
+	stream,
+});
+
 onMounted(() => {
 	paginator.init();
 
 	if (paginator.computedParams) {
 		watch(paginator.computedParams, () => {
+			resetUpdater();
 			paginator.reload();
 		}, { immediate: false, deep: true });
-	}
-});
-
-function isTop() {
-	if (scrollContainer == null) return true;
-	if (rootEl.value == null) return true;
-	const scrollTop = scrollContainer.scrollTop;
-	const tlTop = rootEl.value.offsetTop - scrollContainer.offsetTop;
-	return scrollTop <= tlTop;
-}
-
-let scrollContainer: HTMLElement | null = null;
-
-function onScrollContainerScroll() {
-	if (isTop()) {
-		paginator.releaseQueue();
-	}
-}
-
-const rootEl = useTemplateRef('rootEl');
-watch(rootEl, (el) => {
-	if (el && scrollContainer == null) {
-		scrollContainer = getScrollContainer(el);
-		if (scrollContainer == null) return;
-		scrollContainer.addEventListener('scroll', onScrollContainerScroll, { passive: true }); // ほんとはscrollendにしたいけどiosが非対応
-	}
-}, { immediate: true });
-
-onUnmounted(() => {
-	if (scrollContainer) {
-		scrollContainer.removeEventListener('scroll', onScrollContainerScroll);
-	}
-});
-
-const visibility = useDocumentVisibility();
-let isPausingUpdate = false;
-
-watch(visibility, () => {
-	if (visibility.value === 'hidden') {
-		isPausingUpdate = true;
-	} else { // 'visible'
-		isPausingUpdate = false;
-		if (isTop()) {
-			releaseQueue();
-		}
 	}
 });
 
@@ -250,20 +231,12 @@ const POLLING_INTERVAL =
 
 if (!store.s.realtimeMode) {
 	// TODO: 先頭のノートの作成日時が1日以上前であれば流速が遅いTLと見做してインターバルを通常より延ばす
-	useInterval(async () => {
-		paginator.fetchNewer({
-			toQueue: !isTop() || isPausingUpdate,
-		});
-	}, POLLING_INTERVAL, {
+	useInterval(() => { void fetchNewer('poll'); }, POLLING_INTERVAL, {
 		immediate: false,
 		afterMounted: true,
 	});
 
-	useGlobalEvent('notePosted', (note) => {
-		paginator.fetchNewer({
-			toQueue: !isTop() || isPausingUpdate,
-		});
-	});
+	useGlobalEvent('notePosted', () => { void fetchNewer('notePosted'); });
 }
 
 useGlobalEvent('noteDeleted', (noteId) => {
@@ -276,11 +249,6 @@ useGlobalEvent('noteRemovedFromAntenna', (antennaId, noteId) => {
 	}
 });
 
-function releaseQueue() {
-	paginator.releaseQueue();
-	scrollToTop(rootEl.value!);
-}
-
 function prepend(note: Misskey.entities.Note & MisskeyEntity) {
 	adInsertionCounter++;
 
@@ -288,11 +256,7 @@ function prepend(note: Misskey.entities.Note & MisskeyEntity) {
 		note._shouldInsertAd_ = true;
 	}
 
-	if (isTop() && !isPausingUpdate) {
-		paginator.prepend(note);
-	} else {
-		paginator.enqueue(note);
-	}
+	handleStreamItem(note);
 
 	if (props.sound) {
 		if (props.customSound) {
@@ -302,8 +266,6 @@ function prepend(note: Misskey.entities.Note & MisskeyEntity) {
 		}
 	}
 }
-
-const stream = store.s.realtimeMode ? useStream() : null;
 
 const connections = {
 	antenna: null as Misskey.IChannelConnection<Misskey.Channels['antenna']> | null,
@@ -414,11 +376,22 @@ onUnmounted(() => {
 function reloadTimeline() {
 	return new Promise<void>((res) => {
 		adInsertionCounter = 0;
+		resetUpdater();
 
 		paginator.reload().then(() => {
 			res();
 		});
 	});
+}
+
+function onRefreshAction() {
+	if (paginator.hasNewerOverflow.value) {
+		adInsertionCounter = 0;
+		resetUpdater();
+		releaseQueue();
+	} else {
+		void retryFetch();
+	}
 }
 
 defineExpose({
@@ -544,6 +517,25 @@ defineExpose({
 	}
 }
 
+.warning {
+	position: sticky;
+	top: var(--MI-stickyTop, 0px);
+	z-index: 1001;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	gap: 8px;
+	padding: 6px 10px;
+	background: var(--MI_THEME-infoBg);
+	font-size: 85%;
+}
+
+.warningButton {
+	padding: 2px 8px;
+	color: var(--MI_THEME-accent);
+	font-size: 85%;
+}
+
 .date {
 	display: flex;
 	font-size: 85%;
@@ -619,7 +611,11 @@ defineExpose({
 {
   "noNotes": "No notes",
   "newNote": "New Note",
-  "loadMore": "Load more"
+  "loadMore": "Load more",
+  "refreshFailed": "Failed to fetch new notes",
+  "retry": "Retry",
+  "tooManyNewItems": "There are too many new notes",
+  "reloadTimeline": "Reload"
 }
 </locale>
 
@@ -659,7 +655,11 @@ defineExpose({
 {
   "noNotes": "ノートはありません",
   "newNote": "新しいノート",
-  "loadMore": "もっと見る"
+  "loadMore": "もっと見る",
+  "refreshFailed": "新着の取得に失敗しました",
+  "retry": "再試行",
+  "tooManyNewItems": "新着が多すぎます",
+  "reloadTimeline": "再読み込み"
 }
 </locale>
 

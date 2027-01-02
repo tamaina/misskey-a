@@ -312,6 +312,8 @@ export async function mainBoot(internationalization: InternationalizationInstanc
 					if (!canceled) {
 						window.location.reload();
 					}
+				} else if (prefer.s.serverDisconnectedBehavior === 'softReload') {
+					// 切断時はリロードせず、再接続時の softReload イベントで各コンポーネントが新着を取得する
 				}
 			});
 

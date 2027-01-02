@@ -9,35 +9,46 @@ SPDX-License-Identifier: AGPL-3.0-only
 
 	<MkError v-else-if="paginator.error.value" @retry="paginator.init()"/>
 
-	<div v-else-if="paginator.items.value.length === 0" key="_empty_">
-		<slot name="empty"><MkResult type="empty" :text="$locale.sfc.noNotifications"/></slot>
-	</div>
-
-	<div v-else ref="rootEl">
-		<component
-			:is="prefer.s.animation ? TransitionGroup : 'div'" :class="[$style.notifications]"
-			:enterActiveClass="$style.transition_x_enterActive"
-			:leaveActiveClass="$style.transition_x_leaveActive"
-			:enterFromClass="$style.transition_x_enterFrom"
-			:leaveToClass="$style.transition_x_leaveTo"
-			:moveClass="$style.transition_x_move"
-			tag="div"
-		>
-			<div v-for="(notification, i) in paginator.items.value" :key="notification.id" :data-scroll-anchor="notification.id" :class="$style.item">
-				<div v-if="i > 0 && isSeparatorNeeded(paginator.items.value[i -1].createdAt, notification.createdAt)" :class="$style.date">
-					<span><i class="ti ti-chevron-up"></i> {{ getSeparatorInfo(paginator.items.value[i -1].createdAt, notification.createdAt)?.prevText }}</span>
-					<span style="height: 1em; width: 1px; background: var(--MI_THEME-divider);"></span>
-					<span>{{ getSeparatorInfo(paginator.items.value[i -1].createdAt, notification.createdAt)?.nextText }} <i class="ti ti-chevron-down"></i></span>
-				</div>
-				<MkNote v-if="['reply', 'quote', 'mention'].includes(notification.type) && 'note' in notification" :class="$style.content" :note="notification.note" :withHardMute="true"/>
-				<XNotification v-else :class="$style.content" :notification="notification" :withTime="true" :full="true"/>
+	<template v-else>
+		<div v-if="refreshError || paginator.hasNewerOverflow.value" :class="$style.warning">
+			<span><i class="ti ti-alert-triangle"></i> {{ paginator.hasNewerOverflow.value ? $locale.sfc.tooManyNewItems : $locale.sfc.refreshFailed }}</span>
+			<button class="_button" :class="$style.warningButton" @click="onRefreshAction">{{ paginator.hasNewerOverflow.value ? $locale.sfc.reloadNotifications : $locale.sfc.retry }}</button>
+		</div>
+		<div v-if="paginator.items.value.length === 0" key="_empty_">
+			<slot name="empty"><MkResult type="empty" :text="$locale.sfc.noNotifications"/></slot>
+		</div>
+		<div v-else ref="rootEl">
+			<div v-if="paginator.queuedAheadItemsCount.value > 0 || pendingGroupedRefresh" :class="$style.new">
+				<div :class="$style.newBg1"></div>
+				<div :class="$style.newBg2"></div>
+				<button class="_button" :class="$style.newButton" @click="releaseQueue()"><i class="ti ti-circle-arrow-up"></i> {{ $locale.sfc.newNotification }}</button>
 			</div>
-		</component>
-		<button v-show="paginator.canFetchOlder.value" key="_more_" v-appear="prefer.s.enableInfiniteScroll ? paginator.fetchOlder : null" :disabled="paginator.fetchingOlder.value" class="_button" :class="$style.more" @click="paginator.fetchOlder">
-			<div v-if="!paginator.fetchingOlder.value">{{ $locale.sfc.loadMore }}</div>
-			<MkLoading v-else/>
-		</button>
-	</div>
+			<component
+				:is="prefer.s.animation ? TransitionGroup : 'div'" :class="[$style.notifications]"
+				:enterActiveClass="$style.transition_x_enterActive"
+				:leaveActiveClass="$style.transition_x_leaveActive"
+				:enterFromClass="$style.transition_x_enterFrom"
+				:leaveToClass="$style.transition_x_leaveTo"
+				:moveClass="isBulkRemoving ? undefined : $style.transition_x_move"
+				:css="prefer.s.animation ? !isBulkRemoving : undefined"
+				tag="div"
+			>
+				<div v-for="(notification, i) in paginator.items.value" :key="notification.id" :data-scroll-anchor="notification.id" :class="$style.item">
+					<div v-if="i > 0 && isSeparatorNeeded(paginator.items.value[i -1].createdAt, notification.createdAt)" :class="$style.date">
+						<span><i class="ti ti-chevron-up"></i> {{ getSeparatorInfo(paginator.items.value[i -1].createdAt, notification.createdAt)?.prevText }}</span>
+						<span style="height: 1em; width: 1px; background: var(--MI_THEME-divider);"></span>
+						<span>{{ getSeparatorInfo(paginator.items.value[i -1].createdAt, notification.createdAt)?.nextText }} <i class="ti ti-chevron-down"></i></span>
+					</div>
+					<MkNote v-if="['reply', 'quote', 'mention'].includes(notification.type) && 'note' in notification" :class="$style.content" :note="notification.note" :withHardMute="true"/>
+					<XNotification v-else :class="$style.content" :notification="notification" :withTime="true" :full="true"/>
+				</div>
+			</component>
+			<button v-show="paginator.canFetchOlder.value" key="_more_" v-appear="prefer.s.enableInfiniteScroll ? paginator.fetchOlder : null" :disabled="paginator.fetchingOlder.value" class="_button" :class="$style.more" @click="paginator.fetchOlder">
+				<div v-if="!paginator.fetchingOlder.value">{{ $locale.sfc.loadMore }}</div>
+				<MkLoading v-else/>
+			</button>
+		</div>
+	</template>
 </component>
 </template>
 
@@ -46,8 +57,6 @@ import { onUnmounted, onMounted, computed, useTemplateRef, TransitionGroup, mark
 import * as Misskey from 'misskey-js';
 import { notificationTypes } from 'misskey-js';
 import { useInterval } from '@features/ui/frontend/shared/use-interval.js';
-import { useDocumentVisibility } from '@features/ui/frontend/shared/use-document-visibility.js';
-import { getScrollContainer, scrollToTop } from '@features/ui/frontend/shared/scroll.js';
 import XNotification from '@features/notifications/frontend/components/MkNotification.vue';
 import MkNote from '@features/notes/frontend/components/MkNote.vue';
 import { useStream } from '@features/api/frontend/stream.js';
@@ -56,6 +65,10 @@ import { prefer } from '@features/preferences/frontend/preferences.js';
 import { store } from '@features/preferences/frontend/store.js';
 import { isSeparatorNeeded, getSeparatorInfo } from '@features/timelines/frontend/utility/timeline-date-separate.js';
 import { Paginator } from '@features/ui/frontend/utility/paginator.js';
+import { useBulkRemovalDetector } from '@features/ui/frontend/composables/use-bulk-removal-detector.js';
+import { useStreamingQueue } from '@features/ui/frontend/composables/use-streaming-queue.js';
+import { useNewerFetch } from '@features/ui/frontend/composables/use-newer-fetch.js';
+import { hasNotificationGroupChanged, isDuplicateNotificationInGroup, isSameNotificationGroup } from '@features/notifications/frontend/utility/notification-group.js';
 
 const props = defineProps<{
 	excludeTypes?: typeof notificationTypes[number][] | null;
@@ -75,6 +88,42 @@ const paginator = prefer.s.useGroupedNotifications ? markRaw(new Paginator('i/no
 	})),
 }));
 
+const isBulkRemoving = useBulkRemovalDetector(paginator.items);
+let onQueueFlushedHandler: (() => void) | null = null;
+const { canShowImmediately, isVisible, flushQueue, releaseQueue } = useStreamingQueue(rootEl, paginator, {
+	onFlush: () => {
+		onQueueFlushedHandler?.();
+	},
+});
+
+const stream = store.s.realtimeMode ? useStream() : null;
+const {
+	fetchNewer,
+	handleStreamItem,
+	retry: retryFetch,
+	onQueueFlushed,
+	reset: resetUpdater,
+	refreshError,
+	pendingGroupedRefresh,
+} = useNewerFetch({
+	paginator,
+	canShowImmediately,
+	flushQueue,
+	stream,
+	getRequestParams: () => ({ markAsRead: false }),
+	...(prefer.s.useGroupedNotifications ? {
+		groupedRefresh: {
+			isSameGroup: isSameNotificationGroup,
+			hasChanged: hasNotificationGroupChanged,
+			isDuplicate: isDuplicateNotificationInGroup,
+		},
+	} : {}),
+});
+
+onQueueFlushedHandler = () => {
+	void onQueueFlushed();
+};
+
 const MIN_POLLING_INTERVAL = 1000 * 10;
 const POLLING_INTERVAL =
 	prefer.s.pollingInterval === 1 ? MIN_POLLING_INTERVAL * 1.5 * 1.5 :
@@ -83,77 +132,25 @@ const POLLING_INTERVAL =
 	MIN_POLLING_INTERVAL;
 
 if (!store.s.realtimeMode) {
-	useInterval(async () => {
-		paginator.fetchNewer({
-			toQueue: false,
-		});
-	}, POLLING_INTERVAL, {
+	useInterval(() => { void fetchNewer('poll'); }, POLLING_INTERVAL, {
 		immediate: false,
 		afterMounted: true,
 	});
 }
 
-function isTop() {
-	if (scrollContainer == null) return true;
-	if (rootEl.value == null) return true;
-	const scrollTop = scrollContainer.scrollTop;
-	const tlTop = rootEl.value.offsetTop - scrollContainer.offsetTop;
-	return scrollTop <= tlTop;
-}
-
-function releaseQueue() {
-	paginator.releaseQueue();
-	scrollToTop(rootEl.value!);
-}
-
-let scrollContainer: HTMLElement | null = null;
-
-function onScrollContainerScroll() {
-	if (isTop()) {
-		paginator.releaseQueue();
-	}
-}
-
-watch(rootEl, (el) => {
-	if (el && scrollContainer == null) {
-		scrollContainer = getScrollContainer(el);
-		if (scrollContainer == null) return;
-		scrollContainer.addEventListener('scroll', onScrollContainerScroll, { passive: true }); // ほんとはscrollendにしたいけどiosが非対応
-	}
-}, { immediate: true });
-
-const visibility = useDocumentVisibility();
-let isPausingUpdate = false;
-
-watch(visibility, () => {
-	if (visibility.value === 'hidden') {
-		isPausingUpdate = true;
-	} else { // 'visible'
-		isPausingUpdate = false;
-		if (isTop()) {
-			releaseQueue();
-		}
-	}
-});
-
 function onNotification(notification: Misskey.entities.Notification) {
 	const isMuted = props.excludeTypes ? props.excludeTypes.includes(notification.type as typeof notificationTypes[number]) : false;
-	if (isMuted || window.document.visibilityState === 'visible') {
-		if (store.s.realtimeMode) {
-			useStream().send('readNotification');
-		}
+	if (store.s.realtimeMode && isVisible() && (isMuted || canShowImmediately())) {
+		useStream().send('readNotification');
 	}
 
 	if (!isMuted) {
-		if (isTop() && !isPausingUpdate) {
-			paginator.prepend(notification);
-		} else {
-			paginator.enqueue(notification);
-		}
+		handleStreamItem(notification);
 	}
 }
 
 function reload() {
+	resetUpdater();
 	return paginator.reload();
 }
 
@@ -164,6 +161,7 @@ onMounted(() => {
 
 	if (paginator.computedParams) {
 		watch(paginator.computedParams, () => {
+			resetUpdater();
 			paginator.reload();
 		}, { immediate: false, deep: true });
 	}
@@ -177,14 +175,20 @@ onMounted(() => {
 
 onUnmounted(() => {
 	if (connection) connection.dispose();
-	if (scrollContainer != null) {
-		scrollContainer.removeEventListener('scroll', onScrollContainerScroll);
-	}
 });
 
 defineExpose({
 	reload,
 });
+
+function onRefreshAction() {
+	if (paginator.hasNewerOverflow.value) {
+		resetUpdater();
+		releaseQueue();
+	} else {
+		void retryFetch();
+	}
+}
 </script>
 
 <style lang="scss" module>
@@ -225,6 +229,98 @@ defineExpose({
 .notifications {
 	container-type: inline-size;
 	background: var(--MI_THEME-panel);
+}
+
+.new {
+	--gapFill: 0.5px;
+
+	position: sticky;
+	top: calc(var(--MI-stickyTop, 0px) - var(--gapFill));
+	z-index: 1000;
+	width: 100%;
+	box-sizing: border-box;
+	padding: calc(10px + var(--gapFill)) 0 10px 0;
+}
+
+/* 疑似progressive blur */
+.newBg1, .newBg2 {
+	position: absolute;
+	top: 0;
+	left: 0;
+	right: 0;
+	bottom: 0;
+}
+
+.newBg1 {
+	height: 100%;
+	-webkit-backdrop-filter: var(--MI-blur, blur(2px));
+	backdrop-filter: var(--MI-blur, blur(2px));
+	mask-image: linear-gradient( /* 疑似Easing Linear Gradients */
+		to top,
+		rgb(0 0 0 / 0%) 0%,
+		rgb(0 0 0 / 4.9%) 7.75%,
+		rgb(0 0 0 / 10.4%) 11.25%,
+		rgb(0 0 0 / 45%) 23.55%,
+		rgb(0 0 0 / 55%) 26.45%,
+		rgb(0 0 0 / 89.6%) 38.75%,
+		rgb(0 0 0 / 95.1%) 42.25%,
+		rgb(0 0 0 / 100%) 50%
+	);
+}
+
+.newBg2 {
+	height: 75%;
+	-webkit-backdrop-filter: var(--MI-blur, blur(4px));
+	backdrop-filter: var(--MI-blur, blur(4px));
+	mask-image: linear-gradient( /* 疑似Easing Linear Gradients */
+		to top,
+		rgb(0 0 0 / 0%) 0%,
+		rgb(0 0 0 / 10.4%) 15.5%,
+		rgb(0 0 0 / 45%) 22.5%,
+		rgb(0 0 0 / 55%) 26.45%,
+		rgb(0 0 0 / 89.6%) 38.75%,
+		rgb(0 0 0 / 95.1%) 42.25%,
+		rgb(0 0 0 / 100%) 50%
+	);
+}
+
+.newButton {
+	position: relative;
+	display: block;
+	padding: 6px 12px;
+	border-radius: 999px;
+	width: max-content;
+	margin: auto;
+	background: var(--MI_THEME-accent);
+	color: var(--MI_THEME-fgOnAccent);
+	font-size: 90%;
+
+	&:hover {
+		background: hsl(from var(--MI_THEME-accent) h s calc(l + 5));
+	}
+
+	&:active {
+		background: hsl(from var(--MI_THEME-accent) h s calc(l - 5));
+	}
+}
+
+.warning {
+	position: sticky;
+	top: var(--MI-stickyTop, 0px);
+	z-index: 1001;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	gap: 8px;
+	padding: 6px 10px;
+	background: var(--MI_THEME-infoBg);
+	font-size: 85%;
+}
+
+.warningButton {
+	padding: 2px 8px;
+	color: var(--MI_THEME-accent);
+	font-size: 85%;
 }
 
 .item {
@@ -290,7 +386,12 @@ defineExpose({
 <locale locale="en-US" lang="json">
 {
   "noNotifications": "No notifications",
-  "loadMore": "Load more"
+  "loadMore": "Load more",
+  "newNotification": "New Notification",
+  "refreshFailed": "Failed to fetch new notifications",
+  "retry": "Retry",
+  "tooManyNewItems": "There are too many new notifications",
+  "reloadNotifications": "Reload"
 }
 </locale>
 
@@ -325,7 +426,12 @@ defineExpose({
 <locale locale="ja-JP" lang="json">
 {
   "noNotifications": "通知はありません",
-  "loadMore": "もっと見る"
+  "loadMore": "もっと見る",
+  "newNotification": "新しい通知",
+  "refreshFailed": "新着の取得に失敗しました",
+  "retry": "再試行",
+  "tooManyNewItems": "新着が多すぎます",
+  "reloadNotifications": "再読み込み"
 }
 </locale>
 
