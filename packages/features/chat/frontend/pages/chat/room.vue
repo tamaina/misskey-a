@@ -91,7 +91,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 
 <script lang="ts" setup>
 import { useLocale } from 'virtual:vite-vue-internationalization';
-import { ref, useTemplateRef, computed, onMounted, onBeforeUnmount, onDeactivated, onActivated } from 'vue';
+import { ref, useTemplateRef, computed, onMounted, onBeforeUnmount, onDeactivated, onActivated, watch } from 'vue';
 import * as Misskey from 'misskey-js';
 import { getScrollContainer } from '@features/ui/frontend/shared/scroll.js';
 import XMessage from '@features/chat/frontend/pages/chat/XMessage.vue';
@@ -101,6 +101,7 @@ import XMembers from '@features/chat/frontend/pages/chat/room.members.vue';
 import XInfo from '@features/chat/frontend/pages/chat/room.info.vue';
 import * as os from '@features/ui/frontend/os.js';
 import { useStream } from '@features/api/frontend/stream.js';
+import { useGlobalEvent } from '@features/runtime/frontend/events.js';
 import * as sound from '@features/preferences/frontend/utility/sound.js';
 import { ensureSignin } from '@features/auth/frontend/i.js';
 import { misskeyApi } from '@features/api/frontend/utility/misskey-api.js';
@@ -286,6 +287,7 @@ let isActivated = true;
 
 onActivated(() => {
 	isActivated = true;
+	resumeNewerFetchIfNeeded();
 });
 
 onDeactivated(() => {
@@ -313,7 +315,178 @@ async function fetchMore() {
 	moreFetching.value = false;
 }
 
+let newerFetching = false;
+let newerFetchPending = false;
+let newerSinceId: string | undefined = undefined;
+let newerIncomplete = false;
+let newerFetchBuffer: Misskey.entities.ChatMessageLite[] = [];
+
+function canFetchNewerNow(): boolean {
+	return !window.document.hidden && isActivated && tab.value === 'chat';
+}
+
+function compareChatMessagesNewestFirst(a: { id: string; }, b: { id: string; }): number {
+	if (a.id === b.id) return 0;
+	return a.id > b.id ? -1 : 1;
+}
+
+function mergeNewerMessages(incoming: Misskey.entities.ChatMessageLite[]): number {
+	if (incoming.length === 0) return 0;
+	const byId = new Map<string, NormalizedChatMessage>();
+	for (const message of messages.value) byId.set(message.id, message);
+	let added = 0;
+	for (const message of incoming) {
+		if (byId.has(message.id)) continue;
+		byId.set(message.id, normalizeMessage(message));
+		added++;
+	}
+	if (added === 0) return 0;
+	messages.value = [...byId.values()].sort(compareChatMessagesNewestFirst);
+	return added;
+}
+
+async function fetchTimelinePage(params: { limit: number; sinceId?: string; }): Promise<Misskey.entities.ChatMessageLite[]> {
+	if (props.userId) {
+		return await misskeyApi('chat/messages/user-timeline', {
+			userId: user.value!.id,
+			limit: params.limit,
+			...(params.sinceId != null ? { sinceId: params.sinceId } : {}),
+		});
+	} else {
+		return await misskeyApi('chat/messages/room-timeline', {
+			roomId: room.value!.id,
+			limit: params.limit,
+			...(params.sinceId != null ? { sinceId: params.sinceId } : {}),
+		});
+	}
+}
+
+async function fetchNewer() {
+	if (user.value == null && room.value == null) return;
+	if (!canFetchNewerNow()) {
+		newerFetchPending = true;
+		return;
+	}
+	if (newerFetching) {
+		newerFetchPending = true;
+		return;
+	}
+
+	newerFetching = true;
+	try {
+		const LIMIT = 100;
+		const isEmpty = messages.value.length === 0;
+		const baseSinceId = newerSinceId !== undefined ? newerSinceId : messages.value[0]?.id;
+		const fetched: Misskey.entities.ChatMessageLite[] = [];
+		let incomplete = false;
+		let nextSinceId: string | undefined = undefined;
+		let latestPageLength: number | null = null;
+		let failed = false;
+
+		try {
+			if (isEmpty) {
+				// 既存メッセージがない場合は sinceId を使わず最新ページを取得する
+				const page = await fetchTimelinePage({ limit: LIMIT });
+				fetched.push(...page);
+				latestPageLength = page.length;
+			} else {
+				let sinceId = baseSinceId;
+
+				// 切断中に100件以上たまっている場合に備えて、続きがなくなるまで取りに行く
+				for (let i = 0; i < 10; i++) {
+					const page = await fetchTimelinePage({
+						limit: LIMIT,
+						...(sinceId != null ? { sinceId } : {}),
+					});
+					if (page.length === 0) break;
+					fetched.push(...page);
+					if (page.length < LIMIT) break;
+					let pageMaxId = page[0].id;
+					for (const message of page) {
+						if (message.id > pageMaxId) pageMaxId = message.id;
+					}
+					sinceId = pageMaxId;
+					if (i === 9) {
+						incomplete = true;
+						nextSinceId = sinceId;
+					}
+				}
+			}
+		} catch (err) {
+			console.error(err);
+			failed = true;
+		}
+
+		const buffered = newerFetchBuffer;
+		newerFetchBuffer = [];
+
+		if (failed) {
+			if (!isEmpty) newerSinceId = baseSinceId;
+			newerIncomplete = true;
+			mergeNewerMessages(buffered);
+			return;
+		}
+
+		if (latestPageLength != null) {
+			canFetchMore.value = latestPageLength === LIMIT;
+		}
+
+		const added = mergeNewerMessages([...fetched, ...buffered]);
+		if (incomplete) {
+			newerSinceId = nextSinceId;
+			newerIncomplete = true;
+		} else {
+			newerSinceId = undefined;
+			newerIncomplete = false;
+		}
+
+		if (added > 0) {
+			const latest = messages.value[0];
+			if (latest != null && latest.fromUserId !== $i.id && !window.document.hidden && isActivated && tab.value === 'chat') {
+				connection.value?.send('read', { id: latest.id });
+			}
+		}
+	} finally {
+		newerFetching = false;
+		if (newerFetchPending && canFetchNewerNow()) {
+			newerFetchPending = false;
+			void fetchNewer();
+		}
+	}
+}
+
+function requestNewerFetch() {
+	if (user.value == null && room.value == null) return;
+	if (!canFetchNewerNow() || newerFetching) {
+		newerFetchPending = true;
+		return;
+	}
+	void fetchNewer();
+}
+
+function resumeNewerFetchIfNeeded() {
+	if (!canFetchNewerNow() || newerFetching) return;
+	if (newerFetchPending || newerIncomplete || newerSinceId !== undefined) {
+		newerFetchPending = false;
+		void fetchNewer();
+	}
+}
+
+// ストリーミング再接続時に取りこぼしたメッセージを取りに行く
+useGlobalEvent('softReload', () => {
+	requestNewerFetch();
+});
+
 function onMessage(message: Misskey.entities.ChatMessageLite) {
+	if (messages.value.some(m => m.id === message.id)) return;
+
+	if (newerFetching) {
+		if (!newerFetchBuffer.some(m => m.id === message.id)) {
+			newerFetchBuffer.push(message);
+		}
+		return;
+	}
+
 	sound.playMisskeySfx('chatMessage');
 
 	messages.value.unshift(normalizeMessage(message));
@@ -374,7 +547,7 @@ function notifyNewMessage() {
 
 function onVisibilitychange() {
 	if (window.document.hidden) return;
-	// TODO
+	resumeNewerFetchIfNeeded();
 }
 
 onMounted(() => {
@@ -444,6 +617,12 @@ function showMenu(ev: PointerEvent) {
 }
 
 const tab = ref('chat');
+
+watch(tab, (newTab) => {
+	if (newTab === 'chat') {
+		resumeNewerFetchIfNeeded();
+	}
+});
 
 const headerTabs = computed(() => room.value ? [{
 	key: 'chat',

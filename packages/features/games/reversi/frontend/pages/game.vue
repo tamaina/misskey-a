@@ -5,8 +5,8 @@ SPDX-License-Identifier: AGPL-3.0-only
 
 <template>
 <div v-if="game == null || (!game.isEnded && connection == null)"><MkLoading/></div>
-<GameSetting v-else-if="!game.isStarted" v-model:shareWhenStart="shareWhenStart" :game="game" :connection="connection!"/>
-<GameBoard v-else :game="game" :connection="connection"/>
+<GameSetting v-else-if="!game.isStarted" :key="`setting-${gameVersion}`" v-model:shareWhenStart="shareWhenStart" :game="game" :connection="connection!"/>
+<GameBoard v-else :key="`board-${gameVersion}`" :game="game" :connection="connection"/>
 </template>
 
 <script lang="ts" setup>
@@ -17,6 +17,7 @@ import GameBoard from '@features/games/reversi/frontend/pages/game.board.vue';
 import { misskeyApi } from '@features/api/frontend/utility/misskey-api.js';
 import { definePage } from '@features/navigation/frontend/page.js';
 import { useStream } from '@features/api/frontend/stream.js';
+import { useGlobalEvent } from '@features/runtime/frontend/events.js';
 import { $i } from '@features/auth/frontend/i.js';
 import { useRouter } from '@features/navigation/frontend/router.js';
 import * as os from '@features/ui/frontend/os.js';
@@ -32,6 +33,7 @@ const props = defineProps<{
 const game = shallowRef<Misskey.entities.ReversiGameDetailed | null>(null);
 const connection = shallowRef<Misskey.IChannelConnection<Misskey.Channels['reversiGame']> | null>(null);
 const shareWhenStart = ref(false);
+const gameVersion = ref(0);
 
 watch(() => props.gameId, () => {
 	fetchGame();
@@ -99,6 +101,25 @@ useInterval(async () => {
 }, 1000 * 10, {
 	immediate: false,
 	afterMounted: true,
+});
+
+// ストリーミング再接続時に取りこぼした盤面の更新を取りに行く
+useGlobalEvent('softReload', async () => {
+	if (game.value == null) return;
+	try {
+		const _game = await misskeyApi('reversi/show-game', {
+			gameId: props.gameId,
+		});
+		if (!game.value.isStarted && _game.isStarted) {
+			// 開始前から対局中に遷移した場合は shareWhenStart を処理するため start を経由する
+			start(_game);
+		} else {
+			game.value = _game;
+			gameVersion.value++;
+		}
+	} catch {
+		// 再接続後の取得失敗は無視する（次のsoftReloadや操作で再取得される）
+	}
 });
 
 onMounted(() => {

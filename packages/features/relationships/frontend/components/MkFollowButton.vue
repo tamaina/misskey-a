@@ -34,14 +34,63 @@ SPDX-License-Identifier: AGPL-3.0-only
 </button>
 </template>
 
+<script lang="ts">
+import { misskeyApi } from '@features/api/frontend/utility/misskey-api.js';
+
+type FollowRelation = {
+	id: string;
+	isFollowing: boolean;
+	hasPendingFollowRequestFromYou: boolean;
+};
+
+const relationRequests = new Map<string, Set<(relation: FollowRelation | null) => void>>();
+let relationBatchScheduled = false;
+
+async function flushRelationRequests() {
+	relationBatchScheduled = false;
+	const pending = [...relationRequests.entries()];
+	relationRequests.clear();
+	if (pending.length === 0) return;
+
+	const userIds = pending.map(([userId]) => userId);
+	try {
+		const relations = await misskeyApi('users/relation', { userId: userIds });
+		const byId = new Map(relations.map(relation => [relation.id, relation]));
+		for (const [userId, resolvers] of pending) {
+			const relation = byId.get(userId) ?? null;
+			for (const resolve of resolvers) resolve(relation);
+		}
+	} catch {
+		for (const [, resolvers] of pending) {
+			for (const resolve of resolvers) resolve(null);
+		}
+	}
+}
+
+function fetchFollowRelation(userId: string): Promise<FollowRelation | null> {
+	return new Promise(resolve => {
+		let resolvers = relationRequests.get(userId);
+		if (resolvers == null) {
+			resolvers = new Set();
+			relationRequests.set(userId, resolvers);
+		}
+		resolvers.add(resolve);
+		if (!relationBatchScheduled) {
+			relationBatchScheduled = true;
+			void Promise.resolve().then(flushRelationRequests);
+		}
+	});
+}
+</script>
+
 <script lang="ts" setup>
 import { useLocale } from 'virtual:vite-vue-internationalization';
 import { onBeforeUnmount, onMounted, ref } from 'vue';
 import * as Misskey from 'misskey-js';
 import { host } from '@features/boot/frontend/shared/config.js';
 import * as os from '@features/ui/frontend/os.js';
-import { misskeyApi } from '@features/api/frontend/utility/misskey-api.js';
 import { useStream } from '@features/api/frontend/stream.js';
+import { useGlobalEvent } from '@features/runtime/frontend/events.js';
 import { interpolateLocaleParameters } from '@features/runtime/frontend/interpolate-locale-parameters.js';
 import { claimAchievement } from '@features/users/frontend/utility/achievements.js';
 import { pleaseLogin } from '@features/auth/frontend/utility/please-login.js';
@@ -70,18 +119,37 @@ const hasPendingFollowRequestFromYou = ref(props.user.hasPendingFollowRequestFro
 const wait = ref(false);
 const connection = useStream().useChannel('main');
 
-if (props.user.isFollowing == null && $i) {
-	misskeyApi('users/show', {
-		userId: props.user.id,
-	})
-		.then(onFollowChange);
+let updateGeneration = 0;
+let pendingRelationFetch = false;
+
+function applyFollowRelation(relation: { isFollowing?: boolean; hasPendingFollowRequestFromYou?: boolean; }) {
+	isFollowing.value = relation.isFollowing;
+	hasPendingFollowRequestFromYou.value = relation.hasPendingFollowRequestFromYou;
 }
 
 function onFollowChange(user: Misskey.entities.UserDetailed) {
 	if (user.id === props.user.id) {
-		isFollowing.value = user.isFollowing;
-		hasPendingFollowRequestFromYou.value = user.hasPendingFollowRequestFromYou;
+		updateGeneration++;
+		applyFollowRelation(user);
 	}
+}
+
+async function syncFollowRelation() {
+	if ($i == null) return;
+	if (wait.value) {
+		pendingRelationFetch = true;
+		return;
+	}
+
+	const generation = ++updateGeneration;
+	const relation = await fetchFollowRelation(props.user.id);
+	if (relation == null || generation !== updateGeneration) return;
+	if (relation.id !== props.user.id) return;
+	applyFollowRelation(relation);
+}
+
+if (props.user.isFollowing == null) {
+	void syncFollowRelation();
 }
 
 async function onClick() {
@@ -94,6 +162,7 @@ async function onClick() {
 	if (!isLoggedIn) return;
 
 	wait.value = true;
+	updateGeneration++;
 
 	haptic();
 
@@ -176,12 +245,21 @@ async function onClick() {
 		console.error(err);
 	} finally {
 		wait.value = false;
+		if (pendingRelationFetch) {
+			pendingRelationFetch = false;
+			void syncFollowRelation();
+		}
 	}
 }
 
 onMounted(() => {
 	connection.on('follow', onFollowChange);
 	connection.on('unfollow', onFollowChange);
+});
+
+// ストリーミング再接続時に取りこぼしたフォロー状態の変化を取りに行く
+useGlobalEvent('softReload', () => {
+	void syncFollowRelation();
 });
 
 onBeforeUnmount(() => {
