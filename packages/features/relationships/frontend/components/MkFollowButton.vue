@@ -42,6 +42,7 @@ import { host } from '@features/boot/frontend/shared/config.js';
 import * as os from '@features/ui/frontend/os.js';
 import { misskeyApi } from '@features/api/frontend/utility/misskey-api.js';
 import { useStream } from '@features/api/frontend/stream.js';
+import { useGlobalEvent } from '@features/runtime/frontend/events.js';
 import { interpolateLocaleParameters } from '@features/runtime/frontend/interpolate-locale-parameters.js';
 import { claimAchievement } from '@features/users/frontend/utility/achievements.js';
 import { pleaseLogin } from '@features/auth/frontend/utility/please-login.js';
@@ -182,6 +183,13 @@ async function onClick() {
 onMounted(() => {
 	connection.on('follow', onFollowChange);
 	connection.on('unfollow', onFollowChange);
+});
+
+// ストリーミング再接続時に取りこぼしたフォロー状態の変化を取りに行く
+useGlobalEvent('softReload', () => {
+	misskeyApi('users/show', {
+		userId: props.user.id,
+	}).then(onFollowChange).catch(() => {});
 });
 
 onBeforeUnmount(() => {

@@ -26,6 +26,7 @@ import { misskeyApi } from '@features/api/frontend/utility/misskey-api.js';
 import MkResult from '@features/ui/frontend/components/global/MkResult.vue';
 import { clipsCache, favoritedClipsCache } from '@features/runtime/frontend/cache.js';
 import { useStream } from '@features/api/frontend/stream.js';
+import { useGlobalEvent } from '@features/runtime/frontend/events.js';
 import { $i } from '@features/auth/frontend/i.js';
 import { Paginator } from '@features/ui/frontend/utility/paginator.js';
 import { getClipColumnReloadDelayMs } from './clip-column.js';
@@ -88,6 +89,13 @@ function disconnectChannel() {
 		connection = null;
 	}
 }
+
+// ストリーミング再接続時に取りこぼした更新を取りに行く
+useGlobalEvent('softReload', () => {
+	if (props.column.clipId != null) {
+		scheduleReload();
+	}
+});
 
 function connectChannel() {
 	disconnectChannel();

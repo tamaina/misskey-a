@@ -101,6 +101,7 @@ import XMembers from '@features/chat/frontend/pages/chat/room.members.vue';
 import XInfo from '@features/chat/frontend/pages/chat/room.info.vue';
 import * as os from '@features/ui/frontend/os.js';
 import { useStream } from '@features/api/frontend/stream.js';
+import { useGlobalEvent } from '@features/runtime/frontend/events.js';
 import * as sound from '@features/preferences/frontend/utility/sound.js';
 import { ensureSignin } from '@features/auth/frontend/i.js';
 import { misskeyApi } from '@features/api/frontend/utility/misskey-api.js';
@@ -312,6 +313,60 @@ async function fetchMore() {
 	canFetchMore.value = newMessages.length === LIMIT;
 	moreFetching.value = false;
 }
+
+let newerFetching = false;
+
+async function fetchNewer() {
+	if (newerFetching) return;
+	if (user.value == null && room.value == null) return;
+
+	newerFetching = true;
+	try {
+		const LIMIT = 100;
+		const fetched: Misskey.entities.ChatMessageLite[] = [];
+		let sinceId: string | undefined = messages.value[0]?.id;
+
+		// 切断中に100件以上たまっている場合に備えて、続きがなくなるまで取りに行く
+		for (let i = 0; i < 10; i++) {
+			const page: Misskey.entities.ChatMessageLite[] = props.userId
+				? await misskeyApi('chat/messages/user-timeline', {
+					userId: user.value!.id,
+					limit: LIMIT,
+					...(sinceId != null ? { sinceId } : {}),
+				})
+				: await misskeyApi('chat/messages/room-timeline', {
+					roomId: room.value!.id,
+					limit: LIMIT,
+					...(sinceId != null ? { sinceId } : {}),
+				});
+			if (page.length === 0) break;
+			fetched.push(...page);
+			if (page.length < LIMIT) break;
+			sinceId = page[page.length - 1].id;
+		}
+
+		if (fetched.length === 0) return;
+
+		const existingIds = new Set(messages.value.map(m => m.id));
+		const newMessages = fetched.filter(m => !existingIds.has(m.id)).map(normalizeMessage);
+		if (newMessages.length === 0) return;
+
+		// 取得結果は新しい順なので、そのまま先頭に積む
+		messages.value.unshift(...newMessages);
+
+		const latest = newMessages[0];
+		if (latest.fromUserId !== $i.id && !window.document.hidden && isActivated) {
+			connection.value?.send('read', { id: latest.id });
+		}
+	} finally {
+		newerFetching = false;
+	}
+}
+
+// ストリーミング再接続時に取りこぼしたメッセージを取りに行く
+useGlobalEvent('softReload', () => {
+	void fetchNewer();
+});
 
 function onMessage(message: Misskey.entities.ChatMessageLite) {
 	sound.playMisskeySfx('chatMessage');

@@ -846,6 +846,13 @@ useGlobalEvent('driveFoldersDeleted', (folders) => {
 
 let connection: Misskey.IChannelConnection<Misskey.Channels['drive']> | null = null;
 
+// ストリーミング再接続時に取りこぼした更新を取りに行く
+useGlobalEvent('softReload', () => {
+	if (!fetching.value) {
+		void initialize();
+	}
+});
+
 onMounted(() => {
 	if (store.s.realtimeMode) {
 		connection = useStream().useChannel('drive');

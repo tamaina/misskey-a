@@ -17,6 +17,7 @@ import GameBoard from '@features/games/reversi/frontend/pages/game.board.vue';
 import { misskeyApi } from '@features/api/frontend/utility/misskey-api.js';
 import { definePage } from '@features/navigation/frontend/page.js';
 import { useStream } from '@features/api/frontend/stream.js';
+import { useGlobalEvent } from '@features/runtime/frontend/events.js';
 import { $i } from '@features/auth/frontend/i.js';
 import { useRouter } from '@features/navigation/frontend/router.js';
 import * as os from '@features/ui/frontend/os.js';
@@ -99,6 +100,19 @@ useInterval(async () => {
 }, 1000 * 10, {
 	immediate: false,
 	afterMounted: true,
+});
+
+// ストリーミング再接続時に取りこぼした盤面の更新を取りに行く
+useGlobalEvent('softReload', async () => {
+	if (game.value == null) return;
+	try {
+		const _game = await misskeyApi('reversi/show-game', {
+			gameId: props.gameId,
+		});
+		game.value = _game;
+	} catch {
+		// 再接続後の取得失敗は無視する（次のsoftReloadや操作で再取得される）
+	}
 });
 
 onMounted(() => {

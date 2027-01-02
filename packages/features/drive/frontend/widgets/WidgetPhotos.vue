@@ -28,6 +28,7 @@ import { useWidgetPropsManager } from '../../../ui/frontend/widgets/widget.js';
 import type { WidgetComponentEmits, WidgetComponentExpose, WidgetComponentProps } from '../../../ui/frontend/widgets/widget.js';
 import type { FormWithDefault, GetFormResultType } from '@features/ui/frontend/utility/form.js';
 import { useStream } from '@features/api/frontend/stream.js';
+import { useGlobalEvent } from '@features/runtime/frontend/events.js';
 import { getStaticImageUrl } from '@features/drive/frontend/utility/media-proxy.js';
 import { misskeyApi } from '@features/api/frontend/utility/misskey-api.js';
 import MkContainer from '@features/ui/frontend/components/MkContainer.vue';
@@ -76,15 +77,24 @@ const thumbnail = (image: Misskey.entities.DriveFile): string => {
 		: image.thumbnailUrl ?? image.url;
 };
 
-misskeyApi('drive/stream', {
-	type: 'image/*',
-	limit: 9,
-}).then(res => {
+async function fetchImages() {
+	const res = await misskeyApi('drive/stream', {
+		type: 'image/*',
+		limit: 9,
+	});
 	images.value = res;
 	fetching.value = false;
-});
+}
+
+fetchImages();
 
 connection.on('driveFileCreated', onDriveFileCreated);
+
+// ストリーミング再接続時に取りこぼした更新を取りに行く
+useGlobalEvent('softReload', () => {
+	void fetchImages();
+});
+
 onUnmounted(() => {
 	connection.dispose();
 });

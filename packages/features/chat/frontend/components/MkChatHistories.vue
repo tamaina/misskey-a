@@ -37,6 +37,7 @@ import { onActivated, onDeactivated, onMounted, ref } from 'vue';
 import * as Misskey from 'misskey-js';
 import { useInterval } from '@features/ui/frontend/shared/use-interval.js';
 import { misskeyApi } from '@features/api/frontend/utility/misskey-api.js';
+import { useGlobalEvent } from '@features/runtime/frontend/events.js';
 import { ensureSignin } from '@features/auth/frontend/i.js';
 
 const $i = ensureSignin();
@@ -100,6 +101,11 @@ onActivated(() => {
 
 onMounted(() => {
 	fetchHistory();
+});
+
+// ストリーミング再接続時に取りこぼしたメッセージを取りに行く
+useGlobalEvent('softReload', () => {
+	void fetchHistory();
 });
 </script>
 
